@@ -36,7 +36,11 @@ TEMPLATES: dict[str, int] = {
     "contribution_reminder": 3,  # chama name, amount, due date
     "payment_receipt": 3,  # chama name, amount, M-Pesa or slip reference
     "fine_notice": 2,  # chama name, amount
-    "guarantor_request": 3,  # chama name, borrower name, amount (defined; used from phase 3)
+    "guarantor_request": 3,  # chama name, borrower name, amount
+    # Templates the owner must create in WhatsApp Manager before WhatsApp can carry them;
+    # until then delivery falls back to SMS.
+    "installment_reminder": 3,  # chama name, amount, due date
+    "guarantor_default_notice": 3,  # chama name, borrower name, notice end date
 }
 
 SMS_TEXT: dict[str, str] = {
@@ -45,6 +49,11 @@ SMS_TEXT: dict[str, str] = {
     "payment_receipt": "{0}: we received {1} (ref {2}). Thank you.",
     "fine_notice": "{0}: a late fine of {1} was added to your account.",
     "guarantor_request": "{0}: {1} asked you to guarantee a loan of {2}. Open the app to reply.",
+    "installment_reminder": "{0}: your loan installment of {1} is due on {2}.",
+    "guarantor_default_notice": (
+        "{0}: the loan you guaranteed for {1} was declared in default. Part of your pledged"
+        " savings may be applied to it after {2}. Open the app for details."
+    ),
 }
 
 CHANNEL_ORDER = ("whatsapp", "sms")

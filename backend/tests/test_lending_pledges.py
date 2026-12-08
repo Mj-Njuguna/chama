@@ -332,6 +332,7 @@ def two_loans(django_db_setup, django_db_blocker, as_owner) -> Iterator[Any]:
         from apps.accounts.models import User
         from apps.ledger.models import LedgerEntry, LedgerTransaction
         from apps.lending.models import LoanApproval
+        from apps.notifications.models import Message
 
         with as_owner(), world.ctx():
             for model in (
@@ -341,6 +342,7 @@ def two_loans(django_db_setup, django_db_blocker, as_owner) -> Iterator[Any]:
                 Loan,
                 LedgerEntry,
                 LedgerTransaction,
+                Message,
             ):
                 model.objects.filter(chama_id=world.chama.id).delete()
             Constitution.objects.filter(chama_id=world.chama.id).delete()

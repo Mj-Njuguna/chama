@@ -28,6 +28,8 @@ class GuarantorRequested:
     pledge_id: uuid.UUID
     loan_id: uuid.UUID
     guarantor_member_id: uuid.UUID
+    borrower_member_id: uuid.UUID
+    requested_minor: int
 
 
 @dataclass(frozen=True)
@@ -37,4 +39,5 @@ class LoanDefaulted:
     chama_id: uuid.UUID
     loan_id: uuid.UUID
     default_id: uuid.UUID
+    borrower_member_id: uuid.UUID
     guarantor_member_ids: tuple[uuid.UUID, ...]

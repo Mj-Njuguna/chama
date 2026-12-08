@@ -299,6 +299,17 @@ CELERY_BEAT_SCHEDULE: dict[str, dict[str, object]] = {
         "schedule": crontab(hour=21, minute=15),
         "args": ("expire_requests",),
     },
+    # 07:00 / 08:00 EAT: installment reminders on the due date and three days before.
+    "lending-due-reminders": {
+        "task": "apps.lending.tasks.dispatch",
+        "schedule": crontab(hour=4, minute=0),
+        "args": ("due_reminders",),
+    },
+    "lending-pre-reminders": {
+        "task": "apps.lending.tasks.dispatch",
+        "schedule": crontab(hour=5, minute=0),
+        "args": ("pre_reminders",),
+    },
     # 06:00 EAT: book interest on installments falling due today (D-M3-08).
     "lending-book-interest": {
         "task": "apps.lending.tasks.dispatch",

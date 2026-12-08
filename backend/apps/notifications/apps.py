@@ -14,3 +14,14 @@ class NotificationsConfig(AppConfig):
 
         subscribe(PaymentConfirmed, on_payment_confirmed)
         subscribe(PaymentAllocated, on_payment_allocated)
+
+        from apps.lending.events import GuarantorRequested, LoanDefaulted, LoanStateChanged
+        from apps.notifications.loan_handlers import (
+            on_guarantor_requested,
+            on_loan_defaulted,
+            on_loan_state_changed,
+        )
+
+        subscribe(GuarantorRequested, on_guarantor_requested)
+        subscribe(LoanStateChanged, on_loan_state_changed)
+        subscribe(LoanDefaulted, on_loan_defaulted)
