@@ -20,7 +20,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.services import check_confirmation_code, send_confirmation_code
-from apps.lending import approvals, selectors
+from apps.lending import approvals, defaults, selectors
 from apps.lending.applications import (
     GuarantorAsk,
     bind_code,
@@ -31,7 +31,7 @@ from apps.lending.applications import (
     withdraw,
 )
 from apps.lending.eligibility import assess, facts_for
-from apps.lending.models import GuarantorPledge, Loan
+from apps.lending.models import GuarantorPledge, Loan, LoanDefault
 from apps.lending.states import Actor, LoanState
 from apps.lending.transitions import transition
 from apps.organizations.services import (
@@ -286,6 +286,8 @@ class AttentionSerializer(serializers.Serializer[Any]):
     outstanding_principal_minor = serializers.IntegerField()
     state = serializers.CharField()
     default_eligible = serializers.BooleanField()
+    default_status = serializers.CharField(allow_null=True)
+    default_proposed_by_member_id = serializers.UUIDField(allow_null=True)
 
 
 class LoanBookSerializer(serializers.Serializer[Any]):
@@ -665,3 +667,103 @@ class LoanBookView(APIView):
     def get(self, request: Request) -> Response:
         book = selectors.loan_book(_chama(request), business_date(timezone.now()))
         return Response(LoanBookSerializer(book).data)
+
+
+# ---------------------------------------------------------------- default and recovery
+
+
+class DefaultCaseSerializer(serializers.Serializer[Any]):
+    default_id = serializers.UUIDField(source="id")
+    loan_id = serializers.UUIDField()
+    status = serializers.CharField()
+    reason = serializers.CharField()
+    principal_due_minor = serializers.IntegerField()
+    interest_due_minor = serializers.IntegerField()
+    from_borrower_minor = serializers.IntegerField()
+    from_guarantors_minor = serializers.IntegerField()
+    residual_minor = serializers.IntegerField()
+    notice_until = serializers.DateTimeField(allow_null=True)
+
+
+class DefaultProposeSerializer(serializers.Serializer[Any]):
+    reason = serializers.CharField(max_length=200)
+
+
+_DEFAULT_RESPONSES = {**_ACTION_RESPONSES, 200: DefaultCaseSerializer}
+
+
+def _open_case(loan_id: uuid.UUID) -> LoanDefault:
+    case = LoanDefault.objects.filter(loan_id=loan_id).exclude(status="withdrawn").first()
+    if case is None:
+        raise ApiError("not_found", "No default case for this loan.", status_code=404)
+    return case
+
+
+class DefaultProposeView(APIView):
+    def get_permissions(self) -> list[Any]:
+        return [RequiresAction.for_(Action.SIGN_LOAN)()]
+
+    @extend_schema(
+        operation_id="chama_loan_default_propose",
+        request=DefaultProposeSerializer,
+        responses=_DEFAULT_RESPONSES,
+    )
+    def post(self, request: Request, loan_id: uuid.UUID) -> Response:
+        body = DefaultProposeSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        case = defaults.propose(
+            loan_id,
+            member_id=_me(request),
+            reason=body.validated_data["reason"],
+            now=timezone.now(),
+        )
+        return Response(DefaultCaseSerializer(case).data)
+
+
+class DefaultStepView(APIView):
+    """Declare (second official), request recovery after notice, approve recovery."""
+
+    step = ""
+
+    def get_permissions(self) -> list[Any]:
+        return [RequiresAction.for_(Action.SIGN_LOAN)()]
+
+    def post(self, request: Request, loan_id: uuid.UUID) -> Response:
+        case = _open_case(loan_id)
+        act = {
+            "declare": defaults.declare,
+            "request": defaults.request_recovery,
+            "approve": defaults.approve_recovery,
+        }[self.step]
+        case = act(case.id, member_id=_me(request), now=timezone.now())
+        return Response(DefaultCaseSerializer(case).data)
+
+
+class DefaultDeclareView(DefaultStepView):
+    step = "declare"
+
+    @extend_schema(
+        operation_id="chama_loan_default_declare", request=None, responses=_DEFAULT_RESPONSES
+    )
+    def post(self, request: Request, loan_id: uuid.UUID) -> Response:
+        return super().post(request, loan_id)
+
+
+class RecoveryRequestView(DefaultStepView):
+    step = "request"
+
+    @extend_schema(
+        operation_id="chama_loan_recovery_request", request=None, responses=_DEFAULT_RESPONSES
+    )
+    def post(self, request: Request, loan_id: uuid.UUID) -> Response:
+        return super().post(request, loan_id)
+
+
+class RecoveryApproveView(DefaultStepView):
+    step = "approve"
+
+    @extend_schema(
+        operation_id="chama_loan_recovery_approve", request=None, responses=_DEFAULT_RESPONSES
+    )
+    def post(self, request: Request, loan_id: uuid.UUID) -> Response:
+        return super().post(request, loan_id)

@@ -3,6 +3,8 @@
 from django.urls import path
 
 from apps.lending.views import (
+    DefaultDeclareView,
+    DefaultProposeView,
     EligibilityView,
     GuarantorRequestsView,
     LoanApproveView,
@@ -16,6 +18,8 @@ from apps.lending.views import (
     PledgeConfirmView,
     PledgeDeclineView,
     PledgeWithdrawView,
+    RecoveryApproveView,
+    RecoveryRequestView,
 )
 
 urlpatterns = [
@@ -31,6 +35,26 @@ urlpatterns = [
         "chama/loans/<uuid:loan_id>/disburse",
         LoanDisburseView.as_view(),
         name="chama-loan-disburse",
+    ),
+    path(
+        "chama/loans/<uuid:loan_id>/default",
+        DefaultProposeView.as_view(),
+        name="chama-loan-default-propose",
+    ),
+    path(
+        "chama/loans/<uuid:loan_id>/default/declare",
+        DefaultDeclareView.as_view(),
+        name="chama-loan-default-declare",
+    ),
+    path(
+        "chama/loans/<uuid:loan_id>/default/recovery-request",
+        RecoveryRequestView.as_view(),
+        name="chama-loan-recovery-request",
+    ),
+    path(
+        "chama/loans/<uuid:loan_id>/default/recovery-approve",
+        RecoveryApproveView.as_view(),
+        name="chama-loan-recovery-approve",
     ),
     path("chama/loan-book", LoanBookView.as_view(), name="chama-loan-book"),
     path(
