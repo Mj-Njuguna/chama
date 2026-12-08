@@ -732,6 +732,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/chama/loans/{loan_id}/payoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["chama_loan_payoff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chama/loans/{loan_id}/prepay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["chama_loan_prepay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/chama/loans/{loan_id}/reject": {
         parameters: {
             query?: never;
@@ -2100,6 +2132,14 @@ export interface components {
          * @enum {string}
          */
         PaymentStateEnum: "allocated" | "unallocated";
+        Payoff: {
+            principal_minor: number;
+            charged_interest_minor: number;
+            accrued_interest_minor: number;
+            /** @description Pays the loan off today, no penalty. */
+            total_minor: number;
+            usable_savings_minor: number;
+        };
         /**
          * @description * `none` - none
          *     * `flat` - flat
@@ -2217,6 +2257,15 @@ export interface components {
             /** Format: uuid */
             challenge_id: string;
             code: string;
+        };
+        PrepayRequest: {
+            /** @description Omit to pay the loan off in full. */
+            amount_minor?: number;
+            /**
+             * Format: uuid
+             * @description New per attempt; a repeat applies once.
+             */
+            request_id: string;
         };
         PushTokenRequest: {
             token_type: components["schemas"]["TokenTypeEnum"];
@@ -4780,6 +4829,124 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["DisburseRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanDetail"];
+                };
+            };
+            /** @description validation_error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description permission_denied, step_up_required, pin_not_set, chama_frozen */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available, not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description state_conflict (see reason) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_loan_payoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                loan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payoff"];
+                };
+            };
+            /** @description not_authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available, not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description state_conflict (see reason) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_loan_prepay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                loan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrepayRequest"];
             };
         };
         responses: {
