@@ -16,7 +16,7 @@ import { t } from '../src/i18n';
 /** Renders exactly one screen per auth state; signed-in content only in `signed_in`. */
 export default function Index() {
   const { state, session, completeLogin, unlock, logout, pinSet } = useSession();
-  const { loginApi, devReadCode, chamaApi, m2Api, stepUpApi } = useAppServices();
+  const { loginApi, devReadCode, chamaApi, m2Api, loansApi, stepUpApi } = useAppServices();
   const runWithStepUp = useStepUp();
   const callAuthed = useCallback(<T,>(call: AuthedCall<T>) => session.tokens.callAuthed(call), [session]);
 
@@ -37,6 +37,7 @@ export default function Index() {
         <SignedInApp
           api={chamaApi}
           m2={m2Api}
+          loans={loansApi}
           callAuthed={callAuthed}
           runWithStepUp={runWithStepUp}
           onLogout={logout}
