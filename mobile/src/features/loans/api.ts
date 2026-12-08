@@ -24,6 +24,7 @@ export type LoanAction = M2Schemas['MyActionEnum'];
 export type CannotSignReason = M2Schemas['CannotSignReasonEnum'];
 export type NewLoan = M2Schemas['LoanApplyRequest'];
 export type DefaultCase = M2Schemas['DefaultCase'];
+export type Payoff = M2Schemas['Payoff'];
 
 export type LoansApi = {
   readonly eligibility: (amountMinor: number | null, termMonths: number | null) => AuthedCall<Eligibility>;
@@ -58,6 +59,10 @@ export type LoansApi = {
   readonly declareDefault: (loanId: string) => AuthedCall<DefaultCase>;
   readonly requestRecovery: (loanId: string) => AuthedCall<DefaultCase>;
   readonly approveRecovery: (loanId: string) => AuthedCall<DefaultCase>;
+  /** Early repayment from the borrower's own savings (D-M3-15): today's payoff figure, then a
+   * full payoff (amount omitted) or a part payment. `requestId` is new per attempt. */
+  readonly payoff: (loanId: string) => AuthedCall<Payoff>;
+  readonly prepay: (loanId: string, amountMinor: number | null, requestId: string) => AuthedCall<LoanDetail>;
 };
 
 /** Loan states that still wait on someone before the money goes out. */
@@ -188,6 +193,21 @@ export function createLoansApi(client: M2Client): LoansApi {
         client.POST('/api/v1/chama/loans/{loan_id}/default/recovery-request', {
           headers: bearer(token),
           params: loanPath(loanId),
+        }),
+      ),
+    payoff: (loanId) => (token) =>
+      runCall(() =>
+        client.GET('/api/v1/chama/loans/{loan_id}/payoff', {
+          headers: bearer(token),
+          params: loanPath(loanId),
+        }),
+      ),
+    prepay: (loanId, amountMinor, requestId) => (token) =>
+      runCall(() =>
+        client.POST('/api/v1/chama/loans/{loan_id}/prepay', {
+          headers: bearer(token),
+          params: loanPath(loanId),
+          body: { request_id: requestId, ...(amountMinor === null ? {} : { amount_minor: amountMinor }) },
         }),
       ),
     approveRecovery: (loanId) => (token) =>

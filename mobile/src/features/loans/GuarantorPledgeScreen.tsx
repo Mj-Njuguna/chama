@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, type TextInputInstance, View } from 'react-native';
 
 import type { StepUpResult } from '../../auth/stepUp';
@@ -69,6 +69,12 @@ export function GuarantorPledgeScreen({
   const amountRef = useRef<TextInputInstance>(null);
   const codeRef = useRef<TextInputInstance>(null);
 
+  // Move to the code field as soon as it appears after a code was sent.
+  const challengeId = otp?.challenge.challenge_id ?? null;
+  useEffect(() => {
+    if (challengeId !== null) codeRef.current?.focus();
+  }, [challengeId]);
+
   const parsed = parseKesInput(amount);
   const noticeMinor = parsed ?? current.requested_minor;
 
@@ -119,7 +125,6 @@ export function GuarantorPledgeScreen({
         text: t(result.data.channel === 'sms' ? 'login.code.sent.sms' : 'login.code.sent.whatsapp'),
         ok: true,
       });
-      codeRef.current?.focus();
       return;
     }
     if (conflictReason(result) !== null) {

@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { StyleSheet, Text, type TextInputInstance, View } from 'react-native';
 
-import { Button } from '../../components/ui';
+import { newInstallationId } from '../../auth/newInstallationId';
+import { Button, Segmented, TextField } from '../../components/ui';
 import { t } from '../../i18n';
-import { formatKes } from '../../lib/money';
+import { formatKes, parseKesInput } from '../../lib/money';
 import { formatDayMonth } from '../../lib/nairobiTime';
 import { c } from '../app/theme';
 import { QueryBlock } from '../m2/QueryBlock';
@@ -79,7 +80,7 @@ export function MyLoanScreen({
       testID="my-loan"
     >
       <QueryBlock query={query}>
-        {(data) => (live ? <Repayment loan={data} /> : <Pending deps={deps} loan={data} />)}
+        {(data) => (live ? <Repayment deps={deps} loan={data} /> : <Pending deps={deps} loan={data} />)}
       </QueryBlock>
       {paying && next !== null ? (
         <PayModal
@@ -104,7 +105,7 @@ const ROW_STATUS: Record<InstallmentRow['status'], 'good' | 'warn' | 'bad' | nul
   upcoming: null,
 };
 
-function Repayment({ loan }: { loan: LoanDetail }) {
+function Repayment({ deps, loan }: { deps: LoanDeps; loan: LoanDetail }) {
   const guarantors = loan.pledges.filter((p) => p.pledged_minor !== null);
   return (
     <>
@@ -129,7 +130,7 @@ function Repayment({ loan }: { loan: LoanDetail }) {
           <Text style={[styles.cDue, styles.thText]}>{t('loans.schedule.due')}</Text>
           <Text style={[styles.cNum, styles.thText]}>{t('loans.schedule.interest')}</Text>
           <Text style={[styles.cNum, styles.thText]}>{t('loans.schedule.amount')}</Text>
-          <Text style={[styles.cStatus, styles.thText]}>{t('loans.schedule.status')}</Text>
+          <Text style={[styles.cStatus, styles.thText, styles.right]}>{t('loans.schedule.status')}</Text>
         </View>
         {loan.schedule.map((row) => {
           const tone = ROW_STATUS[row.status];
@@ -176,7 +177,117 @@ function Repayment({ loan }: { loan: LoanDetail }) {
           <Text style={loanStyles.note}>{t('loans.my.guarantorsLocked')}</Text>
         </LoanCard>
       ) : null}
+      {loan.state !== 'defaulted' ? <EarlyRepayment deps={deps} loan={loan} /> : null}
     </>
+  );
+}
+
+type PayPart = 'full' | 'part';
+
+/**
+ * Early repayment from the borrower's own savings (D-M3-15): no penalty, interest only to today.
+ * The server quotes today's payoff; the app never computes it. Each attempt carries a new
+ * request id so a retried tap is applied once.
+ */
+function EarlyRepayment({ deps, loan }: { deps: LoanDeps; loan: LoanDetail }) {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [part, setPart] = useState<PayPart>('full');
+  const [amount, setAmount] = useState('');
+  const [amountError, setAmountError] = useState<string | undefined>(undefined);
+  const [status, setStatus] = useState<{ text: string; ok: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const requestId = useRef<string | null>(null);
+  const amountRef = useRef<TextInputInstance>(null);
+  const payoff = useAuthedQuery(
+    [...loanKeys.detail(deps.chamaId, loan.loan_id), 'payoff'],
+    deps.loans.payoff(loan.loan_id),
+    deps.callAuthed,
+    open,
+  );
+
+  async function pay(): Promise<void> {
+    let minor: number | null = null;
+    if (part === 'part') {
+      minor = parseKesInput(amount);
+      if (minor === null) {
+        setAmountError(t('loans.prepay.amountInvalid'));
+        setStatus({ text: t('loans.form.fix'), ok: false });
+        amountRef.current?.focus();
+        return;
+      }
+    }
+    requestId.current ??= newInstallationId();
+    setBusy(true);
+    setStatus(null);
+    const result = await deps.runWithStepUp(deps.loans.prepay(loan.loan_id, minor, requestId.current), {
+      reason: 'loans.prepay.stepUp',
+    });
+    setBusy(false);
+    if (result.ok) {
+      requestId.current = null;
+      setStatus({ text: t(minor === null ? 'loans.prepay.doneFull' : 'loans.prepay.donePart'), ok: true });
+      void queryClient.invalidateQueries({ queryKey: ['loans', deps.chamaId] });
+      return;
+    }
+    const text = loanWriteFailure(result);
+    if (text !== null) setStatus({ text, ok: false });
+  }
+
+  if (!open) {
+    return (
+      <OutlineButton label={t('loans.prepay.open')} onPress={() => setOpen(true)} testID="prepay-open" />
+    );
+  }
+  return (
+    <LoanCard testID="prepay">
+      <Text style={loanStyles.cardTitle}>{t('loans.prepay.title')}</Text>
+      <QueryBlock query={payoff}>
+        {(p) => (
+          <>
+            <KV label={t('loans.prepay.principal')} value={formatKes(p.principal_minor)} />
+            <KV label={t('loans.prepay.charged')} value={formatKes(p.charged_interest_minor)} />
+            <KV label={t('loans.prepay.accrued')} value={formatKes(p.accrued_interest_minor)} />
+            <KV label={t('loans.prepay.total')} value={formatKes(p.total_minor)} />
+            <KV label={t('loans.prepay.usable')} value={formatKes(p.usable_savings_minor)} />
+            <Text style={loanStyles.note}>{t('loans.prepay.note')}</Text>
+          </>
+        )}
+      </QueryBlock>
+      <Segmented
+        options={[
+          { key: 'full', label: t('loans.prepay.full') },
+          { key: 'part', label: t('loans.prepay.part') },
+        ]}
+        value={part}
+        onChange={(next) => {
+          setPart(next);
+          requestId.current = null;
+        }}
+      />
+      {part === 'part' ? (
+        <TextField
+          label={t('loans.prepay.amount')}
+          value={amount}
+          onChangeText={(v) => {
+            setAmount(v);
+            setAmountError(undefined);
+            requestId.current = null;
+          }}
+          keyboardType="number-pad"
+          inputRef={amountRef}
+          testID="prepay-amount"
+          {...(amountError === undefined ? {} : { error: amountError })}
+        />
+      ) : null}
+      <OutlineButton
+        label={t(part === 'full' ? 'loans.prepay.submitFull' : 'loans.prepay.submitPart')}
+        disabled={busy}
+        onPress={() => void pay()}
+        testID="prepay-submit"
+      />
+      <StatusLine status={status} />
+    </LoanCard>
   );
 }
 
@@ -282,6 +393,7 @@ const styles = StyleSheet.create({
   cNum: { flex: 1.3, textAlign: 'right' },
   cStatus: { flex: 1.2, alignItems: 'flex-end' },
   upcoming: { fontSize: 13, color: c.muted },
+  right: { textAlign: 'right' },
   tableNote: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 14 },
   stateRow: { flexDirection: 'row' },
   alert: { backgroundColor: c.redBg, borderRadius: 16, padding: 14, gap: 4 },

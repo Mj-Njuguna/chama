@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 
 import type { AuthedCall } from '../../../auth/tokenManager';
 import type { ChamaApi } from '../../chamas/chamaApi';
@@ -95,6 +95,9 @@ const detail: LoanDetail = {
   can_cancel: false,
 };
 
+const prepays: [string, number | null, string][] = [];
+let prepayAnswer: 'ok' | 'offline' = 'ok';
+
 function deps(): LoanDeps {
   return {
     // Officials-only reads are built but never run for a member.
@@ -111,6 +114,20 @@ function deps(): LoanDeps {
       mine: ok({ loans: [live] }),
       byState: () => ok({ loans: [] }),
       detail: () => ok(detail),
+      payoff: () =>
+        ok({
+          principal_minor: 1_380_250,
+          charged_interest_minor: 20_750,
+          accrued_interest_minor: 9_600,
+          total_minor: 1_410_600,
+          usable_savings_minor: 1_000_000,
+        }),
+      prepay: (id: string, amount: number | null, requestId: string) => async () => {
+        prepays.push([id, amount, requestId]);
+        return prepayAnswer === 'ok'
+          ? { ok: true as const, status: 200, data: detail }
+          : { ok: false as const, status: 0 as const, offline: true as const };
+      },
     } as unknown as LoansApi,
   };
 }
@@ -149,6 +166,44 @@ describe('loan money display', () => {
     expect(within(due).getByText('Due')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Pay KES 4,739 via M-Pesa' })).toBeTruthy();
     expect(screen.getByText('KES 27,000 · 6 months · 1.5%/mo reducing')).toBeTruthy();
+  });
+
+  it('early repayment: server payoff figures, PIN, and one request id per attempt (retry reuses it)', async () => {
+    prepays.length = 0;
+    prepayAnswer = 'offline';
+    const reasons: (string | undefined)[] = [];
+    const d = deps();
+    const run: LoanDeps['runWithStepUp'] = async (call, options) => {
+      reasons.push(options?.reason);
+      return callAuthed(call);
+    };
+    await show(<MyLoanScreen deps={{ ...d, runWithStepUp: run }} loanId="L1" onClose={() => undefined} />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Pay off early from my savings' }));
+    const box = await screen.findByTestId('prepay');
+    expect(await within(box).findByText('KES 14,106')).toBeTruthy(); // to clear it today
+    expect(within(box).getByText('KES 207.50')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Clear the loan from savings' }));
+    expect(
+      await screen.findByText('This needs an internet connection. Try again when you are online.'),
+    ).toBeTruthy();
+    prepayAnswer = 'ok';
+    await fireEvent.press(screen.getByRole('button', { name: 'Clear the loan from savings' }));
+    expect(await screen.findByText('Loan cleared from your savings.')).toBeTruthy();
+    expect(prepays).toHaveLength(2);
+    expect(prepays[0]?.[1]).toBeNull(); // full payoff: amount omitted
+    expect(prepays[1]?.[2]).toBe(prepays[0]?.[2]); // the retry is the same attempt
+    expect(reasons).toEqual(['loans.prepay.stepUp', 'loans.prepay.stepUp']);
+
+    // Part payment: the amount is checked at the field, then sent with a NEW request id.
+    await fireEvent.press(screen.getByRole('tab', { name: 'Pay part' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Pay this from savings' }));
+    expect(screen.getAllByText('Enter an amount in shillings, for example 5000.').length).toBeGreaterThan(0);
+    expect(prepays).toHaveLength(2);
+    await fireEvent.changeText(screen.getByTestId('prepay-amount'), '5,000');
+    await fireEvent.press(screen.getByRole('button', { name: 'Pay this from savings' }));
+    expect(prepays[2]?.[1]).toBe(500_000);
+    expect(prepays[2]?.[2]).not.toBe(prepays[0]?.[2]);
   });
 
   it('rate labels come from basis points with integer maths', () => {

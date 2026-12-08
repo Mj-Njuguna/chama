@@ -326,5 +326,14 @@ export function createFixtureLoansApi(): LoansApi {
     declareDefault: (id) => () => ok(defaultCase(id, 'declared')),
     requestRecovery: (id) => () => ok(defaultCase(id, 'recovery_requested')),
     approveRecovery: (id) => () => ok(defaultCase(id, 'recovered')),
+    payoff: () => () =>
+      ok({
+        principal_minor: KES(13_802),
+        charged_interest_minor: KES(207),
+        accrued_interest_minor: KES(96),
+        total_minor: KES(14_105),
+        usable_savings_minor: KES(10_000),
+      }),
+    prepay: (id) => () => ok(find(id)),
   };
 }

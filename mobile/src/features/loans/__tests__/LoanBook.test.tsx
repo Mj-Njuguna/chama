@@ -149,7 +149,7 @@ describe('default declaration steps (maker-checker)', () => {
   it('proposing needs a reason, asks for the PIN, then shows the server figures', async () => {
     const { d, calls, reasons } = deps([item()]);
     await show(d);
-    await fireEvent.press(await screen.findByRole('button', { name: 'Propose default for Otieno B.…' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Propose default for Otieno B.' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Propose default' }));
     expect(calls).toEqual([]);
     expect(screen.getByText('Give a reason.')).toBeTruthy();

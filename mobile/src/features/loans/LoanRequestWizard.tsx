@@ -247,7 +247,7 @@ export function LoanRequestWizard({
 
       {step >= 2 && q !== undefined && amountMinor !== null && termMonths !== null ? (
         <LoanCard testID="request-summary">
-          <KV label={t('loans.request.amount')} value={formatKes(amountMinor)} />
+          <KV label={t('loans.request.amountShort')} value={formatKes(amountMinor)} />
           <KV label={t('loans.request.repayOver')} value={t('loans.months', { count: termMonths })} />
           {q.quote !== null ? (
             <>

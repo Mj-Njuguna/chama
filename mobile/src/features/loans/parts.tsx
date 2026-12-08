@@ -415,7 +415,7 @@ const styles = StyleSheet.create({
     borderTopColor: c.border,
   },
   status: { fontSize: 14, fontWeight: '600' },
-  pill: { borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4, alignSelf: 'flex-start' },
+  pill: { borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4 },
   pillText: { fontSize: 12, fontWeight: '600' },
   outline: {
     minHeight: 48,

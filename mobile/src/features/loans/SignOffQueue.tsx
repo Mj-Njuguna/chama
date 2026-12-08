@@ -89,11 +89,9 @@ export function SignOffQueue({
     <View style={loanStyles.stack} testID="sign-off-queue">
       {book.data !== undefined ? (
         <View style={styles.cash} accessible testID="cash-to-lend">
-          <View style={styles.cashLeft}>
-            <Text style={styles.small}>{t('loans.queue.cash')}</Text>
-            <Text style={styles.cashValue}>{formatKes(book.data.available_to_lend_minor)}</Text>
-          </View>
-          <Text style={[styles.small, styles.right]}>
+          <Text style={styles.small}>{t('loans.queue.cash')}</Text>
+          <Text style={styles.cashValue}>{formatKes(book.data.available_to_lend_minor)}</Text>
+          <Text style={styles.small}>
             {t('loans.queue.reserve', { amount: formatKes(book.data.reserve_minor) })}
           </Text>
         </View>
@@ -185,7 +183,9 @@ function LoanToSign({ loan, onOpen }: { loan: LoanSummary; onOpen: () => void })
         <Text style={styles.small}>
           {t('loans.queue.meta', { months: loan.term_months, date: formatDayMonth(loan.submitted_at) })}
         </Text>
-        <Text style={styles.small}>{stepLabel(step)}</Text>
+        <Text style={styles.small}>
+          {loan.my_action === 'disburse' ? t('loans.queue.actDisburse') : stepLabel(step)}
+        </Text>
       </View>
       <View style={styles.coverRow}>
         <View style={styles.coverBar}>
@@ -225,20 +225,15 @@ function WaiverCard({
 
 const styles = StyleSheet.create({
   cash: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     backgroundColor: c.white,
     borderWidth: 1,
     borderColor: c.border,
     borderRadius: 16,
     paddingHorizontal: 16,
     paddingVertical: 14,
-    gap: 12,
+    gap: 2,
   },
-  cashLeft: { gap: 2, flexShrink: 1 },
   cashValue: { fontSize: 20, fontWeight: '700', color: c.ink },
-  right: { textAlign: 'right', maxWidth: 140 },
   small: { fontSize: 13, color: c.muted },
   empty: { fontSize: 15, color: c.muted },
   card: {
