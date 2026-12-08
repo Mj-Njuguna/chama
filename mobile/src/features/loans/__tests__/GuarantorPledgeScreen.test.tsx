@@ -33,7 +33,7 @@ const challenge = (id: string): PledgeOtp => ({
 /** Records every call; pledge answers with `pledgeResult` (default: pledged). */
 function fakeLoans(pledgeResult?: CallResult<GuarantorRequest>) {
   const otpCalls: [string, number][] = [];
-  const pledges: [string, { amount_minor: number; challenge_id: string; code: string }][] = [];
+  const pledges: [string, { challenge_id: string; code: string }][] = [];
   const declines: string[] = [];
   let n = 0;
   const loans = {
@@ -42,13 +42,13 @@ function fakeLoans(pledgeResult?: CallResult<GuarantorRequest>) {
       n += 1;
       return { ok: true, status: 200, data: challenge(`ch-${n}`) };
     },
-    pledge: (id: string, body: { amount_minor: number; challenge_id: string; code: string }) => async () => {
+    pledge: (id: string, body: { challenge_id: string; code: string }) => async () => {
       pledges.push([id, body]);
       return (
         pledgeResult ?? {
           ok: true,
           status: 200,
-          data: { ...request, status: 'pledged', pledged_minor: body.amount_minor, can_withdraw: true },
+          data: { ...request, status: 'pledged', pledged_minor: 800_000, can_withdraw: true },
         }
       );
     },
@@ -112,9 +112,8 @@ describe('guarantor pledge with a fresh code', () => {
 
     await fireEvent.changeText(screen.getByTestId('pledge-code'), '12 34-56');
     await press('Pledge');
-    expect(fake.pledges).toEqual([
-      ['req-1', { amount_minor: 800_000, challenge_id: 'ch-1', code: '123456' }],
-    ]);
+    // The amount is bound to the code server-side; the pledge sends only the code.
+    expect(fake.pledges).toEqual([['req-1', { challenge_id: 'ch-1', code: '123456' }]]);
     expect(await screen.findByTestId('loan-status')).toHaveTextContent(
       'You pledged KES 8,000. It stays locked until the loan is cleared.',
     );
@@ -140,7 +139,7 @@ describe('guarantor pledge with a fresh code', () => {
     ]);
     await fireEvent.changeText(screen.getByTestId('pledge-code'), '654321');
     await press('Pledge');
-    expect(fake.pledges[0]?.[1]).toEqual({ amount_minor: 900_000, challenge_id: 'ch-2', code: '654321' });
+    expect(fake.pledges[0]?.[1]).toEqual({ challenge_id: 'ch-2', code: '654321' });
   });
 
   it('an amount above the free savings or the request is refused at the field, before any code is sent', async () => {
@@ -160,6 +159,37 @@ describe('guarantor pledge with a fresh code', () => {
     await press('Send code');
     expect(screen.getByText('Enter an amount in shillings, for example 10000.')).toBeTruthy();
     expect(fake.otpCalls).toEqual([]);
+  });
+
+  it('a code the server bound to another request or amount is dropped; a new one must be sent', async () => {
+    const fake = fakeLoans({
+      ok: false,
+      status: 409,
+      error: { kind: 'api', status: 409, code: 'state_conflict', reason: 'code_not_for_this_pledge' },
+    });
+    await open(fake.loans);
+    await press('Send code');
+    await fireEvent.changeText(screen.getByTestId('pledge-code'), '111111');
+    await press('Pledge');
+    expect(screen.getByTestId('loan-status')).toHaveTextContent(
+      'That code was for a different request or amount. Send a new code.',
+    );
+    expect(screen.queryByTestId('pledge-code')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Send code' })).toBeTruthy();
+  });
+
+  it('not enough free savings at pledge time is reported on the amount field', async () => {
+    const fake = fakeLoans({
+      ok: false,
+      status: 409,
+      error: { kind: 'api', status: 409, code: 'state_conflict', reason: 'insufficient_free_savings' },
+    });
+    await open(fake.loans);
+    await press('Send code');
+    await fireEvent.changeText(screen.getByTestId('pledge-code'), '222222');
+    await press('Pledge');
+    expect(screen.getAllByText('You do not have enough free savings to pledge that much.').length).toBe(2);
+    expect(screen.queryByTestId('pledge-code')).toBeNull();
   });
 
   it('a wrong code is cleared and reported on the code field; the pledge is not recorded', async () => {

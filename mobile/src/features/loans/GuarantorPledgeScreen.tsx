@@ -2,7 +2,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, type TextInputInstance, View } from 'react-native';
 
+import type { StepUpResult } from '../../auth/stepUp';
 import type { RunWithStepUp } from '../../auth/StepUpProvider';
+import type { AuthedResult } from '../../auth/tokenManager';
 import { otpErrorView } from '../../auth/stepUpMessages';
 import { Button, LinkButton, TextField } from '../../components/ui';
 import { formatWait } from '../login/messages';
@@ -12,7 +14,17 @@ import { useCountdown } from '../../lib/useCountdown';
 import { c } from '../app/theme';
 import type { CallAuthed } from '../shell/useAuthedQuery';
 import type { GuarantorRequest, LoansApi, PledgeOtp } from './api';
-import { KV, LoanCard, LoanPage, loanStyles, loanWriteFailure, OutlineButton, StatusLine } from './parts';
+import {
+  conflictReason,
+  KV,
+  LoanCard,
+  LoanPage,
+  loanStyles,
+  loanWriteFailure,
+  OutlineButton,
+  pledgeStatusLabel,
+  StatusLine,
+} from './parts';
 
 type Status = { text: string; ok: boolean } | null;
 
@@ -110,8 +122,30 @@ export function GuarantorPledgeScreen({
       codeRef.current?.focus();
       return;
     }
+    if (conflictReason(result) !== null) {
+      conflict(result);
+      return;
+    }
     const view = otpErrorView(result);
     if (view.close !== true) setStatus({ text: view.message, ok: false });
+  }
+
+  /** A state_conflict from the code or pledge call: say why, and put it where it belongs. */
+  function conflict<T>(result: AuthedResult<T> | StepUpResult<T>): void {
+    const reason = conflictReason(result);
+    const text = loanWriteFailure(result) ?? t('loans.error.changed');
+    setStatus({ text, ok: false });
+    if (reason === 'insufficient_free_savings') {
+      setOtp(null);
+      setAmountError(text);
+      amountRef.current?.focus();
+    } else if (reason === 'code_not_for_this_pledge') {
+      setOtp(null);
+      setCode('');
+    } else if (reason === 'pledge_not_open') {
+      setOtp(null);
+      refresh();
+    }
   }
 
   async function pledge(): Promise<void> {
@@ -126,7 +160,6 @@ export function GuarantorPledgeScreen({
     setStatus(null);
     const result = await runWithStepUp(
       loans.pledge(current.request_id, {
-        amount_minor: otp.amountMinor,
         challenge_id: otp.challenge.challenge_id,
         code,
       }),
@@ -150,6 +183,10 @@ export function GuarantorPledgeScreen({
       setCodeError(view.message);
       setStatus({ text: view.message, ok: false });
       codeRef.current?.focus();
+      return;
+    }
+    if (conflictReason(result) !== null) {
+      conflict(result);
       return;
     }
     const text = loanWriteFailure(result);
@@ -304,7 +341,7 @@ export function GuarantorPledgeScreen({
         </>
       ) : (
         <LoanCard testID="pledge-answered">
-          <KV label={t('loans.pledge.yourAnswer')} value={t(`loans.pledgeStatus.${current.status}`)} />
+          <KV label={t('loans.pledge.yourAnswer')} value={pledgeStatusLabel(current.status)} />
           {current.pledged_minor !== null ? (
             <KV label={t('loans.pledge.youPledged')} value={formatKes(current.pledged_minor)} />
           ) : null}

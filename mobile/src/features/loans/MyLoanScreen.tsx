@@ -13,6 +13,7 @@ import { useAuthedQuery } from '../shell/useAuthedQuery';
 import { type InstallmentRow, LIVE_STATES, type LoanDetail } from './api';
 import { type LoanDeps, loanKeys } from './deps';
 import {
+  conflictReason,
   KV,
   LoanCard,
   LoanPage,
@@ -20,6 +21,7 @@ import {
   loanWriteFailure,
   OutlineButton,
   Pill,
+  pledgeStatusLabel,
   rateLabel,
   StatusLine,
   stateTone,
@@ -185,7 +187,7 @@ function Pending({ deps, loan }: { deps: LoanDeps; loan: LoanDetail }) {
 
   async function cancel(): Promise<void> {
     setBusy(true);
-    const result = await deps.runWithStepUp(deps.loans.cancel(loan.loan_id), {
+    const result = await deps.runWithStepUp(deps.loans.cancel(loan.loan_id, loan.version), {
       reason: 'loans.request.stepUp',
     });
     setBusy(false);
@@ -193,6 +195,9 @@ function Pending({ deps, loan }: { deps: LoanDeps; loan: LoanDetail }) {
       setStatus({ text: t('loans.my.cancelled'), ok: true });
       void queryClient.invalidateQueries({ queryKey: ['loans', deps.chamaId] });
       return;
+    }
+    if (conflictReason(result) === 'loan_changed') {
+      void queryClient.invalidateQueries({ queryKey: loanKeys.detail(deps.chamaId, loan.loan_id) });
     }
     const text = loanWriteFailure(result);
     if (text !== null) setStatus({ text, ok: false });
@@ -219,7 +224,7 @@ function Pending({ deps, loan }: { deps: LoanDeps; loan: LoanDetail }) {
             <KV
               key={p.pledge_id}
               label={p.guarantor_name}
-              value={`${formatKes(p.pledged_minor ?? p.requested_minor)} · ${t(`loans.pledgeStatus.${p.status}`)}`}
+              value={`${formatKes(p.pledged_minor ?? p.requested_minor)} · ${pledgeStatusLabel(p.status)}`}
               {...(p.status === 'pledged' ? { tone: 'good' as const } : {})}
               {...(p.status === 'declined' || p.status === 'expired' ? { tone: 'bad' as const } : {})}
             />

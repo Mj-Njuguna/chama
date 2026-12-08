@@ -17,7 +17,7 @@ import { LoanBookView } from './LoanBook';
 import { LoanRequestWizard } from './LoanRequestWizard';
 import { LoanReviewScreen } from './LoanReviewScreen';
 import { MyLoanScreen } from './MyLoanScreen';
-import { KV, LoanCard, loanStyles, Pill, stateTone } from './parts';
+import { KV, LoanCard, loanStyles, Pill, reasonText, stateTone, waitingName } from './parts';
 import { SignOffQueue, useSignOff } from './SignOffQueue';
 
 type OfficialView = 'queue' | 'progress' | 'book' | 'mine';
@@ -177,20 +177,6 @@ function MemberLoans({ deps }: { deps: LoanDeps }) {
   );
 }
 
-function reasonText(code: string): string {
-  const known = [
-    'arrears',
-    'active_loan_limit',
-    'no_savings',
-    'over_max',
-    'term_too_long',
-    'group_liquidity',
-    'officials_unavailable',
-  ] as const;
-  const hit = known.find((k) => k === code);
-  return t(hit === undefined ? 'loans.reason.other' : `loans.reason.${hit}`);
-}
-
 function RequestRow({ request, onOpen }: { request: GuarantorRequest; onOpen: () => void }) {
   const pledged = request.status === 'pledged';
   const title = pledged
@@ -283,7 +269,7 @@ function MyLoansList({ loans, onOpen }: { loans: readonly LoanSummary[]; onOpen:
             {loan.state === 'rejected' && loan.rejection_reason !== null
               ? t('loans.rejectedBecause', { reason: loan.rejection_reason })
               : loan.waiting_on !== null
-                ? t('loans.waitingOn', { name: loan.waiting_on.member_name })
+                ? t('loans.waitingOn', { name: waitingName(loan.waiting_on) })
                 : t('loans.waitingGuarantors')}
           </Text>
         </Pressable>
@@ -312,7 +298,7 @@ function InProgress({ deps, onOpen }: { deps: LoanDeps; onOpen: (loanId: string)
             <View style={styles.between}>
               <Text style={loanStyles.note}>{t(`loans.state.${loan.state}`)}</Text>
               <Text style={loanStyles.note}>
-                {loan.waiting_on !== null ? loan.waiting_on.member_name : t('loans.waitingGuarantors')}
+                {loan.waiting_on !== null ? waitingName(loan.waiting_on) : t('loans.waitingGuarantors')}
               </Text>
             </View>
           </Pressable>

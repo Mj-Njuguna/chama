@@ -19,6 +19,7 @@ import {
   loanWriteFailure,
   OutlineButton,
   rateLabel,
+  reasonText,
   StatusLine,
 } from './parts';
 
@@ -113,7 +114,7 @@ export function LoanRequestWizard({
         return;
       }
       if (q.reasons.length > 0) {
-        setStatus({ text: t('loans.request.blocked'), ok: false });
+        setStatus({ text: q.reasons.map(reasonText).join(' '), ok: false });
         return;
       }
       setStatus(null);
@@ -393,9 +394,13 @@ function QuoteCard({
       <KV label={t('loans.request.ownCover')} value={formatKes(quote.own_cover_minor)} />
       <KV label={t('loans.request.needsGuarantee')} value={formatKes(quote.needs_guarantee_minor)} />
       {quote.reasons.length > 0 ? (
-        <Text style={styles.error} accessibilityLiveRegion="polite">
-          {t('loans.request.blocked')}
-        </Text>
+        <View accessibilityLiveRegion="polite" testID="quote-reasons">
+          {quote.reasons.map((r) => (
+            <Text key={r} style={styles.error}>
+              {reasonText(r)}
+            </Text>
+          ))}
+        </View>
       ) : null}
       <Text style={loanStyles.note}>{t('loans.request.quoteNote')}</Text>
     </LoanCard>

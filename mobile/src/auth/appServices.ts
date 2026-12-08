@@ -56,7 +56,7 @@ export function createAppServices(
     stepUpApi: createStepUpApi(client),
     chamaApi: createChamaApi(client),
     m2Api: createM2Api(createM2Client(apiBaseUrl)),
-    loansApi: createLoansApi(apiBaseUrl),
+    loansApi: createLoansApi(createM2Client(apiBaseUrl)),
     clock,
   };
   if (__DEV__) {

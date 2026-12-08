@@ -8,9 +8,11 @@ import { formatKes } from '../../lib/money';
 import { formatDayMonth } from '../../lib/nairobiTime';
 import { QueryBlock } from '../m2/QueryBlock';
 import { useAuthedQuery } from '../shell/useAuthedQuery';
-import type { DisbursementChannel, LoanDetail, ReviewStep } from './api';
+import type { DisbursementChannel, LoanDetail } from './api';
 import { type LoanDeps, loanKeys } from './deps';
 import {
+  channelLabel,
+  conflictReason,
   CoverBreakdown,
   KV,
   LoanCard,
@@ -21,27 +23,21 @@ import {
   rateLabel,
   StatusLine,
   Stepper,
+  stepLabel,
+  waitingName,
 } from './parts';
 
 type Status = { text: string; ok: boolean } | null;
 
-const CHECKS: Record<string, MessageKey> = {
-  within_multiplier: 'loans.check.within_multiplier',
-  no_other_active_loan: 'loans.check.no_other_active_loan',
-  group_cash_after: 'loans.check.group_cash_after',
-  contributions_up_to_date: 'loans.check.contributions_up_to_date',
-  guarantors_confirmed: 'loans.check.guarantors_confirmed',
-};
-
-const NEXT_AFTER: Record<ReviewStep, MessageKey> = {
+const NEXT_AFTER: Readonly<Record<string, MessageKey>> = {
   treasurer_review: 'loans.review.nextChair',
   chair_approval: 'loans.review.nextDisburse',
   disbursement: 'loans.review.nextRepay',
 };
 
 /**
- * An official's view of one loan: the approval steps, how the principal is covered, the server's
- * eligibility checks, and the one action the server gives this official now (approve/reject a
+ * An official's view of one loan: the approval steps, how the principal is covered, and the one
+ * action the server gives this official now (approve/reject a
  * review step, or record the disbursement). Every action asks for the step-up PIN.
  */
 export function LoanReviewScreen({
@@ -72,7 +68,7 @@ export function LoanReviewScreen({
             subtitle: t('loans.review.subtitle', {
               months: loan.term_months,
               rate: rateLabel(loan.rate_bp, loan.interest_method),
-              installment: formatKes(loan.installment_minor),
+              installment: loan.installment_minor === null ? '' : formatKes(loan.installment_minor),
             }),
           })}
       onBack={onClose}
@@ -109,27 +105,10 @@ function ReviewBody({ loan }: { loan: LoanDetail }) {
       {loan.pledges.some((p) => p.status === 'requested') ? (
         <Text style={loanStyles.note}>{t('loans.review.waitingPledges')}</Text>
       ) : null}
-      {loan.checks.length > 0 ? (
-        <LoanCard testID="checks">
-          <Text style={loanStyles.cardTitle}>{t('loans.review.checks')}</Text>
-          {loan.checks.map((check) => (
-            <KV
-              key={check.code}
-              label={t(CHECKS[check.code] ?? 'loans.check.other')}
-              value={
-                check.value_minor !== null
-                  ? formatKes(check.value_minor)
-                  : t(check.passed ? 'loans.check.pass' : 'loans.check.fail')
-              }
-              tone={check.passed ? 'good' : 'bad'}
-            />
-          ))}
-        </LoanCard>
-      ) : null}
       {loan.disbursement !== null ? (
         <LoanCard>
           <Text style={loanStyles.cardTitle}>{t('loans.disburse.recorded')}</Text>
-          <KV label={t('loans.disburse.channel')} value={t(`loans.channel.${loan.disbursement.channel}`)} />
+          <KV label={t('loans.disburse.channel')} value={channelLabel(loan.disbursement.channel)} />
           <KV label={t('loans.disburse.reference')} value={loan.disbursement.reference} />
           <KV label={t('loans.disburse.on')} value={formatDayMonth(loan.disbursement.disbursed_on)} />
         </LoanCard>
@@ -176,10 +155,10 @@ function Actions({ deps, loan }: { deps: LoanDeps; loan: LoanDetail }) {
     setStatus(null);
     const call =
       kind === 'approve'
-        ? deps.loans.approve(loan.loan_id)
+        ? deps.loans.approve(loan.loan_id, loan.version)
         : kind === 'reject'
-          ? deps.loans.reject(loan.loan_id, reason.trim())
-          : deps.loans.disburse(loan.loan_id, channel, reference.trim());
+          ? deps.loans.reject(loan.loan_id, loan.version, reason.trim())
+          : deps.loans.disburse(loan.loan_id, loan.version, channel, reference.trim());
     const result = await deps.runWithStepUp(call, {
       reason: kind === 'disburse' ? 'loans.disburse.stepUp' : 'loans.review.stepUp',
     });
@@ -199,6 +178,11 @@ function Actions({ deps, loan }: { deps: LoanDeps; loan: LoanDetail }) {
       });
       void queryClient.invalidateQueries({ queryKey: ['loans', deps.chamaId] });
       return;
+    }
+    // A stale view (another official acted first): reload the loan so the next try is current.
+    if (conflictReason(result) === 'loan_changed') {
+      setMode('idle');
+      void queryClient.invalidateQueries({ queryKey: loanKeys.detail(deps.chamaId, loan.loan_id) });
     }
     const text = loanWriteFailure(result);
     if (text !== null) setStatus({ text, ok: false });
@@ -221,7 +205,6 @@ function Actions({ deps, loan }: { deps: LoanDeps; loan: LoanDetail }) {
           options={[
             { key: 'mpesa', label: t('loans.channel.mpesa') },
             { key: 'bank', label: t('loans.channel.bank') },
-            { key: 'cash', label: t('loans.channel.cash') },
           ]}
           value={channel}
           onChange={setChannel}
@@ -297,7 +280,9 @@ function Actions({ deps, loan }: { deps: LoanDeps; loan: LoanDetail }) {
           <Button label={t('loans.review.approve')} busy={busy} onPress={() => void run('approve')} />
         </View>
       </View>
-      <Text style={loanStyles.footNote}>{t('loans.review.pinNote', { next: t(NEXT_AFTER[step]) })}</Text>
+      <Text style={loanStyles.footNote}>
+        {t('loans.review.pinNote', { next: t(NEXT_AFTER[step] ?? 'loans.review.nextOther') })}
+      </Text>
       <StatusLine status={status} />
     </View>
   );
@@ -307,7 +292,7 @@ function waitingText(loan: LoanDetail): string {
   if (loan.my_part === 'borrower') return t('loans.review.yourOwn');
   if (loan.waiting_on === null) return t(`loans.state.${loan.state}`);
   return t('loans.review.waitingFor', {
-    name: loan.waiting_on.member_name,
-    step: t(`loans.step.${loan.waiting_on.step}`),
+    name: waitingName(loan.waiting_on),
+    step: stepLabel(loan.waiting_on.step),
   });
 }

@@ -1,8 +1,5 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
-import { StyleSheet, Text, type TextInputInstance, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { TextField } from '../../components/ui';
 import { type MessageKey, t } from '../../i18n';
 import { formatKes } from '../../lib/money';
 import { c, type ColorToken } from '../app/theme';
@@ -10,7 +7,7 @@ import { QueryBlock } from '../m2/QueryBlock';
 import { useAuthedQuery } from '../shell/useAuthedQuery';
 import type { AgingBucket, AttentionItem } from './api';
 import { type LoanDeps, loanKeys } from './deps';
-import { loanStyles, loanWriteFailure, OutlineButton, Pill, StatusLine } from './parts';
+import { loanStyles, Pill } from './parts';
 
 const BUCKET: Record<AgingBucket, { label: MessageKey; fill: ColorToken }> = {
   current: { label: 'loans.book.current', fill: 'ageCurrent' },
@@ -75,65 +72,31 @@ export function LoanBookView({ deps }: { deps: LoanDeps }) {
           ) : (
             <View style={styles.list}>
               {book.attention.map((item, i) => (
-                <AttentionRow key={item.loan_id} deps={deps} item={item} first={i === 0} />
+                <AttentionRow key={item.loan_id} item={item} first={i === 0} />
               ))}
             </View>
           )}
-          <Text style={loanStyles.footNote}>{t('loans.book.defaultNote')}</Text>
         </View>
       )}
     </QueryBlock>
   );
 }
 
-function AttentionRow({ deps, item, first }: { deps: LoanDeps; item: AttentionItem; first: boolean }) {
-  const queryClient = useQueryClient();
-  const [proposing, setProposing] = useState(false);
-  const [reason, setReason] = useState('');
-  const [reasonError, setReasonError] = useState<string | undefined>(undefined);
-  const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<{ text: string; ok: boolean } | null>(null);
-  const reasonRef = useRef<TextInputInstance>(null);
-
-  async function act(kind: 'propose' | 'confirm'): Promise<void> {
-    if (kind === 'propose' && reason.trim() === '') {
-      setReasonError(t('loans.review.reasonMissing'));
-      reasonRef.current?.focus();
-      return;
-    }
-    setBusy(true);
-    const result = await deps.runWithStepUp(
-      kind === 'propose'
-        ? deps.loans.proposeDefault(item.loan_id, reason.trim())
-        : deps.loans.confirmDefault(item.loan_id),
-      { reason: 'loans.default.stepUp' },
-    );
-    setBusy(false);
-    if (result.ok) {
-      setProposing(false);
-      setStatus({
-        text: t(kind === 'propose' ? 'loans.default.proposed' : 'loans.default.confirmed'),
-        ok: true,
-      });
-      void queryClient.invalidateQueries({ queryKey: ['loans', deps.chamaId] });
-      return;
-    }
-    const text = loanWriteFailure(result);
-    if (text !== null) setStatus({ text, ok: false });
-  }
-
+/** One late loan. Declaring a default (two officials) arrives with its API; no action here yet. */
+function AttentionRow({ item, first }: { item: AttentionItem; first: boolean }) {
   const detail = [
     t(item.installments_late === 1 ? 'loans.book.lateOne' : 'loans.book.lateMany', {
       count: item.installments_late,
     }),
-    item.guarantors_notified ? t('loans.book.notified') : null,
-    item.default_status === 'proposed' ? t('loans.book.defaultProposed') : null,
-  ]
-    .filter((x) => x !== null)
-    .join(' · ');
-
+    t('loans.book.owing', { amount: formatKes(item.outstanding_principal_minor) }),
+  ].join(' · ');
   return (
-    <View style={[styles.row, !first && styles.rowLine]} testID={`attention-${item.loan_id}`}>
+    <View
+      style={[styles.row, !first && styles.rowLine]}
+      accessible
+      accessibilityLabel={`${item.borrower_name}, ${detail}, ${t('loans.book.days', { count: item.days_late })}`}
+      testID={`attention-${item.loan_id}`}
+    >
       <View style={styles.rowTop}>
         <View style={styles.rowText}>
           <Text style={styles.name}>{item.borrower_name}</Text>
@@ -144,52 +107,6 @@ function AttentionRow({ deps, item, first }: { deps: LoanDeps; item: AttentionIt
           tone={item.days_late > 90 ? 'bad' : 'warn'}
         />
       </View>
-      {item.can_propose_default && !proposing ? (
-        <OutlineButton
-          label={t('loans.default.propose', { name: item.borrower_name })}
-          tone="danger"
-          onPress={() => setProposing(true)}
-          testID={`propose-default-${item.loan_id}`}
-        />
-      ) : null}
-      {proposing ? (
-        <>
-          <TextField
-            label={t('loans.default.reason')}
-            value={reason}
-            onChangeText={(v) => {
-              setReason(v);
-              setReasonError(undefined);
-            }}
-            maxLength={200}
-            inputRef={reasonRef}
-            {...(reasonError === undefined ? {} : { error: reasonError })}
-          />
-          <View style={loanStyles.row2}>
-            <View style={loanStyles.half}>
-              <OutlineButton label={t('common.cancel')} onPress={() => setProposing(false)} />
-            </View>
-            <View style={loanStyles.half}>
-              <OutlineButton
-                label={t('loans.default.send')}
-                tone="danger"
-                disabled={busy}
-                onPress={() => void act('propose')}
-              />
-            </View>
-          </View>
-        </>
-      ) : null}
-      {item.can_confirm_default ? (
-        <OutlineButton
-          label={t('loans.default.confirm', { name: item.borrower_name })}
-          tone="danger"
-          disabled={busy}
-          onPress={() => void act('confirm')}
-          testID={`confirm-default-${item.loan_id}`}
-        />
-      ) : null}
-      <StatusLine status={status} />
     </View>
   );
 }

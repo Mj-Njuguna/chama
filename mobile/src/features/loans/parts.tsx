@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { AccessibilityInfo, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import type { ApiError } from '../../api/errors';
+import type { ApiError, ErrorReason } from '../../api/errors';
 import type { StepUpResult } from '../../auth/stepUp';
 import type { AuthedResult } from '../../auth/tokenManager';
 import { type MessageKey, t } from '../../i18n';
@@ -10,7 +10,7 @@ import { formatKes } from '../../lib/money';
 import { formatDayMonth } from '../../lib/nairobiTime';
 import { c, type ColorToken } from '../app/theme';
 import { writeFailure } from '../m2/deps';
-import type { InterestMethod, LoanState, LoanStepRow } from './api';
+import type { LoanState, LoanStepRow, WaitingOn } from './api';
 
 /** True while the system "reduce motion" setting is on; screens then open without animation. */
 export function useReducedMotion(): boolean {
@@ -161,22 +161,79 @@ export function OutlineButton({
 }
 
 /** "1.5%/mo reducing" from the server's basis points; integer maths only. */
-export function rateLabel(rateBp: number, method: InterestMethod): string {
+export function rateLabel(rateBp: number, method: string): string {
   const whole = Math.trunc(rateBp / 100);
   const frac = String(rateBp % 100)
     .padStart(2, '0')
     .replace(/0+$/, '');
   const pct = frac === '' ? String(whole) : `${whole}.${frac}`;
-  return t('loans.rate', { rate: pct, method: t(`loans.method.${method}`) });
+  const known = method === 'flat' || method === 'reducing' ? t(`loans.method.${method}`) : method;
+  return t('loans.rate', { rate: pct, method: known });
 }
 
-const STEP_LABEL: Record<LoanStepRow['step'], MessageKey> = {
+/**
+ * Labels for server values the schema types as plain strings. An unknown value gets a neutral
+ * label instead of crashing, so a new server value only needs a new string here.
+ */
+const STEP_LABEL: Readonly<Record<string, MessageKey>> = {
   submitted: 'loans.step.submitted',
   guarantors: 'loans.step.guarantors',
   treasurer_review: 'loans.step.treasurer_review',
   chair_approval: 'loans.step.chair_approval',
   disbursement: 'loans.step.disbursement',
 };
+export function stepLabel(step: string): string {
+  return t(STEP_LABEL[step] ?? 'loans.step.other');
+}
+
+const PLEDGE_STATUS: Readonly<Record<string, MessageKey>> = {
+  requested: 'loans.pledgeStatus.requested',
+  pledged: 'loans.pledgeStatus.pledged',
+  declined: 'loans.pledgeStatus.declined',
+  expired: 'loans.pledgeStatus.expired',
+  withdrawn: 'loans.pledgeStatus.withdrawn',
+  invalidated: 'loans.pledgeStatus.invalidated',
+  released: 'loans.pledgeStatus.released',
+  called: 'loans.pledgeStatus.called',
+};
+export function pledgeStatusLabel(status: string): string {
+  return t(PLEDGE_STATUS[status] ?? 'loans.pledgeStatus.other');
+}
+
+export function channelLabel(channel: string): string {
+  return channel === 'mpesa' || channel === 'bank' ? t(`loans.channel.${channel}`) : channel;
+}
+
+const ROLE_LABEL: Readonly<Record<string, MessageKey>> = {
+  chair: 'role.chair',
+  treasurer: 'role.treasurer',
+  secretary: 'role.secretary',
+  member: 'role.member',
+};
+const REASONS = [
+  'arrears',
+  'late_installment',
+  'max_active_loans',
+  'no_limit',
+  'insufficient_liquidity',
+  'above_limit',
+  'invalid_amount',
+  'term_out_of_range',
+] as const;
+
+/** Plain text for an eligibility reason code from the server. */
+export function reasonText(code: string): string {
+  const hit = REASONS.find((k) => k === code);
+  return t(hit === undefined ? 'loans.reason.other' : `loans.reason.${hit}`);
+}
+
+/** Who a loan waits on: the official's name, or their role when the server has no name. */
+export function waitingName(w: WaitingOn | null): string {
+  if (w === null) return '';
+  if (w.member_name !== null && w.member_name !== '') return w.member_name;
+  const role = ROLE_LABEL[w.role];
+  return role === undefined ? t('loans.anotherOfficial') : t(role);
+}
 
 /** The approval steps, as the server reports them. `meStep` marks the step the caller holds. */
 export function Stepper({ steps, myStep }: { steps: readonly LoanStepRow[]; myStep: boolean }) {
@@ -198,7 +255,7 @@ export function Stepper({ steps, myStep }: { steps: readonly LoanStepRow[]; mySt
             key={s.step}
             style={styles.stepRow}
             accessible
-            accessibilityLabel={`${t(STEP_LABEL[s.step])}, ${statusText}${right === '' ? '' : `, ${right}`}`}
+            accessibilityLabel={`${stepLabel(s.step)}, ${statusText}${right === '' ? '' : `, ${right}`}`}
           >
             <View
               style={[
@@ -218,7 +275,7 @@ export function Stepper({ steps, myStep }: { steps: readonly LoanStepRow[]; mySt
                 s.status === 'pending' && { color: c.muted },
               ]}
             >
-              {t(STEP_LABEL[s.step])}
+              {stepLabel(s.step)}
             </Text>
             <Text style={[styles.stepRight, current && myStep && { color: c.teal, fontWeight: '600' }]}>
               {right}
@@ -290,13 +347,37 @@ export function LoanCard({ children, testID }: { children: ReactNode; testID?: s
   );
 }
 
+/** Short message per state_conflict reason the lending API sends (src/api/errors.ts). */
+const CONFLICT: Partial<Record<ErrorReason, MessageKey>> = {
+  illegal_transition: 'loans.conflict.illegal_transition',
+  loan_changed: 'loans.conflict.loan_changed',
+  not_borrower: 'loans.conflict.not_borrower',
+  borrower_cannot_approve: 'loans.conflict.borrower_cannot_approve',
+  guarantor_cannot_approve: 'loans.conflict.guarantor_cannot_approve',
+  already_signed_other_step: 'loans.conflict.already_signed_other_step',
+  not_step_holder: 'loans.conflict.not_step_holder',
+  no_eligible_approver: 'loans.conflict.no_eligible_approver',
+  not_eligible: 'loans.conflict.not_eligible',
+  pledge_not_open: 'loans.conflict.pledge_not_open',
+  code_not_for_this_pledge: 'loans.conflict.code_not_for_this_pledge',
+  insufficient_free_savings: 'loans.conflict.insufficient_free_savings',
+  recheck_failed: 'loans.conflict.recheck_failed',
+};
+
+/** The state_conflict reason of a failed write, if any. */
+export function conflictReason<T>(result: AuthedResult<T> | StepUpResult<T>): ErrorReason | null {
+  if (result.ok || !('error' in result) || result.error.code !== 'state_conflict') return null;
+  return result.error.reason ?? null;
+}
+
 /** Message for a failed loan write; null when nothing should be shown (see writeFailure). */
 export function loanWriteFailure<T>(result: AuthedResult<T> | StepUpResult<T>): string | null {
   return writeFailure(result, (e: ApiError) => {
-    if (e.code === 'state_conflict') return 'loans.error.changed';
+    if (e.code === 'state_conflict') return (e.reason && CONFLICT[e.reason]) || 'loans.error.changed';
     if (e.code === 'permission_denied') return 'loans.error.notAllowed';
     if (e.code === 'validation_error') return 'loans.error.invalid';
     if (e.code === 'chama_frozen') return 'stepUp.frozen';
+    if (e.code === 'pin_not_set') return 'stepUp.pin.notSet';
     return null;
   });
 }

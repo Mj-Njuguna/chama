@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import type { RunWithStepUp } from '../../../auth/StepUpProvider';
 import type { AuthedCall } from '../../../auth/tokenManager';
@@ -27,6 +27,7 @@ function loan(id: string, over: Partial<LoanSummary> = {}): LoanSummary {
     principal_minor: 4_000_000,
     term_months: 6,
     state: 'guarantors_approved',
+    version: 4,
     submitted_at: '2026-12-03T07:30:00Z',
     cover_percent: 100,
     my_part: null,
@@ -280,10 +281,6 @@ function detailOf(summary: LoanSummary): LoanDetail {
       { step: 'chair_approval', status: 'pending', at: null, by_name: null },
       { step: 'disbursement', status: 'pending', at: null, by_name: null },
     ],
-    checks: [
-      { code: 'within_multiplier', passed: true, value_minor: null },
-      { code: 'group_cash_after', passed: true, value_minor: 14_240_000 },
-    ],
     disbursement: null,
     schedule: [],
     can_cancel: false,
@@ -305,10 +302,11 @@ function reviewDeps(summary: LoanSummary, role: Role = 'treasurer') {
     role,
     {
       detail: () => ok(detailOf(summary)),
-      approve: answer('approve'),
-      reject: ((_id: string, reason: string) => answer(`reject:${reason}`)()) as LoansApi['reject'],
-      disburse: ((_id: string, channel: string, ref: string) =>
-        answer(`disburse:${channel}:${ref}`)()) as LoansApi['disburse'],
+      approve: ((_id: string, version: number) => answer(`approve:v${version}`)()) as LoansApi['approve'],
+      reject: ((_id: string, version: number, reason: string) =>
+        answer(`reject:v${version}:${reason}`)()) as LoansApi['reject'],
+      disburse: ((_id: string, version: number, channel: string, ref: string) =>
+        answer(`disburse:v${version}:${channel}:${ref}`)()) as LoansApi['disburse'],
     },
     run,
   );
@@ -320,10 +318,11 @@ describe('loan review actions', () => {
     const { d, calls, reasons } = reviewDeps(toSign);
     await show(<LoanReviewScreen deps={d} loanId="A" onClose={() => undefined} />);
     expect(await screen.findByText('Wanjiru K. · KES 40,000')).toBeTruthy();
-    expect(screen.getByText('KES 142,400')).toBeTruthy(); // group cash after, from minor units
+    expect(screen.getByText('KES 25,000')).toBeTruthy(); // James O.'s pledge, from minor units
+    expect(screen.queryByText('Eligibility checks')).toBeNull(); // the API sends none; none are invented
     expect(screen.queryByTestId('disburse-form')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Approve' }));
-    expect(calls).toEqual(['approve']);
+    expect(calls).toEqual(['approve:v4']); // the loan's version goes back as expected_version
     expect(reasons).toEqual(['loans.review.stepUp']);
     expect(await screen.findByText('Approved. The next official has been told.')).toBeTruthy();
   });
@@ -337,7 +336,7 @@ describe('loan review actions', () => {
     expect(screen.getByText('Give a reason.')).toBeTruthy();
     await fireEvent.changeText(screen.getByTestId('reject-reason'), 'Arrears');
     await fireEvent.press(screen.getByRole('button', { name: 'Reject loan' }));
-    expect(calls).toEqual(['reject:Arrears']);
+    expect(calls).toEqual(['reject:v4:Arrears']);
   });
 
   it('the borrower sees no action even if the server wrongly offers one', async () => {
@@ -366,7 +365,53 @@ describe('loan review actions', () => {
     await fireEvent.press(screen.getByRole('tab', { name: 'Bank' }));
     await fireEvent.changeText(screen.getByTestId('disburse-reference'), ' FT2634 ');
     await fireEvent.press(screen.getByRole('button', { name: 'Record disbursement' }));
-    expect(calls).toEqual(['disburse:bank:FT2634']);
+    expect(calls).toEqual(['disburse:v4:bank:FT2634']);
     expect(reasons).toEqual(['loans.disburse.stepUp']);
+    expect(screen.queryByRole('tab', { name: 'Cash' })).toBeNull();
+  });
+
+  it('loan_changed (another official acted first) explains and reloads the loan', async () => {
+    let reads = 0;
+    const d = deps('treasurer', {
+      detail: () => async () => {
+        reads += 1;
+        return { ok: true as const, status: 200, data: detailOf(toSign) };
+      },
+      approve: () => async () => ({
+        ok: false as const,
+        status: 409,
+        error: {
+          kind: 'api' as const,
+          status: 409,
+          code: 'state_conflict' as const,
+          reason: 'loan_changed' as const,
+        },
+      }),
+    });
+    await show(<LoanReviewScreen deps={d} loanId="A" onClose={() => undefined} />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Approve' }));
+    expect(await screen.findByText(/This loan changed while you were looking/)).toBeTruthy();
+    await waitFor(() => expect(reads).toBe(2));
+  });
+
+  it('maker-checker refusals from the server get their own plain message', async () => {
+    const d = deps('treasurer', {
+      detail: () => ok(detailOf(toSign)),
+      approve: () => async () => ({
+        ok: false as const,
+        status: 409,
+        error: {
+          kind: 'api' as const,
+          status: 409,
+          code: 'state_conflict' as const,
+          reason: 'already_signed_other_step' as const,
+        },
+      }),
+    });
+    await show(<LoanReviewScreen deps={d} loanId="A" onClose={() => undefined} />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Approve' }));
+    expect(
+      await screen.findByText('You signed the other step. A different official signs this one.'),
+    ).toBeTruthy();
   });
 });

@@ -17,6 +17,9 @@ const ok =
 
 const eligibility: Eligibility = {
   max_minor: 4_500_000,
+  limit_minor: 4_500_000,
+  free_savings_minor: 1_000_050,
+  available_to_lend_minor: 18_240_000,
   own_cover_minor: 1_500_050,
   needs_guarantee_minor: 0,
   quote: null,
@@ -39,6 +42,7 @@ const live: LoanSummary = {
   principal_minor: 2_700_000,
   term_months: 6,
   state: 'repaying',
+  version: 7,
   submitted_at: '2026-08-01T07:00:00Z',
   cover_percent: 100,
   my_part: 'borrower',
@@ -65,7 +69,6 @@ const detail: LoanDetail = {
   guarantee_minor: 1_200_000,
   pledges: [],
   steps: [],
-  checks: [],
   disbursement: null,
   schedule: [
     {

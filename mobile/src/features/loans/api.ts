@@ -1,246 +1,56 @@
-// DRAFT contract: replace with generated types once backend/openapi/schema.yaml has /chama/loans.
-//
-// Every request and response shape for the M3 lending endpoints lives in this ONE module so the
-// swap to `Schemas[...]` + the generated client touches nothing else: screens import the types
-// and `LoansApi` from here only. Field names follow docs/milestones/M3.md ("API") and the
-// lending models (states, pledge statuses, steps). Bodies are untrusted until generated: the
-// shapes are assumed, never computed on.
+import type { M2Client, M2Schemas } from '../../api/m2Client';
+import { bearer, runCall } from '../../auth/apiCall';
+import type { AuthedCall } from '../../auth/tokenManager';
 
-import { toApiError } from '../../api/errors';
-import type { Role } from '../chamas/chamaApi';
-import { bearer } from '../../auth/apiCall';
-import type { AuthedCall, CallResult } from '../../auth/tokenManager';
+/** Lending calls (M3) over the GENERATED client and schema types (`npm run gen:api`). */
 
-export type LoanState =
-  | 'submitted'
-  | 'guarantors_approved'
-  | 'treasurer_review'
-  | 'chair_approved'
-  | 'disbursed'
-  | 'repaying'
-  | 'cleared'
-  | 'rejected'
-  | 'cancelled'
-  | 'defaulted';
-
-export type InterestMethod = 'reducing' | 'flat';
-export type DisbursementChannel = 'mpesa' | 'bank' | 'cash';
-/** The signed steps of a loan, in order. */
-export type ReviewStep = 'treasurer_review' | 'chair_approval' | 'disbursement';
-export type PledgeStatus =
-  'requested' | 'pledged' | 'declined' | 'expired' | 'withdrawn' | 'invalidated' | 'released' | 'called';
-
-/** What the server lets the caller do on this loan now. The app shows it; it never derives it. */
-export type LoanAction = 'approve' | 'disburse';
-/** Why the caller cannot sign a loan that is waiting on an official. */
-export type CannotSignReason = 'own_loan' | 'guarantor' | 'signed_other_step' | 'not_your_step';
-
-export type LoanQuote = { installment_minor: number; total_interest_minor: number };
-
-/** Constitution terms (snapshotted on a loan at submission). */
-export type LoanTerms = {
-  /** Decimal string, e.g. "3.0". */
-  multiplier: string;
-  /** Per month, basis points (150 = 1.5%). */
-  rate_bp: number;
-  interest_method: InterestMethod;
-  max_term_months: number;
-  /** Days a guarantor request stays open. */
-  guarantor_request_days: number;
-};
-
-/** GET /chama/loans/eligibility?amount_minor=&term_months= */
-export type Eligibility = {
-  max_minor: number;
-  own_cover_minor: number;
-  needs_guarantee_minor: number;
-  quote: LoanQuote | null;
-  /** Server codes; empty means the member may apply. */
-  reasons: string[];
-  savings_minor: number;
-  /** Savings locked by the caller's own pledges as a guarantor. */
-  pledged_locked_minor: number;
-  terms: LoanTerms;
-};
-
-export type NextInstallment = { due_date: string; amount_minor: number };
-
-/** Who the loan waits on now (null when nobody official: collecting pledges, repaying, closed). */
-export type WaitingOn = {
-  step: ReviewStep;
-  role: Role;
-  member_name: string;
-  /** The secretary or the alternate checker holds the step in place of the usual official. */
-  is_substitute: boolean;
-};
-
-/** One row of GET /chama/loans. */
-export type LoanSummary = {
-  loan_id: string;
-  borrower_member_id: string;
-  borrower_name: string;
-  principal_minor: number;
-  term_months: number;
-  state: LoanState;
-  submitted_at: string;
-  /** 0-100, server computed: own cover plus confirmed pledges over principal. */
-  cover_percent: number;
-  /** The caller's relation to the loan. */
-  my_part: 'borrower' | 'guarantor' | null;
-  my_action: LoanAction | null;
-  cannot_sign_reason: CannotSignReason | null;
-  waiting_on: WaitingOn | null;
-  outstanding_principal_minor: number;
-  next_installment: NextInstallment | null;
-  installments_paid: number;
-  installments_total: number;
-  /** 0-100, server computed. */
-  repaid_percent: number;
-  rejection_reason: string | null;
-};
-
-export type Pledge = {
-  pledge_id: string;
-  guarantor_member_id: string;
-  guarantor_name: string;
-  requested_minor: number;
-  pledged_minor: number | null;
-  status: PledgeStatus;
-  responded_at: string | null;
-  expires_at: string;
-};
-
-export type StepStatus = 'done' | 'current' | 'pending' | 'rejected';
-export type LoanStepRow = {
-  step: 'submitted' | 'guarantors' | ReviewStep;
-  status: StepStatus;
-  at: string | null;
-  by_name: string | null;
-};
-
-export type EligibilityCheck = {
-  /** e.g. within_multiplier, no_other_active_loan, group_cash_after, contributions_up_to_date */
-  code: string;
-  passed: boolean;
-  /** For checks that report an amount (group cash after the loan). */
-  value_minor: number | null;
-};
-
-export type InstallmentRow = {
-  installment_id: string;
-  seq: number;
-  due_date: string;
-  principal_minor: number;
-  interest_minor: number;
-  amount_minor: number;
-  paid_minor: number;
-  status: 'paid' | 'due' | 'overdue' | 'upcoming';
-};
-
-/** GET /chama/loans/<id> */
-export type LoanDetail = LoanSummary & {
-  purpose: string;
-  interest_method: InterestMethod;
-  rate_bp: number;
-  installment_minor: number;
-  total_interest_minor: number;
-  interest_paid_minor: number;
-  own_cover_minor: number;
-  guarantee_minor: number;
-  pledges: Pledge[];
-  steps: LoanStepRow[];
-  checks: EligibilityCheck[];
-  disbursement: { channel: DisbursementChannel; reference: string; disbursed_on: string } | null;
-  schedule: InstallmentRow[];
-  can_cancel: boolean;
-};
-
-/** One row of GET /chama/guarantor-requests (the caller is the guarantor). */
-export type GuarantorRequest = {
-  request_id: string;
-  loan_id: string;
-  borrower_name: string;
-  loan_principal_minor: number;
-  term_months: number;
-  borrower_own_cover_minor: number;
-  requested_minor: number;
-  pledged_minor: number | null;
-  status: PledgeStatus;
-  expires_at: string;
-  /** The caller's free savings now: the most they may pledge. */
-  max_pledge_minor: number;
-  /** True only before official approval (D-M3-13). */
-  can_withdraw: boolean;
-};
-
-/** A fresh code bound to this request and amount (same shape as the step-up OtpRequested). */
-export type PledgeOtp = {
-  challenge_id: string;
-  channel: 'whatsapp' | 'sms';
-  expires_in: number;
-  resend_after: number;
-};
-
-export type AgingBucket = 'current' | 'days_1_30' | 'days_31_90' | 'days_90_plus';
-
-/** GET /chama/loan-book (officials). */
-export type LoanBook = {
-  outstanding_principal_minor: number;
-  active_loans: number;
-  interest_earned_minor: number;
-  available_to_lend_minor: number;
-  reserve_minor: number;
-  aging: { bucket: AgingBucket; principal_minor: number; percent: number }[];
-  attention: AttentionItem[];
-};
-
-export type AttentionItem = {
-  loan_id: string;
-  borrower_name: string;
-  days_late: number;
-  installments_late: number;
-  guarantors_notified: boolean;
-  /** none | proposed (one official asked, a second must confirm) */
-  default_status: 'none' | 'proposed';
-  /** Server: this caller may start a default declaration on this loan now. */
-  can_propose_default: boolean;
-  /** Server: this caller may confirm a proposed default (not the official who proposed it). */
-  can_confirm_default: boolean;
-};
-
-export type NewLoan = {
-  amount_minor: number;
-  term_months: number;
-  purpose: string;
-  guarantors: { member_id: string; requested_minor: number }[];
-};
+export type LoanState = M2Schemas['StateEnum'];
+export type Eligibility = M2Schemas['Eligibility'];
+export type LoanQuote = M2Schemas['Quote'];
+export type LoanSummary = M2Schemas['LoanSummary'];
+export type LoanDetail = M2Schemas['LoanDetail'];
+export type WaitingOn = M2Schemas['WaitingOn'];
+export type Pledge = M2Schemas['Pledge'];
+export type LoanStepRow = M2Schemas['Step'];
+export type StepStatus = M2Schemas['StepStatusEnum'];
+export type InstallmentRow = M2Schemas['Installment'];
+export type GuarantorRequest = M2Schemas['GuarantorRequest'];
+export type PledgeOtp = M2Schemas['PledgeCodeSent'];
+export type LoanBook = M2Schemas['LoanBook'];
+export type AttentionItem = M2Schemas['Attention'];
+export type AgingBucket = M2Schemas['BucketEnum'];
+export type DisbursementChannel = M2Schemas['DisburseChannelEnum'];
+export type LoanAction = M2Schemas['MyActionEnum'];
+export type CannotSignReason = M2Schemas['CannotSignReasonEnum'];
+export type NewLoan = M2Schemas['LoanApplyRequest'];
 
 export type LoansApi = {
   readonly eligibility: (amountMinor: number | null, termMonths: number | null) => AuthedCall<Eligibility>;
   readonly create: (body: NewLoan) => AuthedCall<LoanDetail>;
   readonly mine: AuthedCall<{ loans: LoanSummary[] }>;
-  /** Officials: loans in the given states (comma list on the wire). */
+  /** Officials: loans in the given states. */
   readonly byState: (states: readonly LoanState[]) => AuthedCall<{ loans: LoanSummary[] }>;
   readonly detail: (loanId: string) => AuthedCall<LoanDetail>;
-  readonly cancel: (loanId: string) => AuthedCall<LoanDetail>;
-  readonly approve: (loanId: string) => AuthedCall<LoanDetail>;
-  readonly reject: (loanId: string, reason: string) => AuthedCall<LoanDetail>;
+  /** Actions carry the loan's `version` as `expected_version`: a stale view gets loan_changed. */
+  readonly cancel: (loanId: string, version: number) => AuthedCall<LoanDetail>;
+  readonly approve: (loanId: string, version: number) => AuthedCall<LoanDetail>;
+  readonly reject: (loanId: string, version: number, reason: string) => AuthedCall<LoanDetail>;
   readonly disburse: (
     loanId: string,
+    version: number,
     channel: DisbursementChannel,
     reference: string,
   ) => AuthedCall<LoanDetail>;
   readonly guarantorRequests: AuthedCall<{ requests: GuarantorRequest[] }>;
+  /** Sends a fresh code bound server-side to this request AND this amount. */
   readonly pledgeOtp: (requestId: string, amountMinor: number) => AuthedCall<PledgeOtp>;
   readonly pledge: (
     requestId: string,
-    body: { amount_minor: number; challenge_id: string; code: string },
+    body: { challenge_id: string; code: string },
   ) => AuthedCall<GuarantorRequest>;
   readonly decline: (requestId: string) => AuthedCall<GuarantorRequest>;
   readonly withdraw: (requestId: string) => AuthedCall<GuarantorRequest>;
   readonly loanBook: AuthedCall<LoanBook>;
-  readonly proposeDefault: (loanId: string, reason: string) => AuthedCall<LoanDetail>;
-  readonly confirmDefault: (loanId: string) => AuthedCall<LoanDetail>;
 };
 
 /** Loan states that still wait on someone before the money goes out. */
@@ -253,76 +63,103 @@ export const OPEN_STATES: readonly LoanState[] = [
 /** Money is out: the repayment view applies. */
 export const LIVE_STATES: readonly LoanState[] = ['disbursed', 'repaying', 'defaulted'];
 
-type Fetch = typeof fetch;
-
-/** One JSON call, mapped like the generated client's calls (no HTTP response = offline). */
-async function call<T>(
-  fetchImpl: Fetch,
-  url: string,
-  token: string | null,
-  method: 'GET' | 'POST',
-  body?: unknown,
-): Promise<CallResult<T>> {
-  let response: Response;
-  try {
-    response = await fetchImpl(url, {
-      method,
-      headers: {
-        Accept: 'application/json',
-        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-        ...bearer(token),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-  } catch {
-    return { ok: false, status: 0, offline: true };
-  }
-  let parsed: unknown = null;
-  try {
-    parsed = response.status === 204 ? null : await response.json();
-  } catch {
-    parsed = null;
-  }
-  if (response.ok) return { ok: true, status: response.status, data: parsed as T };
-  return { ok: false, status: response.status, error: toApiError(response.status, parsed) };
-}
-
-export function createLoansApi(apiBaseUrl: string, fetchImpl: Fetch = fetch): LoansApi {
-  const base = `${apiBaseUrl}/api/v1/chama`;
-  const get =
-    <T>(path: string): AuthedCall<T> =>
-    (token) =>
-      call<T>(fetchImpl, `${base}${path}`, token, 'GET');
-  const post =
-    <T>(path: string, body: unknown = {}): AuthedCall<T> =>
-    (token) =>
-      call<T>(fetchImpl, `${base}${path}`, token, 'POST', body);
-  const id = encodeURIComponent;
-
+export function createLoansApi(client: M2Client): LoansApi {
+  const loanPath = (loanId: string) => ({ path: { loan_id: loanId } });
+  const pledgePath = (pledgeId: string) => ({ path: { pledge_id: pledgeId } });
   return {
-    eligibility: (amountMinor, termMonths) => {
-      const query = [
-        amountMinor === null ? null : `amount_minor=${amountMinor}`,
-        termMonths === null ? null : `term_months=${termMonths}`,
-      ].filter((q) => q !== null);
-      return get(`/loans/eligibility${query.length === 0 ? '' : `?${query.join('&')}`}`);
-    },
-    create: (body) => post('/loans', body),
-    mine: get('/loans?mine=true'),
-    byState: (states) => get(`/loans?state=${states.join(',')}`),
-    detail: (loanId) => get(`/loans/${id(loanId)}`),
-    cancel: (loanId) => post(`/loans/${id(loanId)}/cancel`),
-    approve: (loanId) => post(`/loans/${id(loanId)}/approve`),
-    reject: (loanId, reason) => post(`/loans/${id(loanId)}/reject`, { reason }),
-    disburse: (loanId, channel, reference) => post(`/loans/${id(loanId)}/disburse`, { channel, reference }),
-    guarantorRequests: get('/guarantor-requests'),
-    pledgeOtp: (requestId, amountMinor) =>
-      post(`/guarantor-requests/${id(requestId)}/otp`, { amount_minor: amountMinor }),
-    pledge: (requestId, body) => post(`/guarantor-requests/${id(requestId)}/pledge`, body),
-    decline: (requestId) => post(`/guarantor-requests/${id(requestId)}/decline`),
-    withdraw: (requestId) => post(`/guarantor-requests/${id(requestId)}/withdraw`),
-    loanBook: get('/loan-book'),
-    proposeDefault: (loanId, reason) => post(`/loans/${id(loanId)}/default`, { reason }),
-    confirmDefault: (loanId) => post(`/loans/${id(loanId)}/default/approve`),
+    eligibility: (amountMinor, termMonths) => (token) =>
+      runCall(() =>
+        client.GET('/api/v1/chama/loans/eligibility', {
+          headers: bearer(token),
+          params: {
+            query: {
+              ...(amountMinor === null ? {} : { amount_minor: amountMinor }),
+              ...(termMonths === null ? {} : { term_months: termMonths }),
+            },
+          },
+        }),
+      ),
+    create: (body) => (token) =>
+      runCall(() => client.POST('/api/v1/chama/loans', { headers: bearer(token), body })),
+    mine: (token) =>
+      runCall(() =>
+        client.GET('/api/v1/chama/loans', { headers: bearer(token), params: { query: { mine: true } } }),
+      ),
+    byState: (states) => (token) =>
+      runCall(() =>
+        client.GET('/api/v1/chama/loans', {
+          headers: bearer(token),
+          params: { query: { state: states.join(',') } },
+        }),
+      ),
+    detail: (loanId) => (token) =>
+      runCall(() =>
+        client.GET('/api/v1/chama/loans/{loan_id}', { headers: bearer(token), params: loanPath(loanId) }),
+      ),
+    cancel: (loanId, version) => (token) =>
+      runCall(() =>
+        client.POST('/api/v1/chama/loans/{loan_id}/cancel', {
+          headers: bearer(token),
+          params: loanPath(loanId),
+          body: { expected_version: version },
+        }),
+      ),
+    approve: (loanId, version) => (token) =>
+      runCall(() =>
+        client.POST('/api/v1/chama/loans/{loan_id}/approve', {
+          headers: bearer(token),
+          params: loanPath(loanId),
+          body: { expected_version: version },
+        }),
+      ),
+    reject: (loanId, version, reason) => (token) =>
+      runCall(() =>
+        client.POST('/api/v1/chama/loans/{loan_id}/reject', {
+          headers: bearer(token),
+          params: loanPath(loanId),
+          body: { expected_version: version, reason },
+        }),
+      ),
+    disburse: (loanId, version, channel, reference) => (token) =>
+      runCall(() =>
+        client.POST('/api/v1/chama/loans/{loan_id}/disburse', {
+          headers: bearer(token),
+          params: loanPath(loanId),
+          body: { expected_version: version, channel, reference },
+        }),
+      ),
+    guarantorRequests: (token) =>
+      runCall(() => client.GET('/api/v1/chama/guarantor-requests', { headers: bearer(token) })),
+    pledgeOtp: (requestId, amountMinor) => (token) =>
+      runCall(() =>
+        client.POST('/api/v1/chama/guarantor-requests/{pledge_id}/otp', {
+          headers: bearer(token),
+          params: pledgePath(requestId),
+          body: { amount_minor: amountMinor },
+        }),
+      ),
+    pledge: (requestId, body) => (token) =>
+      runCall(() =>
+        client.POST('/api/v1/chama/guarantor-requests/{pledge_id}/pledge', {
+          headers: bearer(token),
+          params: pledgePath(requestId),
+          body,
+        }),
+      ),
+    decline: (requestId) => (token) =>
+      runCall(() =>
+        client.POST('/api/v1/chama/guarantor-requests/{pledge_id}/decline', {
+          headers: bearer(token),
+          params: pledgePath(requestId),
+        }),
+      ),
+    withdraw: (requestId) => (token) =>
+      runCall(() =>
+        client.POST('/api/v1/chama/guarantor-requests/{pledge_id}/withdraw', {
+          headers: bearer(token),
+          params: pledgePath(requestId),
+        }),
+      ),
+    loanBook: (token) => runCall(() => client.GET('/api/v1/chama/loan-book', { headers: bearer(token) })),
   };
 }

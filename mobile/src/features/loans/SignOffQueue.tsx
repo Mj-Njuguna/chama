@@ -12,7 +12,7 @@ import { QueryBlock } from '../m2/QueryBlock';
 import { useAuthedQuery } from '../shell/useAuthedQuery';
 import { type LoanSummary, OPEN_STATES } from './api';
 import { type LoanDeps, loanKeys } from './deps';
-import { loanStyles } from './parts';
+import { loanStyles, stepLabel, waitingName } from './parts';
 
 /**
  * Maker-checker split of the open loans and fine waivers, as the server reports it:
@@ -156,7 +156,7 @@ export function SignOffQueue({
 }
 
 function blockedText(loan: LoanSummary): string {
-  const name = loan.waiting_on?.member_name ?? '';
+  const name = waitingName(loan.waiting_on);
   if (loan.my_part === 'borrower' || loan.cannot_sign_reason === 'own_loan')
     return t('loans.queue.why.own_loan', { name });
   if (loan.my_part === 'guarantor' || loan.cannot_sign_reason === 'guarantor')
@@ -172,7 +172,7 @@ function LoanToSign({ loan, onOpen }: { loan: LoanSummary; onOpen: () => void })
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${action}: ${loan.borrower_name}, ${formatKes(loan.principal_minor)}, ${t(`loans.step.${step}`)}`}
+      accessibilityLabel={`${action}: ${loan.borrower_name}, ${formatKes(loan.principal_minor)}, ${stepLabel(step)}`}
       onPress={onOpen}
       style={styles.card}
       testID={`to-sign-${loan.loan_id}`}
@@ -185,7 +185,7 @@ function LoanToSign({ loan, onOpen }: { loan: LoanSummary; onOpen: () => void })
         <Text style={styles.small}>
           {t('loans.queue.meta', { months: loan.term_months, date: formatDayMonth(loan.submitted_at) })}
         </Text>
-        <Text style={styles.small}>{t(`loans.step.${step}`)}</Text>
+        <Text style={styles.small}>{stepLabel(step)}</Text>
       </View>
       <View style={styles.coverRow}>
         <View style={styles.coverBar}>

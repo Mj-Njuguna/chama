@@ -36,13 +36,16 @@ function quoteFor(amountMinor: number | null, months: number | null): Eligibilit
   const interest = term > 0 ? Math.round((amount * 150 * (term + 1)) / 20_000) : 0;
   return {
     max_minor: KES(45_000),
+    limit_minor: KES(45_000),
+    free_savings_minor: KES(10_000),
+    available_to_lend_minor: KES(182_400),
     own_cover_minor: Math.min(own, amount === 0 ? own : amount),
     needs_guarantee_minor: Math.max(0, amount - own),
     quote:
       amount > 0 && term > 0
         ? { installment_minor: Math.round((amount + interest) / term), total_interest_minor: interest }
         : null,
-    reasons: amount > KES(45_000) ? ['over_max'] : term > 12 ? ['term_too_long'] : [],
+    reasons: amount > KES(45_000) ? ['above_limit'] : term > 12 ? ['term_out_of_range'] : [],
     savings_minor: KES(15_000),
     pledged_locked_minor: KES(5_000),
     terms,
@@ -54,6 +57,7 @@ const base: Omit<
   'loan_id' | 'borrower_member_id' | 'borrower_name' | 'principal_minor' | 'state'
 > = {
   term_months: 6,
+  version: 3,
   submitted_at: '2026-12-03T07:30:00Z',
   cover_percent: 100,
   my_part: null,
@@ -212,12 +216,6 @@ function detail(summary: LoanSummary): LoanDetail {
         : summary.state === 'repaying'
           ? steps('disbursement').map((s) => ({ ...s, status: 'done' as const }))
           : steps('treasurer_review'),
-    checks: [
-      { code: 'within_multiplier', passed: true, value_minor: null },
-      { code: 'no_other_active_loan', passed: true, value_minor: null },
-      { code: 'group_cash_after', passed: true, value_minor: KES(142_400) },
-      { code: 'contributions_up_to_date', passed: true, value_minor: null },
-    ],
     disbursement: live ? { channel: 'mpesa', reference: 'SLK8H2JQ9P', disbursed_on: '2026-08-15' } : null,
     schedule: live ? schedule : [],
     can_cancel: summary.my_part === 'borrower' && !live,
@@ -257,30 +255,27 @@ const book: LoanBook = {
       borrower_name: 'Otieno B.',
       days_late: 94,
       installments_late: 2,
-      guarantors_notified: true,
-      default_status: 'none',
-      can_propose_default: true,
-      can_confirm_default: false,
+      outstanding_principal_minor: KES(12_000),
+      state: 'repaying',
+      default_eligible: true,
     },
     {
       loan_id: 'loan-chebet',
       borrower_name: 'Chebet R.',
       days_late: 38,
       installments_late: 1,
-      guarantors_notified: false,
-      default_status: 'none',
-      can_propose_default: false,
-      can_confirm_default: false,
+      outstanding_principal_minor: KES(12_000),
+      state: 'repaying',
+      default_eligible: false,
     },
     {
       loan_id: 'loan-mwangi',
       borrower_name: 'Mwangi T.',
       days_late: 12,
       installments_late: 1,
-      guarantors_notified: false,
-      default_status: 'none',
-      can_propose_default: false,
-      can_confirm_default: false,
+      outstanding_principal_minor: KES(12_000),
+      state: 'repaying',
+      default_eligible: false,
     },
   ],
 };
@@ -302,12 +297,10 @@ export function createFixtureLoansApi(): LoansApi {
     guarantorRequests: () => ok({ requests: [request] }),
     pledgeOtp: () => () =>
       ok({ challenge_id: 'dev-challenge', channel: 'whatsapp' as const, expires_in: 300, resend_after: 60 }),
-    pledge: (_id, body) => () =>
-      ok({ ...request, status: 'pledged' as const, pledged_minor: body.amount_minor, can_withdraw: true }),
+    pledge: () => () =>
+      ok({ ...request, status: 'pledged' as const, pledged_minor: KES(10_000), can_withdraw: true }),
     decline: () => () => ok({ ...request, status: 'declined' as const }),
     withdraw: () => () => ok({ ...request, status: 'withdrawn' as const }),
     loanBook: () => ok(book),
-    proposeDefault: (id) => () => ok(find(id)),
-    confirmDefault: (id) => () => ok(find(id)),
   };
 }
