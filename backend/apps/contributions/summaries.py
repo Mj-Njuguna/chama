@@ -142,3 +142,15 @@ def open_fines_total(member_id: uuid.UUID) -> int:
         Q(member_id=member_id), kind=ObligationKind.FINE, status=ObligationStatus.OPEN
     )
     return sum(r.balance_minor for r in rows)
+
+
+def arrears_minor(member_id: uuid.UUID, on: date | None = None) -> int:
+    """What the member owes that is late: contributions past their grace day, plus open fines."""
+    on = on or today()
+    late = Obligation.objects.filter(
+        member_id=member_id,
+        kind=ObligationKind.CONTRIBUTION,
+        status=ObligationStatus.OPEN,
+        grace_until__lt=on,
+    )
+    return sum(r.balance_minor for r in late) + open_fines_total(member_id)

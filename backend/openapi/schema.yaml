@@ -2699,6 +2699,10 @@ components:
             * `already_signed_other_step` - already_signed_other_step
             * `not_step_holder` - not_step_holder
             * `no_eligible_approver` - no_eligible_approver
+            * `not_eligible` - not_eligible
+            * `pledge_not_open` - pledge_not_open
+            * `code_not_for_this_pledge` - code_not_for_this_pledge
+            * `insufficient_free_savings` - insufficient_free_savings
         attempts_left:
           type: integer
           description: With invalid_pin.
@@ -2755,6 +2759,10 @@ components:
       - already_signed_other_step
       - not_step_holder
       - no_eligible_approver
+      - not_eligible
+      - pledge_not_open
+      - code_not_for_this_pledge
+      - insufficient_free_savings
       type: string
       description: |-
         * `invalid_format` - invalid_format
@@ -2782,6 +2790,10 @@ components:
         * `already_signed_other_step` - already_signed_other_step
         * `not_step_holder` - not_step_holder
         * `no_eligible_approver` - no_eligible_approver
+        * `not_eligible` - not_eligible
+        * `pledge_not_open` - pledge_not_open
+        * `code_not_for_this_pledge` - code_not_for_this_pledge
+        * `insufficient_free_savings` - insufficient_free_savings
     FeedEvent:
       type: object
       properties:

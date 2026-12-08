@@ -22,6 +22,7 @@ from apps.contributions.summaries import (
     CollectionSummary,
     MemberCycle,
     MemberDue,
+    arrears_minor,
     collection_summary,
     member_cycle,
     members_with_balance_due,
@@ -36,6 +37,7 @@ __all__ = [
     "MemberCycle",
     "MemberDue",
     "allocate",
+    "arrears",
     "collection_summary",
     "cycle_summary_for_member",
     "members_with_balance_due",
@@ -67,6 +69,12 @@ def allocate(
 def cycle_summary_for_member(member_id: uuid.UUID, on: date | None = None) -> MemberCycle:
     """The member's status in the current cycle: paid | due | overdue | none."""
     return member_cycle(member_id, on)
+
+
+def arrears(member_id: uuid.UUID, on: date | None = None) -> int:
+    """Late amounts the member owes (minor units): contributions past grace plus open fines.
+    Loan eligibility blocks on this when the chama's ``block_if_arrears`` rule is on."""
+    return arrears_minor(member_id, on)
 
 
 def pending_approvals_count() -> int:

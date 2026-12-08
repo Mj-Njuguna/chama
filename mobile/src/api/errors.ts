@@ -71,6 +71,10 @@ const ERROR_REASONS = [
   'already_signed_other_step',
   'not_step_holder',
   'no_eligible_approver',
+  'not_eligible',
+  'pledge_not_open',
+  'code_not_for_this_pledge',
+  'insufficient_free_savings',
 ] as const;
 
 type Exact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;

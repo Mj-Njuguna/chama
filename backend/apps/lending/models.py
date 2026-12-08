@@ -167,6 +167,11 @@ class GuarantorPledge(models.Model):
         max_length=12, choices=PledgeStatus.choices, default=PledgeStatus.REQUESTED
     )
     expires_at = models.DateTimeField()
+    # The confirmation code sent for this pledge, bound to this loan and this amount (D-M3-14).
+    # Cleared when used; a code for another pledge or amount confirms nothing.
+    otp_challenge_id = models.UUIDField(null=True, blank=True)
+    otp_amount_minor = models.BigIntegerField(null=True, blank=True)
+    otp_sent_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     responded_at = models.DateTimeField(null=True, blank=True)
     closed_at = models.DateTimeField(null=True, blank=True)
@@ -221,6 +226,21 @@ class GuarantorPledge(models.Model):
                     ]
                 ),
                 name="lending_pledge_status_amount",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    otp_challenge_id__isnull=True,
+                    otp_amount_minor__isnull=True,
+                    otp_sent_at__isnull=True,
+                )
+                | models.Q(
+                    status=PledgeStatus.REQUESTED,
+                    otp_challenge_id__isnull=False,
+                    otp_amount_minor__gt=0,
+                    otp_amount_minor__lte=models.F("requested_minor"),
+                    otp_sent_at__isnull=False,
+                ),
+                name="lending_pledge_otp_valid",
             ),
         ]
         indexes: ClassVar = [

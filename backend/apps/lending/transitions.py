@@ -7,6 +7,7 @@ refuses anything that slips past these checks (migration 0001_lending).
 """
 
 import uuid
+from datetime import datetime
 from typing import Any
 
 from django.db import transaction
@@ -22,6 +23,7 @@ from apps.lending.models import (
     Loan,
     LoanApproval,
     LoanTransition,
+    PledgeStatus,
 )
 from apps.lending.states import (
     TERMINAL,
@@ -121,6 +123,20 @@ def _check_official(
     return step, member_id
 
 
+def _release_pledges(loan_id: uuid.UUID, now: datetime) -> None:
+    """A loan that closes (cleared, rejected, cancelled) stops locking guarantors' savings."""
+    GuarantorPledge.objects.filter(loan_id=loan_id, status=PledgeStatus.REQUESTED).update(
+        status=PledgeStatus.INVALIDATED,
+        closed_at=now,
+        otp_challenge_id=None,
+        otp_amount_minor=None,
+        otp_sent_at=None,
+    )
+    GuarantorPledge.objects.filter(loan_id=loan_id, status=PledgeStatus.PLEDGED).update(
+        status=PledgeStatus.RELEASED, closed_at=now
+    )
+
+
 def transition(
     loan_id: uuid.UUID,
     to: LoanState,
@@ -194,6 +210,8 @@ def transition(
         loan.state = to
         loan.version += 1
         loan.save()
+        if to in TERMINAL:
+            _release_pledges(loan.id, now)
         LoanTransition.objects.create(
             chama_id=loan.chama_id,
             loan_id=loan.id,

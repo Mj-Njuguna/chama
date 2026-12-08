@@ -1163,6 +1163,10 @@ export interface components {
              *     * `already_signed_other_step` - already_signed_other_step
              *     * `not_step_holder` - not_step_holder
              *     * `no_eligible_approver` - no_eligible_approver
+             *     * `not_eligible` - not_eligible
+             *     * `pledge_not_open` - pledge_not_open
+             *     * `code_not_for_this_pledge` - code_not_for_this_pledge
+             *     * `insufficient_free_savings` - insufficient_free_savings
              */
             reason?: components["schemas"]["ErrorReasonEnum"];
             /** @description With invalid_pin. */
@@ -1209,9 +1213,13 @@ export interface components {
          *     * `already_signed_other_step` - already_signed_other_step
          *     * `not_step_holder` - not_step_holder
          *     * `no_eligible_approver` - no_eligible_approver
+         *     * `not_eligible` - not_eligible
+         *     * `pledge_not_open` - pledge_not_open
+         *     * `code_not_for_this_pledge` - code_not_for_this_pledge
+         *     * `insufficient_free_savings` - insufficient_free_savings
          * @enum {string}
          */
-        ErrorReasonEnum: "invalid_format" | "invalid_number" | "country_not_allowed" | "not_mobile" | "not_six_digits" | "repeated" | "sequence" | "phone_digits" | "duplicate_receipt" | "member_not_active" | "payments_not_linked" | "payment_already_allocated" | "linking_changed" | "fine_not_open" | "waiver_pending" | "waiver_decided" | "same_official" | "illegal_transition" | "loan_changed" | "not_borrower" | "borrower_cannot_approve" | "guarantor_cannot_approve" | "already_signed_other_step" | "not_step_holder" | "no_eligible_approver";
+        ErrorReasonEnum: "invalid_format" | "invalid_number" | "country_not_allowed" | "not_mobile" | "not_six_digits" | "repeated" | "sequence" | "phone_digits" | "duplicate_receipt" | "member_not_active" | "payments_not_linked" | "payment_already_allocated" | "linking_changed" | "fine_not_open" | "waiver_pending" | "waiver_decided" | "same_official" | "illegal_transition" | "loan_changed" | "not_borrower" | "borrower_cannot_approve" | "guarantor_cannot_approve" | "already_signed_other_step" | "not_step_holder" | "no_eligible_approver" | "not_eligible" | "pledge_not_open" | "code_not_for_this_pledge" | "insufficient_free_savings";
         FeedEvent: {
             /** Format: uuid */
             event_id: string;

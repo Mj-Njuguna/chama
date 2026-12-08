@@ -106,6 +106,20 @@ def active_officials() -> list[OfficialRef]:
     return [OfficialRef(member_id, role) for member_id, role in rows]
 
 
+def lock_members(member_ids: list[uuid.UUID]) -> list[uuid.UUID]:
+    """Lock these memberships of the current chama (``SELECT ... FOR UPDATE``) in id order, so
+    every caller takes the same locks in the same order and cannot deadlock. Returns the ids
+    that exist and are active. A member's row is the mutex for decisions over their savings."""
+    return [
+        member_id
+        for member_id, member_status in Membership.objects.select_for_update()
+        .filter(id__in=set(member_ids))
+        .order_by("id")
+        .values_list("id", "status")
+        if member_status == MembershipStatus.ACTIVE
+    ]
+
+
 @dataclass(frozen=True)
 class MemberRef:
     member_id: uuid.UUID

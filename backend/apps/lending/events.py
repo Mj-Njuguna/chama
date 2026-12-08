@@ -18,3 +18,13 @@ class LoanStateChanged:
     to_state: str
     actor_member_id: uuid.UUID | None
     reason: str
+
+
+@dataclass(frozen=True)
+class GuarantorRequested:
+    """A member was asked to guarantee a loan (published after commit)."""
+
+    chama_id: uuid.UUID
+    pledge_id: uuid.UUID
+    loan_id: uuid.UUID
+    guarantor_member_id: uuid.UUID
