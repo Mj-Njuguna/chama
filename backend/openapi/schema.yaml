@@ -2703,6 +2703,7 @@ components:
             * `pledge_not_open` - pledge_not_open
             * `code_not_for_this_pledge` - code_not_for_this_pledge
             * `insufficient_free_savings` - insufficient_free_savings
+            * `recheck_failed` - recheck_failed
         attempts_left:
           type: integer
           description: With invalid_pin.
@@ -2763,6 +2764,7 @@ components:
       - pledge_not_open
       - code_not_for_this_pledge
       - insufficient_free_savings
+      - recheck_failed
       type: string
       description: |-
         * `invalid_format` - invalid_format
@@ -2794,6 +2796,7 @@ components:
         * `pledge_not_open` - pledge_not_open
         * `code_not_for_this_pledge` - code_not_for_this_pledge
         * `insufficient_free_savings` - insufficient_free_savings
+        * `recheck_failed` - recheck_failed
     FeedEvent:
       type: object
       properties:

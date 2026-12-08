@@ -282,7 +282,7 @@ def test_another_chamas_loan_is_not_found(w):
     assert missing.value.error_code == "not_found"
 
 
-# T-SM-20: two officials acting at once on the same loan: the row lock lets exactly one win.
+# T-SM-20: conflicting decisions on one step at once (approve vs reject): exactly one wins.
 THREADS = 6
 
 
@@ -328,7 +328,13 @@ def test_t_sm_20_concurrent_actions_on_one_loan(committed_world, django_db_block
                         member_id=w.treasurer,
                     )
                 else:
-                    transition(loan_id, S.CANCELLED, actor=Actor.BORROWER, member_id=w.alice)
+                    transition(
+                        loan_id,
+                        S.REJECTED,
+                        actor=Actor.TREASURER_STEP,
+                        member_id=w.treasurer,
+                        reason="no",
+                    )
             outcome = "ok"
         except ApiError as exc:
             outcome = str(exc.extra.get("reason"))
@@ -350,4 +356,4 @@ def test_t_sm_20_concurrent_actions_on_one_loan(committed_world, django_db_block
         assert counts["ok"] + counts["illegal_transition"] == THREADS, counts
         with w.ctx():
             assert LoanTransition.objects.filter(loan_id=loan_id).count() == 2
-            assert LoanApproval.objects.filter(loan_id=loan_id).count() <= 1
+            assert LoanApproval.objects.filter(loan_id=loan_id).count() == 1
