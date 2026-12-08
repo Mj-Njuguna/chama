@@ -2691,6 +2691,14 @@ components:
             * `waiver_pending` - waiver_pending
             * `waiver_decided` - waiver_decided
             * `same_official` - same_official
+            * `illegal_transition` - illegal_transition
+            * `loan_changed` - loan_changed
+            * `not_borrower` - not_borrower
+            * `borrower_cannot_approve` - borrower_cannot_approve
+            * `guarantor_cannot_approve` - guarantor_cannot_approve
+            * `already_signed_other_step` - already_signed_other_step
+            * `not_step_holder` - not_step_holder
+            * `no_eligible_approver` - no_eligible_approver
         attempts_left:
           type: integer
           description: With invalid_pin.
@@ -2739,6 +2747,14 @@ components:
       - waiver_pending
       - waiver_decided
       - same_official
+      - illegal_transition
+      - loan_changed
+      - not_borrower
+      - borrower_cannot_approve
+      - guarantor_cannot_approve
+      - already_signed_other_step
+      - not_step_holder
+      - no_eligible_approver
       type: string
       description: |-
         * `invalid_format` - invalid_format
@@ -2758,6 +2774,14 @@ components:
         * `waiver_pending` - waiver_pending
         * `waiver_decided` - waiver_decided
         * `same_official` - same_official
+        * `illegal_transition` - illegal_transition
+        * `loan_changed` - loan_changed
+        * `not_borrower` - not_borrower
+        * `borrower_cannot_approve` - borrower_cannot_approve
+        * `guarantor_cannot_approve` - guarantor_cannot_approve
+        * `already_signed_other_step` - already_signed_other_step
+        * `not_step_holder` - not_step_holder
+        * `no_eligible_approver` - no_eligible_approver
     FeedEvent:
       type: object
       properties:

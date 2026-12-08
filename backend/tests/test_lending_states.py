@@ -48,7 +48,7 @@ def test_the_allowed_edges_and_who_takes_them() -> None:
         (S.TREASURER_REVIEW, S.CHAIR_APPROVED): Actor.CHAIR_STEP,
         (S.TREASURER_REVIEW, S.REJECTED): Actor.CHAIR_STEP,
         (S.TREASURER_REVIEW, S.CANCELLED): Actor.BORROWER,
-        (S.CHAIR_APPROVED, S.DISBURSED): Actor.OFFICIAL,
+        (S.CHAIR_APPROVED, S.DISBURSED): Actor.DISBURSE_STEP,
         (S.CHAIR_APPROVED, S.REJECTED): Actor.OFFICIAL,
         (S.DISBURSED, S.REPAYING): Actor.SYSTEM,
         (S.DISBURSED, S.DEFAULTED): Actor.DEFAULT_DECLARATION,
@@ -94,6 +94,8 @@ def test_the_main_path_cannot_skip_a_state() -> None:
         (S.GUARANTORS_APPROVED, S.TREASURER_REVIEW, Actor.SYSTEM),
         (S.TREASURER_REVIEW, S.CHAIR_APPROVED, Actor.TREASURER_STEP),
         (S.CHAIR_APPROVED, S.DISBURSED, Actor.SYSTEM),
+        (S.CHAIR_APPROVED, S.DISBURSED, Actor.OFFICIAL),
+        (S.CHAIR_APPROVED, S.DISBURSED, Actor.CHAIR_STEP),
         (S.REPAYING, S.DEFAULTED, Actor.OFFICIAL),
         (S.REPAYING, S.DEFAULTED, Actor.SYSTEM),
         (S.SUBMITTED, S.GUARANTORS_APPROVED, Actor.BORROWER),
@@ -226,3 +228,35 @@ def test_check_approver_explains_refusals() -> None:
             **{**base, "borrower_id": CHAIR, "other_step_approver_id": TREASURER},  # type: ignore[arg-type]
         )
     assert no_one.value.code == "no_eligible_approver"
+
+
+# T-SM-11: only the treasurer records a disbursement (D-M3-26); recording is not an approval, so
+# only the borrower is excluded, and the secretary then the alternate checker substitute.
+def test_the_treasurer_records_the_disbursement() -> None:
+    assert holders(Step.DISBURSEMENT) == (TREASURER,)
+    assert holders(
+        Step.DISBURSEMENT, guarantor_ids=frozenset({TREASURER}), other_step_approver_id=TREASURER
+    ) == (TREASURER,)
+    assert holders(Step.DISBURSEMENT, borrower_id=TREASURER) == (SECRETARY,)
+    small = (Official(TREASURER, "treasurer"),)
+    assert holders(Step.DISBURSEMENT, officials=small, borrower_id=TREASURER) == ()
+    assert holders(
+        Step.DISBURSEMENT, officials=small, borrower_id=TREASURER, alternate_checker_id=OTHER
+    ) == (OTHER,)
+
+
+def test_check_approver_for_the_disbursement() -> None:
+    base = {
+        "officials": BOARD,
+        "borrower_id": MEMBER,
+        "guarantor_ids": frozenset({TREASURER}),
+        "other_step_approver_id": TREASURER,
+        "alternate_checker_id": None,
+    }
+    check_approver(Step.DISBURSEMENT, TREASURER, **base)  # type: ignore[arg-type]
+    with pytest.raises(NotStepHolder) as chair:
+        check_approver(Step.DISBURSEMENT, CHAIR, **base)  # type: ignore[arg-type]
+    assert chair.value.code == "not_step_holder"
+    with pytest.raises(NotStepHolder) as borrower:
+        check_approver(Step.DISBURSEMENT, MEMBER, **base)  # type: ignore[arg-type]
+    assert borrower.value.code == "borrower_cannot_approve"

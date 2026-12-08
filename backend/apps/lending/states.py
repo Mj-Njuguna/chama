@@ -12,6 +12,10 @@ Maker-checker (decisions D-M1-12, D-M3-17): the two review steps need two differ
 neither may be the borrower or a guarantor on the loan. If the official who normally holds a
 step is excluded, the secretary substitutes, then the chama's designated alternate checker. If
 nobody is eligible the loan blocks; one person never approves alone.
+
+Disbursement (D-M3-26) is recorded by the treasurer only. It is a record, not an approval, so
+only the borrower is excluded: if the treasurer is the borrower, the secretary substitutes, then
+the alternate checker.
 """
 
 from __future__ import annotations
@@ -43,6 +47,7 @@ class Actor(StrEnum):
     BORROWER_OR_SYSTEM = "borrower_or_system"
     TREASURER_STEP = "treasurer_step"  # whoever holds the treasurer review (see step_holders)
     CHAIR_STEP = "chair_step"  # whoever holds the chair approval
+    DISBURSE_STEP = "disburse_step"  # whoever records the disbursement (treasurer, D-M3-26)
     OFFICIAL = "official"  # any official who is not the borrower
     DEFAULT_DECLARATION = "default_declaration"  # two officials, through the default flow
 
@@ -61,8 +66,9 @@ EDGES: dict[tuple[LoanState, LoanState], Actor] = {
     (S.TREASURER_REVIEW, S.CHAIR_APPROVED): Actor.CHAIR_STEP,
     (S.TREASURER_REVIEW, S.REJECTED): Actor.CHAIR_STEP,
     (S.TREASURER_REVIEW, S.CANCELLED): Actor.BORROWER,
-    # Disbursement is recorded by an official; a failed re-check at disbursement ends in rejection.
-    (S.CHAIR_APPROVED, S.DISBURSED): Actor.OFFICIAL,
+    # The treasurer records the disbursement (D-M3-26); a failed re-check at disbursement ends in
+    # rejection by any official who is not the borrower (D-M3-25).
+    (S.CHAIR_APPROVED, S.DISBURSED): Actor.DISBURSE_STEP,
     (S.CHAIR_APPROVED, S.REJECTED): Actor.OFFICIAL,
     (S.DISBURSED, S.REPAYING): Actor.SYSTEM,
     (S.DISBURSED, S.DEFAULTED): Actor.DEFAULT_DECLARATION,
@@ -93,9 +99,16 @@ def check_transition(src: LoanState, dst: LoanState, actor: Actor) -> None:
 class Step(StrEnum):
     TREASURER_REVIEW = "treasurer_review"
     CHAIR_APPROVAL = "chair_approval"
+    DISBURSEMENT = "disbursement"
 
 
-_STEP_ROLE = {Step.TREASURER_REVIEW: "treasurer", Step.CHAIR_APPROVAL: "chair"}
+REVIEW_STEPS = frozenset({Step.TREASURER_REVIEW, Step.CHAIR_APPROVAL})
+
+_STEP_ROLE = {
+    Step.TREASURER_REVIEW: "treasurer",
+    Step.CHAIR_APPROVAL: "chair",
+    Step.DISBURSEMENT: "treasurer",
+}
 
 
 @dataclass(frozen=True)
@@ -125,10 +138,13 @@ def step_holders(
 ) -> tuple[uuid.UUID, ...]:
     """Who may sign ``step``: the role holder, else the secretary, else the alternate checker.
 
-    Empty means nobody is eligible and the loan must block."""
-    excluded = {borrower_id, *guarantor_ids}
-    if other_step_approver_id is not None:
-        excluded.add(other_step_approver_id)
+    For the disbursement only the borrower is excluded. Empty means nobody is eligible and the
+    loan must block."""
+    excluded = {borrower_id}
+    if step in REVIEW_STEPS:
+        excluded.update(guarantor_ids)
+        if other_step_approver_id is not None:
+            excluded.add(other_step_approver_id)
     for role in (_STEP_ROLE[step], "secretary"):
         found = tuple(
             o.member_id for o in officials if o.role == role and o.member_id not in excluded
@@ -153,10 +169,11 @@ def check_approver(
     """Raise unless ``actor_id`` may sign ``step``. Personal reasons are reported first."""
     if actor_id == borrower_id:
         raise NotStepHolder("borrower_cannot_approve")
-    if actor_id in guarantor_ids:
-        raise NotStepHolder("guarantor_cannot_approve")
-    if actor_id == other_step_approver_id:
-        raise NotStepHolder("already_signed_other_step")
+    if step in REVIEW_STEPS:
+        if actor_id in guarantor_ids:
+            raise NotStepHolder("guarantor_cannot_approve")
+        if actor_id == other_step_approver_id:
+            raise NotStepHolder("already_signed_other_step")
     holders = step_holders(
         step,
         officials=officials,

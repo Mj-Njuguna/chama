@@ -1155,6 +1155,14 @@ export interface components {
              *     * `waiver_pending` - waiver_pending
              *     * `waiver_decided` - waiver_decided
              *     * `same_official` - same_official
+             *     * `illegal_transition` - illegal_transition
+             *     * `loan_changed` - loan_changed
+             *     * `not_borrower` - not_borrower
+             *     * `borrower_cannot_approve` - borrower_cannot_approve
+             *     * `guarantor_cannot_approve` - guarantor_cannot_approve
+             *     * `already_signed_other_step` - already_signed_other_step
+             *     * `not_step_holder` - not_step_holder
+             *     * `no_eligible_approver` - no_eligible_approver
              */
             reason?: components["schemas"]["ErrorReasonEnum"];
             /** @description With invalid_pin. */
@@ -1193,9 +1201,17 @@ export interface components {
          *     * `waiver_pending` - waiver_pending
          *     * `waiver_decided` - waiver_decided
          *     * `same_official` - same_official
+         *     * `illegal_transition` - illegal_transition
+         *     * `loan_changed` - loan_changed
+         *     * `not_borrower` - not_borrower
+         *     * `borrower_cannot_approve` - borrower_cannot_approve
+         *     * `guarantor_cannot_approve` - guarantor_cannot_approve
+         *     * `already_signed_other_step` - already_signed_other_step
+         *     * `not_step_holder` - not_step_holder
+         *     * `no_eligible_approver` - no_eligible_approver
          * @enum {string}
          */
-        ErrorReasonEnum: "invalid_format" | "invalid_number" | "country_not_allowed" | "not_mobile" | "not_six_digits" | "repeated" | "sequence" | "phone_digits" | "duplicate_receipt" | "member_not_active" | "payments_not_linked" | "payment_already_allocated" | "linking_changed" | "fine_not_open" | "waiver_pending" | "waiver_decided" | "same_official";
+        ErrorReasonEnum: "invalid_format" | "invalid_number" | "country_not_allowed" | "not_mobile" | "not_six_digits" | "repeated" | "sequence" | "phone_digits" | "duplicate_receipt" | "member_not_active" | "payments_not_linked" | "payment_already_allocated" | "linking_changed" | "fine_not_open" | "waiver_pending" | "waiver_decided" | "same_official" | "illegal_transition" | "loan_changed" | "not_borrower" | "borrower_cannot_approve" | "guarantor_cannot_approve" | "already_signed_other_step" | "not_step_holder" | "no_eligible_approver";
         FeedEvent: {
             /** Format: uuid */
             event_id: string;

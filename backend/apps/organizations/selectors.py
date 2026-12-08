@@ -4,7 +4,7 @@ import uuid
 from dataclasses import dataclass
 
 from apps.organizations.models import Membership, MembershipStatus
-from apps.organizations.roles import Role
+from apps.organizations.roles import OFFICIALS, Role
 from core.tenancy import (
     AUTHENTICATED_CHAMA_ATTR,
     AUTHENTICATED_USER_ATTR,
@@ -90,6 +90,20 @@ def active_member_ids() -> list[uuid.UUID]:
     return list(
         Membership.objects.filter(status=MembershipStatus.ACTIVE).values_list("id", flat=True)
     )
+
+
+@dataclass(frozen=True)
+class OfficialRef:
+    member_id: uuid.UUID
+    role: str  # chair | treasurer | secretary
+
+
+def active_officials() -> list[OfficialRef]:
+    """Active chair, treasurer and secretary memberships of the current chama (RLS-scoped)."""
+    rows = Membership.objects.filter(
+        status=MembershipStatus.ACTIVE, role__in=[r.value for r in OFFICIALS]
+    ).values_list("id", "role")
+    return [OfficialRef(member_id, role) for member_id, role in rows]
 
 
 @dataclass(frozen=True)
