@@ -451,6 +451,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/chama/guarantor-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["chama_guarantor_requests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chama/guarantor-requests/{pledge_id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["chama_guarantor_request_decline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chama/guarantor-requests/{pledge_id}/otp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Send a one-time code to the guarantor, bound to this request and this amount. */
+        post: operations["chama_guarantor_request_code"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chama/guarantor-requests/{pledge_id}/pledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["chama_guarantor_request_pledge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chama/guarantor-requests/{pledge_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["chama_guarantor_request_withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/chama/home": {
         parameters: {
             query?: never;
@@ -482,6 +563,134 @@ export interface paths {
         put?: never;
         /** @description Invite one person by phone number. Officials, with a fresh OTP. */
         post: operations["chama_invite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chama/loan-book": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["chama_loan_book"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chama/loans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["chama_loans"];
+        put?: never;
+        post: operations["chama_loan_apply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chama/loans/{loan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["chama_loan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chama/loans/{loan_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["chama_loan_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chama/loans/{loan_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["chama_loan_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chama/loans/{loan_id}/disburse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["chama_loan_disburse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chama/loans/{loan_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["chama_loan_reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chama/loans/eligibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["chama_loan_eligibility"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -879,10 +1088,41 @@ export interface components {
          * @enum {string}
          */
         AccountEnum: "member_savings" | "fines_receivable" | "loans_receivable" | "interest_receivable";
+        Aging: {
+            bucket: components["schemas"]["BucketEnum"];
+            principal_minor: number;
+            percent: number;
+        };
         AllocateInRequest: {
             /** Format: uuid */
             member_id: string;
         };
+        Attention: {
+            /** Format: uuid */
+            loan_id: string;
+            borrower_name: string;
+            days_late: number;
+            installments_late: number;
+            outstanding_principal_minor: number;
+            state: string;
+            default_eligible: boolean;
+        };
+        /**
+         * @description * `current` - current
+         *     * `days_1_30` - days_1_30
+         *     * `days_31_90` - days_31_90
+         *     * `days_90_plus` - days_90_plus
+         * @enum {string}
+         */
+        BucketEnum: "current" | "days_1_30" | "days_31_90" | "days_90_plus";
+        /**
+         * @description * `own_loan` - own_loan
+         *     * `guarantor` - guarantor
+         *     * `signed_other_step` - signed_other_step
+         *     * `not_your_step` - not_your_step
+         * @enum {string}
+         */
+        CannotSignReasonEnum: "own_loan" | "guarantor" | "signed_other_step" | "not_your_step";
         Cashbook: {
             balance_minor: number;
             transactions: components["schemas"]["CashbookEntry"][];
@@ -1062,6 +1302,41 @@ export interface components {
             platform: components["schemas"]["PlatformEnum"];
             /** @default  */
             name: string;
+        };
+        /**
+         * @description * `mpesa` - mpesa
+         *     * `bank` - bank
+         * @enum {string}
+         */
+        DisburseChannelEnum: "mpesa" | "bank";
+        DisburseRequest: {
+            expected_version?: number;
+            channel: components["schemas"]["DisburseChannelEnum"];
+            reference: string;
+            /** Format: date */
+            disbursed_on?: string;
+        };
+        Disbursement: {
+            channel: string;
+            reference: string;
+            /** Format: date */
+            disbursed_on: string;
+        };
+        Eligibility: {
+            /** @description Largest loan possible now; 0 when blocked. */
+            max_minor: number;
+            limit_minor: number;
+            savings_minor: number;
+            /** @description Savings locked by loans. */
+            pledged_locked_minor: number;
+            free_savings_minor: number;
+            available_to_lend_minor: number;
+            own_cover_minor: number;
+            needs_guarantee_minor: number;
+            quote: components["schemas"]["Quote"] | null;
+            /** @description arrears, late_installment, max_active_loans, no_limit, insufficient_liquidity, above_limit, invalid_amount, term_out_of_range */
+            reasons: string[];
+            terms: components["schemas"]["Terms"];
         };
         /** @description The body of every error response. */
         Error: {
@@ -1245,6 +1520,31 @@ export interface components {
             /** Format: date-time */
             frozen_at: string;
         };
+        GuarantorAskRequest: {
+            /** Format: uuid */
+            member_id: string;
+            requested_minor: number;
+        };
+        GuarantorRequest: {
+            /** Format: uuid */
+            request_id: string;
+            /** Format: uuid */
+            loan_id: string;
+            borrower_name: string;
+            loan_principal_minor: number;
+            term_months: number;
+            borrower_own_cover_minor: number;
+            requested_minor: number;
+            pledged_minor: number | null;
+            status: string;
+            /** Format: date-time */
+            expires_at: string;
+            max_pledge_minor: number;
+            can_withdraw: boolean;
+        };
+        GuarantorRequestList: {
+            requests: components["schemas"]["GuarantorRequest"][];
+        };
         HomeMember: {
             savings_minor: number | null;
             cycle_status: (components["schemas"]["MemberCycleStatusEnum"] | components["schemas"]["NullEnum"]) | null;
@@ -1260,6 +1560,26 @@ export interface components {
             pending_approvals: number | null;
             overdue_count: number | null;
         };
+        Installment: {
+            /** Format: uuid */
+            installment_id: string;
+            seq: number;
+            /** Format: date */
+            due_date: string;
+            principal_minor: number;
+            interest_minor: number;
+            amount_minor: number;
+            paid_minor: number;
+            status: components["schemas"]["InstallmentStatusEnum"];
+        };
+        /**
+         * @description * `paid` - paid
+         *     * `due` - due
+         *     * `overdue` - overdue
+         *     * `upcoming` - upcoming
+         * @enum {string}
+         */
+        InstallmentStatusEnum: "paid" | "due" | "overdue" | "upcoming";
         /**
          * @description * `reducing` - reducing
          *     * `flat` - flat
@@ -1332,6 +1652,87 @@ export interface components {
          * @enum {string}
          */
         LinkingStateEnum: "not_linked" | "pending" | "active";
+        LoanApplyRequest: {
+            amount_minor: number;
+            term_months: number;
+            purpose: string;
+            guarantors: components["schemas"]["GuarantorAskRequest"][];
+        };
+        LoanBook: {
+            outstanding_principal_minor: number;
+            active_loans: number;
+            interest_earned_minor: number;
+            available_to_lend_minor: number;
+            reserve_minor: number;
+            aging: components["schemas"]["Aging"][];
+            attention: components["schemas"]["Attention"][];
+        };
+        LoanDetail: {
+            /** Format: uuid */
+            loan_id: string;
+            /** Format: uuid */
+            borrower_member_id: string;
+            borrower_name: string;
+            principal_minor: number;
+            term_months: number;
+            state: components["schemas"]["StateEnum"];
+            /** @description Send back as expected_version on actions. */
+            version: number;
+            /** Format: date-time */
+            submitted_at: string;
+            cover_percent: number;
+            my_part: (components["schemas"]["MyPartEnum"] | components["schemas"]["NullEnum"]) | null;
+            my_action: (components["schemas"]["MyActionEnum"] | components["schemas"]["NullEnum"]) | null;
+            cannot_sign_reason: (components["schemas"]["CannotSignReasonEnum"] | components["schemas"]["NullEnum"]) | null;
+            waiting_on: components["schemas"]["WaitingOn"] | null;
+            outstanding_principal_minor: number;
+            next_installment: components["schemas"]["NextInstallment"] | null;
+            installments_paid: number;
+            installments_total: number;
+            repaid_percent: number;
+            rejection_reason: string | null;
+            purpose: string;
+            interest_method: string;
+            rate_bp: number;
+            own_cover_minor: number;
+            guarantee_minor: number;
+            installment_minor: number | null;
+            total_interest_minor: number;
+            interest_paid_minor: number;
+            pledges: components["schemas"]["Pledge"][];
+            steps: components["schemas"]["Step"][];
+            disbursement: components["schemas"]["Disbursement"] | null;
+            schedule: components["schemas"]["Installment"][];
+            can_cancel: boolean;
+        };
+        LoanList: {
+            loans: components["schemas"]["LoanSummary"][];
+        };
+        LoanSummary: {
+            /** Format: uuid */
+            loan_id: string;
+            /** Format: uuid */
+            borrower_member_id: string;
+            borrower_name: string;
+            principal_minor: number;
+            term_months: number;
+            state: components["schemas"]["StateEnum"];
+            /** @description Send back as expected_version on actions. */
+            version: number;
+            /** Format: date-time */
+            submitted_at: string;
+            cover_percent: number;
+            my_part: (components["schemas"]["MyPartEnum"] | components["schemas"]["NullEnum"]) | null;
+            my_action: (components["schemas"]["MyActionEnum"] | components["schemas"]["NullEnum"]) | null;
+            cannot_sign_reason: (components["schemas"]["CannotSignReasonEnum"] | components["schemas"]["NullEnum"]) | null;
+            waiting_on: components["schemas"]["WaitingOn"] | null;
+            outstanding_principal_minor: number;
+            next_installment: components["schemas"]["NextInstallment"] | null;
+            installments_paid: number;
+            installments_total: number;
+            repaid_percent: number;
+            rejection_reason: string | null;
+        };
         Login: {
             /** Format: uuid */
             session_id: string;
@@ -1441,6 +1842,23 @@ export interface components {
          * @enum {string}
          */
         MembershipStatusEnum: "active" | "revoked" | "invited";
+        /**
+         * @description * `approve` - approve
+         *     * `disburse` - disburse
+         * @enum {string}
+         */
+        MyActionEnum: "approve" | "disburse";
+        /**
+         * @description * `borrower` - borrower
+         *     * `guarantor` - guarantor
+         * @enum {string}
+         */
+        MyPartEnum: "borrower" | "guarantor";
+        NextInstallment: {
+            /** Format: date */
+            due_date: string;
+            amount_minor: number;
+        };
         /** @enum {unknown} */
         NullEnum: null;
         Obligation: {
@@ -1651,11 +2069,13 @@ export interface components {
          *     * `export_data` - export_data
          *     * `payment_linking` - payment_linking
          *     * `allocate_payment` - allocate_payment
+         *     * `apply_loan` - apply_loan
+         *     * `sign_loan` - sign_loan
          *     * `review_chama_changes` - review_chama_changes
          *     * `freeze_chama` - freeze_chama
          * @enum {string}
          */
-        PermissionsEnum: "view_members" | "view_constitution" | "view_group_totals" | "view_security_events" | "view_invitations" | "manage_members" | "change_roles" | "edit_constitution" | "record_receipt" | "waive_fine" | "export_data" | "payment_linking" | "allocate_payment" | "review_chama_changes" | "freeze_chama";
+        PermissionsEnum: "view_members" | "view_constitution" | "view_group_totals" | "view_security_events" | "view_invitations" | "manage_members" | "change_roles" | "edit_constitution" | "record_receipt" | "waive_fine" | "export_data" | "payment_linking" | "allocate_payment" | "apply_loan" | "sign_loan" | "review_chama_changes" | "freeze_chama";
         PinChangeRequest: {
             current_pin: string;
             new_pin: string;
@@ -1681,10 +2101,47 @@ export interface components {
          * @enum {string}
          */
         PlatformEnum: "android" | "ios";
+        Pledge: {
+            /** Format: uuid */
+            pledge_id: string;
+            /** Format: uuid */
+            guarantor_member_id: string;
+            guarantor_name: string;
+            requested_minor: number;
+            pledged_minor: number | null;
+            status: string;
+            /** Format: date-time */
+            responded_at: string | null;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        PledgeCodeRequestRequest: {
+            amount_minor: number;
+        };
+        PledgeCodeSent: {
+            /** Format: uuid */
+            challenge_id: string;
+            channel: string;
+            expires_in: number;
+            resend_after: number;
+        };
+        PledgeConfirmRequest: {
+            /** Format: uuid */
+            challenge_id: string;
+            code: string;
+        };
         PushTokenRequest: {
             token_type: components["schemas"]["TokenTypeEnum"];
             /** @description The push token as the platform gives it (printable ASCII, at most 255). */
             token: string;
+        };
+        Quote: {
+            installment_minor: number;
+            total_interest_minor: number;
+        };
+        ReasonRequest: {
+            expected_version?: number;
+            reason: string;
         };
         /**
          * @description * `bank` - Bank
@@ -1787,6 +2244,20 @@ export interface components {
          * @enum {string}
          */
         SourceEnum: "c2b" | "stk";
+        /**
+         * @description * `submitted` - submitted
+         *     * `guarantors_approved` - guarantors_approved
+         *     * `treasurer_review` - treasurer_review
+         *     * `chair_approved` - chair_approved
+         *     * `disbursed` - disbursed
+         *     * `repaying` - repaying
+         *     * `cleared` - cleared
+         *     * `rejected` - rejected
+         *     * `cancelled` - cancelled
+         *     * `defaulted` - defaulted
+         * @enum {string}
+         */
+        StateEnum: "submitted" | "guarantors_approved" | "treasurer_review" | "chair_approved" | "disbursed" | "repaying" | "cleared" | "rejected" | "cancelled" | "defaulted";
         Statement: {
             /** Format: uuid */
             member_id: string;
@@ -1803,6 +2274,21 @@ export interface components {
             /** @description Savings: positive adds to savings. Fines and loans: positive adds to what the member owes. */
             amount_minor: number;
         };
+        Step: {
+            step: string;
+            status: components["schemas"]["StepStatusEnum"];
+            /** Format: date-time */
+            at: string | null;
+            by_name: string | null;
+        };
+        /**
+         * @description * `done` - done
+         *     * `current` - current
+         *     * `pending` - pending
+         *     * `rejected` - rejected
+         * @enum {string}
+         */
+        StepStatusEnum: "done" | "current" | "pending" | "rejected";
         /**
          * @description * `otp` - otp
          *     * `pin` - pin
@@ -1856,6 +2342,14 @@ export interface components {
             active_chama_id: string;
             role: components["schemas"]["RoleEnum"];
         };
+        Terms: {
+            multiplier: string;
+            /** @description Interest per month, basis points. */
+            rate_bp: number;
+            interest_method: string;
+            max_term_months: number;
+            guarantor_request_days: number;
+        };
         TokenPair: {
             /** Format: uuid */
             session_id: string;
@@ -1889,6 +2383,15 @@ export interface components {
             bill_ref: string;
             suggestions: components["schemas"]["Suggestion"][];
             source: components["schemas"]["SourceEnum"];
+        };
+        VersionRequest: {
+            expected_version?: number;
+        };
+        WaitingOn: {
+            step: string;
+            role: string;
+            member_name: string | null;
+            is_substitute: boolean;
         };
         Waiver: {
             /** Format: uuid */
@@ -3188,6 +3691,297 @@ export interface operations {
             };
         };
     };
+    chama_guarantor_requests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuarantorRequestList"];
+                };
+            };
+            /** @description not_authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available, not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_guarantor_request_decline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pledge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuarantorRequest"];
+                };
+            };
+            /** @description validation_error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available, not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description state_conflict (see reason) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_guarantor_request_code: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pledge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PledgeCodeRequestRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PledgeCodeSent"];
+                };
+            };
+            /** @description validation_error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available, not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description state_conflict (see reason) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description invalid_code, locked, rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_guarantor_request_pledge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pledge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PledgeConfirmRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuarantorRequest"];
+                };
+            };
+            /** @description validation_error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available, not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description state_conflict (see reason) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description invalid_code, locked, rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_guarantor_request_withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pledge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuarantorRequest"];
+                };
+            };
+            /** @description validation_error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available, not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description state_conflict (see reason) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     chama_home: {
         parameters: {
             query?: never;
@@ -3274,6 +4068,529 @@ export interface operations {
                 };
             };
             /** @description chama_not_available */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_loan_book: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanBook"];
+                };
+            };
+            /** @description not_authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description permission_denied, step_up_required, pin_not_set, chama_frozen */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available, not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_loans: {
+        parameters: {
+            query?: {
+                mine?: boolean;
+                /** @description Comma-separated states. */
+                state?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanList"];
+                };
+            };
+            /** @description not_authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available, not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_loan_apply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoanApplyRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanDetail"];
+                };
+            };
+            /** @description validation_error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description permission_denied, step_up_required, pin_not_set, chama_frozen */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available, not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description state_conflict (see reason) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_loan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                loan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanDetail"];
+                };
+            };
+            /** @description not_authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available, not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_loan_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                loan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["VersionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanDetail"];
+                };
+            };
+            /** @description validation_error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description permission_denied, step_up_required, pin_not_set, chama_frozen */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available, not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description state_conflict (see reason) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_loan_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                loan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["VersionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanDetail"];
+                };
+            };
+            /** @description validation_error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description permission_denied, step_up_required, pin_not_set, chama_frozen */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available, not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description state_conflict (see reason) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_loan_disburse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                loan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisburseRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanDetail"];
+                };
+            };
+            /** @description validation_error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description permission_denied, step_up_required, pin_not_set, chama_frozen */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available, not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description state_conflict (see reason) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_loan_reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                loan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanDetail"];
+                };
+            };
+            /** @description validation_error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description permission_denied, step_up_required, pin_not_set, chama_frozen */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available, not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description state_conflict (see reason) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_loan_eligibility: {
+        parameters: {
+            query?: {
+                amount_minor?: number;
+                term_months?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Eligibility"];
+                };
+            };
+            /** @description validation_error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available, not_found */
             404: {
                 headers: {
                     [name: string]: unknown;

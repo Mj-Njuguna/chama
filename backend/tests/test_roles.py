@@ -27,6 +27,8 @@ EXPECTED_ALLOWED: dict[Action, set[Role]] = {
     Action.EXPORT_DATA: {CHAIR, TREAS},
     Action.PAYMENT_LINKING: {CHAIR, TREAS},
     Action.ALLOCATE_PAYMENT: OFFICIALS,
+    Action.APPLY_LOAN: {CHAIR, TREAS, SEC, MEM},
+    Action.SIGN_LOAN: {CHAIR, TREAS, SEC, MEM},
     Action.REVIEW_CHAMA_CHANGES: OFFICIALS,
     Action.FREEZE_CHAMA: OFFICIALS,
 }
@@ -74,7 +76,12 @@ def test_secretary_denied_money_destination_and_roles(action: Action):
     assert is_allowed(Role.SECRETARY, action) is False
 
 
-@pytest.mark.parametrize("action", sorted(WRITE_ACTIONS))
+# Writes every member may attempt: applying for one's own loan, and signing a loan step (the
+# lending module checks the member actually holds the step, e.g. as the alternate checker).
+MEMBER_WRITES = {Action.APPLY_LOAN, Action.SIGN_LOAN}
+
+
+@pytest.mark.parametrize("action", sorted(WRITE_ACTIONS - MEMBER_WRITES))
 def test_member_denied_every_write(action: Action):
     assert is_allowed(Role.MEMBER, action) is False
 

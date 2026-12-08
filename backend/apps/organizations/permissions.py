@@ -35,6 +35,10 @@ class Action(StrEnum):
     EXPORT_DATA = "export_data"
     PAYMENT_LINKING = "payment_linking"  # the chama's paybill/till and Daraja credentials
     ALLOCATE_PAYMENT = "allocate_payment"  # assign an unallocated M-Pesa payment to a member
+    APPLY_LOAN = "apply_loan"  # apply for, change or cancel one's own loan
+    # Approve, reject or record the disbursement of a loan. Every role: the lending module
+    # decides who holds each step (a plain member may be the chama's alternate checker).
+    SIGN_LOAN = "sign_loan"
     # No step-up: stopping a change must always be easy.
     REVIEW_CHAMA_CHANGES = "review_chama_changes"  # list and cancel pending changes
     FREEZE_CHAMA = "freeze_chama"  # "this wasn't me"
@@ -50,6 +54,8 @@ WRITE_ACTIONS = frozenset(
         Action.EXPORT_DATA,
         Action.PAYMENT_LINKING,
         Action.ALLOCATE_PAYMENT,
+        Action.APPLY_LOAN,
+        Action.SIGN_LOAN,
         Action.REVIEW_CHAMA_CHANGES,
         Action.FREEZE_CHAMA,
     }
@@ -73,6 +79,8 @@ ROLE_ACTIONS: dict[Role, dict[Action, bool]] = {
         Action.EXPORT_DATA: ALLOW,
         Action.PAYMENT_LINKING: ALLOW,
         Action.ALLOCATE_PAYMENT: ALLOW,
+        Action.APPLY_LOAN: ALLOW,
+        Action.SIGN_LOAN: ALLOW,
         Action.REVIEW_CHAMA_CHANGES: ALLOW,
         Action.FREEZE_CHAMA: ALLOW,
     },
@@ -90,6 +98,8 @@ ROLE_ACTIONS: dict[Role, dict[Action, bool]] = {
         Action.EXPORT_DATA: ALLOW,
         Action.PAYMENT_LINKING: ALLOW,
         Action.ALLOCATE_PAYMENT: ALLOW,
+        Action.APPLY_LOAN: ALLOW,
+        Action.SIGN_LOAN: ALLOW,
         Action.REVIEW_CHAMA_CHANGES: ALLOW,
         Action.FREEZE_CHAMA: ALLOW,
     },
@@ -107,6 +117,8 @@ ROLE_ACTIONS: dict[Role, dict[Action, bool]] = {
         Action.EXPORT_DATA: DENY,
         Action.PAYMENT_LINKING: DENY,
         Action.ALLOCATE_PAYMENT: ALLOW,
+        Action.APPLY_LOAN: ALLOW,
+        Action.SIGN_LOAN: ALLOW,
         Action.REVIEW_CHAMA_CHANGES: ALLOW,
         Action.FREEZE_CHAMA: ALLOW,
     },
@@ -124,6 +136,8 @@ ROLE_ACTIONS: dict[Role, dict[Action, bool]] = {
         Action.EXPORT_DATA: DENY,
         Action.PAYMENT_LINKING: DENY,
         Action.ALLOCATE_PAYMENT: DENY,
+        Action.APPLY_LOAN: ALLOW,
+        Action.SIGN_LOAN: ALLOW,
         Action.REVIEW_CHAMA_CHANGES: DENY,
         Action.FREEZE_CHAMA: DENY,
     },
