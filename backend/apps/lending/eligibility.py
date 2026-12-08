@@ -95,10 +95,20 @@ def _round_half_up(value: Decimal) -> int:
     return int(value.quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
+def reserve_for(*, cash_minor: int, reserve_type: str, rate_bp: int, fixed_minor: int) -> int:
+    """Cash the chama never lends (D-M3-06): a fixed amount, or a share rounded half up."""
+    if reserve_type == "fixed":
+        return fixed_minor
+    return _round_half_up(Decimal(max(cash_minor, 0)) * rate_bp / 10000)
+
+
 def reserve_minor(f: Facts) -> int:
-    if f.reserve_type == "fixed":
-        return f.reserve_fixed_minor
-    return _round_half_up(Decimal(max(f.cash_minor, 0)) * f.reserve_rate_bp / 10000)
+    return reserve_for(
+        cash_minor=f.cash_minor,
+        reserve_type=f.reserve_type,
+        rate_bp=f.reserve_rate_bp,
+        fixed_minor=f.reserve_fixed_minor,
+    )
 
 
 def own_lock_minor(f: Facts) -> int:

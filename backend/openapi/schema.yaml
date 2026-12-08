@@ -979,6 +979,238 @@ paths:
                 $ref: '#/components/schemas/Error'
           description: permission_denied, step_up_required, pin_not_set, chama_frozen,
             cooling_off
+  /api/v1/chama/guarantor-requests:
+    get:
+      operationId: chama_guarantor_requests
+      tags:
+      - chama
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuarantorRequestList'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available, not_found
+  /api/v1/chama/guarantor-requests/{pledge_id}/decline:
+    post:
+      operationId: chama_guarantor_request_decline
+      parameters:
+      - in: path
+        name: pledge_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - chama
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuarantorRequest'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: validation_error
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available, not_found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: state_conflict (see reason)
+  /api/v1/chama/guarantor-requests/{pledge_id}/otp:
+    post:
+      operationId: chama_guarantor_request_code
+      description: Send a one-time code to the guarantor, bound to this request and
+        this amount.
+      parameters:
+      - in: path
+        name: pledge_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - chama
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PledgeCodeRequestRequest'
+        required: true
+      security:
+      - bearerSession: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PledgeCodeSent'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: validation_error
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available, not_found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: state_conflict (see reason)
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: invalid_code, locked, rate_limited
+  /api/v1/chama/guarantor-requests/{pledge_id}/pledge:
+    post:
+      operationId: chama_guarantor_request_pledge
+      parameters:
+      - in: path
+        name: pledge_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - chama
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PledgeConfirmRequest'
+        required: true
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuarantorRequest'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: validation_error
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available, not_found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: state_conflict (see reason)
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: invalid_code, locked, rate_limited
+  /api/v1/chama/guarantor-requests/{pledge_id}/withdraw:
+    post:
+      operationId: chama_guarantor_request_withdraw
+      parameters:
+      - in: path
+        name: pledge_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - chama
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuarantorRequest'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: validation_error
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available, not_found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: state_conflict (see reason)
   /api/v1/chama/home:
     get:
       operationId: chama_home
@@ -1055,6 +1287,423 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: chama_not_available
+  /api/v1/chama/loan-book:
+    get:
+      operationId: chama_loan_book
+      tags:
+      - chama
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanBook'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: permission_denied, step_up_required, pin_not_set, chama_frozen
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available, not_found
+  /api/v1/chama/loans:
+    get:
+      operationId: chama_loans
+      parameters:
+      - in: query
+        name: mine
+        schema:
+          type: boolean
+      - in: query
+        name: state
+        schema:
+          type: string
+        description: Comma-separated states.
+      tags:
+      - chama
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanList'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available, not_found
+    post:
+      operationId: chama_loan_apply
+      tags:
+      - chama
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoanApplyRequest'
+        required: true
+      security:
+      - bearerSession: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanDetail'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: validation_error
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: permission_denied, step_up_required, pin_not_set, chama_frozen
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available, not_found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: state_conflict (see reason)
+  /api/v1/chama/loans/{loan_id}:
+    get:
+      operationId: chama_loan
+      parameters:
+      - in: path
+        name: loan_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - chama
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanDetail'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available, not_found
+  /api/v1/chama/loans/{loan_id}/approve:
+    post:
+      operationId: chama_loan_approve
+      parameters:
+      - in: path
+        name: loan_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - chama
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionRequest'
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanDetail'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: validation_error
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: permission_denied, step_up_required, pin_not_set, chama_frozen
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available, not_found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: state_conflict (see reason)
+  /api/v1/chama/loans/{loan_id}/cancel:
+    post:
+      operationId: chama_loan_cancel
+      parameters:
+      - in: path
+        name: loan_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - chama
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionRequest'
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanDetail'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: validation_error
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: permission_denied, step_up_required, pin_not_set, chama_frozen
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available, not_found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: state_conflict (see reason)
+  /api/v1/chama/loans/{loan_id}/disburse:
+    post:
+      operationId: chama_loan_disburse
+      parameters:
+      - in: path
+        name: loan_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - chama
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisburseRequest'
+        required: true
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanDetail'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: validation_error
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: permission_denied, step_up_required, pin_not_set, chama_frozen
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available, not_found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: state_conflict (see reason)
+  /api/v1/chama/loans/{loan_id}/reject:
+    post:
+      operationId: chama_loan_reject
+      parameters:
+      - in: path
+        name: loan_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - chama
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+        required: true
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanDetail'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: validation_error
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: permission_denied, step_up_required, pin_not_set, chama_frozen
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available, not_found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: state_conflict (see reason)
+  /api/v1/chama/loans/eligibility:
+    get:
+      operationId: chama_loan_eligibility
+      parameters:
+      - in: query
+        name: amount_minor
+        schema:
+          type: integer
+      - in: query
+        name: term_months
+        schema:
+          type: integer
+      tags:
+      - chama
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Eligibility'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: validation_error
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available, not_found
   /api/v1/chama/members:
     get:
       operationId: chama_members
@@ -2149,6 +2798,19 @@ components:
         * `fines_receivable` - fines_receivable
         * `loans_receivable` - loans_receivable
         * `interest_receivable` - interest_receivable
+    Aging:
+      type: object
+      properties:
+        bucket:
+          $ref: '#/components/schemas/BucketEnum'
+        principal_minor:
+          type: integer
+        percent:
+          type: integer
+      required:
+      - bucket
+      - percent
+      - principal_minor
     AllocateInRequest:
       type: object
       properties:
@@ -2157,6 +2819,56 @@ components:
           format: uuid
       required:
       - member_id
+    Attention:
+      type: object
+      properties:
+        loan_id:
+          type: string
+          format: uuid
+        borrower_name:
+          type: string
+        days_late:
+          type: integer
+        installments_late:
+          type: integer
+        outstanding_principal_minor:
+          type: integer
+        state:
+          type: string
+        default_eligible:
+          type: boolean
+      required:
+      - borrower_name
+      - days_late
+      - default_eligible
+      - installments_late
+      - loan_id
+      - outstanding_principal_minor
+      - state
+    BucketEnum:
+      enum:
+      - current
+      - days_1_30
+      - days_31_90
+      - days_90_plus
+      type: string
+      description: |-
+        * `current` - current
+        * `days_1_30` - days_1_30
+        * `days_31_90` - days_31_90
+        * `days_90_plus` - days_90_plus
+    CannotSignReasonEnum:
+      enum:
+      - own_loan
+      - guarantor
+      - signed_other_step
+      - not_your_step
+      type: string
+      description: |-
+        * `own_loan` - own_loan
+        * `guarantor` - guarantor
+        * `signed_other_step` - signed_other_step
+        * `not_your_step` - not_your_step
     Cashbook:
       type: object
       properties:
@@ -2560,6 +3272,91 @@ components:
       required:
       - installation_id
       - platform
+    DisburseChannelEnum:
+      enum:
+      - mpesa
+      - bank
+      type: string
+      description: |-
+        * `mpesa` - mpesa
+        * `bank` - bank
+    DisburseRequest:
+      type: object
+      properties:
+        expected_version:
+          type: integer
+          minimum: 0
+        channel:
+          $ref: '#/components/schemas/DisburseChannelEnum'
+        reference:
+          type: string
+          minLength: 1
+          maxLength: 64
+        disbursed_on:
+          type: string
+          format: date
+      required:
+      - channel
+      - reference
+    Disbursement:
+      type: object
+      properties:
+        channel:
+          type: string
+        reference:
+          type: string
+        disbursed_on:
+          type: string
+          format: date
+      required:
+      - channel
+      - disbursed_on
+      - reference
+    Eligibility:
+      type: object
+      properties:
+        max_minor:
+          type: integer
+          description: Largest loan possible now; 0 when blocked.
+        limit_minor:
+          type: integer
+        savings_minor:
+          type: integer
+        pledged_locked_minor:
+          type: integer
+          description: Savings locked by loans.
+        free_savings_minor:
+          type: integer
+        available_to_lend_minor:
+          type: integer
+        own_cover_minor:
+          type: integer
+        needs_guarantee_minor:
+          type: integer
+        quote:
+          allOf:
+          - $ref: '#/components/schemas/Quote'
+          nullable: true
+        reasons:
+          type: array
+          items:
+            type: string
+          description: arrears, late_installment, max_active_loans, no_limit, insufficient_liquidity,
+            above_limit, invalid_amount, term_out_of_range
+        terms:
+          $ref: '#/components/schemas/Terms'
+      required:
+      - available_to_lend_minor
+      - free_savings_minor
+      - limit_minor
+      - max_minor
+      - needs_guarantee_minor
+      - own_cover_minor
+      - pledged_locked_minor
+      - quote
+      - reasons
+      - savings_minor
+      - terms
     Error:
       type: object
       description: The body of every error response.
@@ -2848,6 +3645,71 @@ components:
           format: date-time
       required:
       - frozen_at
+    GuarantorAskRequest:
+      type: object
+      properties:
+        member_id:
+          type: string
+          format: uuid
+        requested_minor:
+          type: integer
+          minimum: 1
+      required:
+      - member_id
+      - requested_minor
+    GuarantorRequest:
+      type: object
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        loan_id:
+          type: string
+          format: uuid
+        borrower_name:
+          type: string
+        loan_principal_minor:
+          type: integer
+        term_months:
+          type: integer
+        borrower_own_cover_minor:
+          type: integer
+        requested_minor:
+          type: integer
+        pledged_minor:
+          type: integer
+          nullable: true
+        status:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        max_pledge_minor:
+          type: integer
+        can_withdraw:
+          type: boolean
+      required:
+      - borrower_name
+      - borrower_own_cover_minor
+      - can_withdraw
+      - expires_at
+      - loan_id
+      - loan_principal_minor
+      - max_pledge_minor
+      - pledged_minor
+      - request_id
+      - requested_minor
+      - status
+      - term_months
+    GuarantorRequestList:
+      type: object
+      properties:
+        requests:
+          type: array
+          items:
+            $ref: '#/components/schemas/GuarantorRequest'
+      required:
+      - requests
     HomeMember:
       type: object
       properties:
@@ -2898,6 +3760,48 @@ components:
       - liquidity_minor
       - overdue_count
       - pending_approvals
+    Installment:
+      type: object
+      properties:
+        installment_id:
+          type: string
+          format: uuid
+        seq:
+          type: integer
+        due_date:
+          type: string
+          format: date
+        principal_minor:
+          type: integer
+        interest_minor:
+          type: integer
+        amount_minor:
+          type: integer
+        paid_minor:
+          type: integer
+        status:
+          $ref: '#/components/schemas/InstallmentStatusEnum'
+      required:
+      - amount_minor
+      - due_date
+      - installment_id
+      - interest_minor
+      - paid_minor
+      - principal_minor
+      - seq
+      - status
+    InstallmentStatusEnum:
+      enum:
+      - paid
+      - due
+      - overdue
+      - upcoming
+      type: string
+      description: |-
+        * `paid` - paid
+        * `due` - due
+        * `overdue` - overdue
+        * `upcoming` - upcoming
     InterestMethodEnum:
       enum:
       - reducing
@@ -3054,6 +3958,273 @@ components:
         * `not_linked` - not_linked
         * `pending` - pending
         * `active` - active
+    LoanApplyRequest:
+      type: object
+      properties:
+        amount_minor:
+          type: integer
+          minimum: 1
+        term_months:
+          type: integer
+          maximum: 60
+          minimum: 1
+        purpose:
+          type: string
+          minLength: 1
+          maxLength: 200
+        guarantors:
+          type: array
+          items:
+            $ref: '#/components/schemas/GuarantorAskRequest'
+      required:
+      - amount_minor
+      - guarantors
+      - purpose
+      - term_months
+    LoanBook:
+      type: object
+      properties:
+        outstanding_principal_minor:
+          type: integer
+        active_loans:
+          type: integer
+        interest_earned_minor:
+          type: integer
+        available_to_lend_minor:
+          type: integer
+        reserve_minor:
+          type: integer
+        aging:
+          type: array
+          items:
+            $ref: '#/components/schemas/Aging'
+        attention:
+          type: array
+          items:
+            $ref: '#/components/schemas/Attention'
+      required:
+      - active_loans
+      - aging
+      - attention
+      - available_to_lend_minor
+      - interest_earned_minor
+      - outstanding_principal_minor
+      - reserve_minor
+    LoanDetail:
+      type: object
+      properties:
+        loan_id:
+          type: string
+          format: uuid
+        borrower_member_id:
+          type: string
+          format: uuid
+        borrower_name:
+          type: string
+        principal_minor:
+          type: integer
+        term_months:
+          type: integer
+        state:
+          $ref: '#/components/schemas/StateEnum'
+        version:
+          type: integer
+          description: Send back as expected_version on actions.
+        submitted_at:
+          type: string
+          format: date-time
+        cover_percent:
+          type: integer
+        my_part:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/MyPartEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        my_action:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/MyActionEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        cannot_sign_reason:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/CannotSignReasonEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        waiting_on:
+          allOf:
+          - $ref: '#/components/schemas/WaitingOn'
+          nullable: true
+        outstanding_principal_minor:
+          type: integer
+        next_installment:
+          allOf:
+          - $ref: '#/components/schemas/NextInstallment'
+          nullable: true
+        installments_paid:
+          type: integer
+        installments_total:
+          type: integer
+        repaid_percent:
+          type: integer
+        rejection_reason:
+          type: string
+          nullable: true
+        purpose:
+          type: string
+        interest_method:
+          type: string
+        rate_bp:
+          type: integer
+        own_cover_minor:
+          type: integer
+        guarantee_minor:
+          type: integer
+        installment_minor:
+          type: integer
+          nullable: true
+        total_interest_minor:
+          type: integer
+        interest_paid_minor:
+          type: integer
+        pledges:
+          type: array
+          items:
+            $ref: '#/components/schemas/Pledge'
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/Step'
+        disbursement:
+          allOf:
+          - $ref: '#/components/schemas/Disbursement'
+          nullable: true
+        schedule:
+          type: array
+          items:
+            $ref: '#/components/schemas/Installment'
+        can_cancel:
+          type: boolean
+      required:
+      - borrower_member_id
+      - borrower_name
+      - can_cancel
+      - cannot_sign_reason
+      - cover_percent
+      - disbursement
+      - guarantee_minor
+      - installment_minor
+      - installments_paid
+      - installments_total
+      - interest_method
+      - interest_paid_minor
+      - loan_id
+      - my_action
+      - my_part
+      - next_installment
+      - outstanding_principal_minor
+      - own_cover_minor
+      - pledges
+      - principal_minor
+      - purpose
+      - rate_bp
+      - rejection_reason
+      - repaid_percent
+      - schedule
+      - state
+      - steps
+      - submitted_at
+      - term_months
+      - total_interest_minor
+      - version
+      - waiting_on
+    LoanList:
+      type: object
+      properties:
+        loans:
+          type: array
+          items:
+            $ref: '#/components/schemas/LoanSummary'
+      required:
+      - loans
+    LoanSummary:
+      type: object
+      properties:
+        loan_id:
+          type: string
+          format: uuid
+        borrower_member_id:
+          type: string
+          format: uuid
+        borrower_name:
+          type: string
+        principal_minor:
+          type: integer
+        term_months:
+          type: integer
+        state:
+          $ref: '#/components/schemas/StateEnum'
+        version:
+          type: integer
+          description: Send back as expected_version on actions.
+        submitted_at:
+          type: string
+          format: date-time
+        cover_percent:
+          type: integer
+        my_part:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/MyPartEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        my_action:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/MyActionEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        cannot_sign_reason:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/CannotSignReasonEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        waiting_on:
+          allOf:
+          - $ref: '#/components/schemas/WaitingOn'
+          nullable: true
+        outstanding_principal_minor:
+          type: integer
+        next_installment:
+          allOf:
+          - $ref: '#/components/schemas/NextInstallment'
+          nullable: true
+        installments_paid:
+          type: integer
+        installments_total:
+          type: integer
+        repaid_percent:
+          type: integer
+        rejection_reason:
+          type: string
+          nullable: true
+      required:
+      - borrower_member_id
+      - borrower_name
+      - cannot_sign_reason
+      - cover_percent
+      - installments_paid
+      - installments_total
+      - loan_id
+      - my_action
+      - my_part
+      - next_installment
+      - outstanding_principal_minor
+      - principal_minor
+      - rejection_reason
+      - repaid_percent
+      - state
+      - submitted_at
+      - term_months
+      - version
+      - waiting_on
     Login:
       type: object
       properties:
@@ -3282,6 +4453,33 @@ components:
         * `active` - Active
         * `revoked` - Revoked
         * `invited` - Invited
+    MyActionEnum:
+      enum:
+      - approve
+      - disburse
+      type: string
+      description: |-
+        * `approve` - approve
+        * `disburse` - disburse
+    MyPartEnum:
+      enum:
+      - borrower
+      - guarantor
+      type: string
+      description: |-
+        * `borrower` - borrower
+        * `guarantor` - guarantor
+    NextInstallment:
+      type: object
+      properties:
+        due_date:
+          type: string
+          format: date
+        amount_minor:
+          type: integer
+      required:
+      - amount_minor
+      - due_date
     NullEnum:
       enum:
       - null
@@ -3663,6 +4861,8 @@ components:
       - export_data
       - payment_linking
       - allocate_payment
+      - apply_loan
+      - sign_loan
       - review_chama_changes
       - freeze_chama
       type: string
@@ -3680,6 +4880,8 @@ components:
         * `export_data` - export_data
         * `payment_linking` - payment_linking
         * `allocate_payment` - allocate_payment
+        * `apply_loan` - apply_loan
+        * `sign_loan` - sign_loan
         * `review_chama_changes` - review_chama_changes
         * `freeze_chama` - freeze_chama
     PinChangeRequest:
@@ -3727,6 +4929,78 @@ components:
       description: |-
         * `android` - android
         * `ios` - ios
+    Pledge:
+      type: object
+      properties:
+        pledge_id:
+          type: string
+          format: uuid
+        guarantor_member_id:
+          type: string
+          format: uuid
+        guarantor_name:
+          type: string
+        requested_minor:
+          type: integer
+        pledged_minor:
+          type: integer
+          nullable: true
+        status:
+          type: string
+        responded_at:
+          type: string
+          format: date-time
+          nullable: true
+        expires_at:
+          type: string
+          format: date-time
+      required:
+      - expires_at
+      - guarantor_member_id
+      - guarantor_name
+      - pledge_id
+      - pledged_minor
+      - requested_minor
+      - responded_at
+      - status
+    PledgeCodeRequestRequest:
+      type: object
+      properties:
+        amount_minor:
+          type: integer
+          minimum: 1
+      required:
+      - amount_minor
+    PledgeCodeSent:
+      type: object
+      properties:
+        challenge_id:
+          type: string
+          format: uuid
+        channel:
+          type: string
+        expires_in:
+          type: integer
+        resend_after:
+          type: integer
+      required:
+      - challenge_id
+      - channel
+      - expires_in
+      - resend_after
+    PledgeConfirmRequest:
+      type: object
+      properties:
+        challenge_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          minLength: 6
+          maxLength: 6
+      required:
+      - challenge_id
+      - code
     PushTokenRequest:
       type: object
       properties:
@@ -3741,6 +5015,28 @@ components:
       required:
       - token
       - token_type
+    Quote:
+      type: object
+      properties:
+        installment_minor:
+          type: integer
+        total_interest_minor:
+          type: integer
+      required:
+      - installment_minor
+      - total_interest_minor
+    ReasonRequest:
+      type: object
+      properties:
+        expected_version:
+          type: integer
+          minimum: 0
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 200
+      required:
+      - reason
     ReceiptChannelEnum:
       enum:
       - bank
@@ -3950,6 +5246,30 @@ components:
       description: |-
         * `c2b` - c2b
         * `stk` - stk
+    StateEnum:
+      enum:
+      - submitted
+      - guarantors_approved
+      - treasurer_review
+      - chair_approved
+      - disbursed
+      - repaying
+      - cleared
+      - rejected
+      - cancelled
+      - defaulted
+      type: string
+      description: |-
+        * `submitted` - submitted
+        * `guarantors_approved` - guarantors_approved
+        * `treasurer_review` - treasurer_review
+        * `chair_approved` - chair_approved
+        * `disbursed` - disbursed
+        * `repaying` - repaying
+        * `cleared` - cleared
+        * `rejected` - rejected
+        * `cancelled` - cancelled
+        * `defaulted` - defaulted
     Statement:
       type: object
       properties:
@@ -3989,6 +5309,37 @@ components:
       - kind
       - memo
       - transaction_id
+    Step:
+      type: object
+      properties:
+        step:
+          type: string
+        status:
+          $ref: '#/components/schemas/StepStatusEnum'
+        at:
+          type: string
+          format: date-time
+          nullable: true
+        by_name:
+          type: string
+          nullable: true
+      required:
+      - at
+      - by_name
+      - status
+      - step
+    StepStatusEnum:
+      enum:
+      - done
+      - current
+      - pending
+      - rejected
+      type: string
+      description: |-
+        * `done` - done
+        * `current` - current
+        * `pending` - pending
+        * `rejected` - rejected
     StepUpFactorEnum:
       enum:
       - otp
@@ -4094,6 +5445,26 @@ components:
       required:
       - active_chama_id
       - role
+    Terms:
+      type: object
+      properties:
+        multiplier:
+          type: string
+        rate_bp:
+          type: integer
+          description: Interest per month, basis points.
+        interest_method:
+          type: string
+        max_term_months:
+          type: integer
+        guarantor_request_days:
+          type: integer
+      required:
+      - guarantor_request_days
+      - interest_method
+      - max_term_months
+      - multiplier
+      - rate_bp
     TokenPair:
       type: object
       properties:
@@ -4173,6 +5544,29 @@ components:
       - source
       - status
       - suggestions
+    VersionRequest:
+      type: object
+      properties:
+        expected_version:
+          type: integer
+          minimum: 0
+    WaitingOn:
+      type: object
+      properties:
+        step:
+          type: string
+        role:
+          type: string
+        member_name:
+          type: string
+          nullable: true
+        is_substitute:
+          type: boolean
+      required:
+      - is_substitute
+      - member_name
+      - role
+      - step
     Waiver:
       type: object
       properties:

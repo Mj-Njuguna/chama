@@ -12,6 +12,8 @@ view_*                 none          an unlocked session (local unlock) only
 record_receipt         pin           PIN fresh for 15 min
 allocate_payment       pin
 waive_fine             pin           requester and approver must differ
+apply_loan             pin           guarantors confirm with a code bound to the pledge
+sign_loan              pin           the lending module checks who holds the step
 edit_constitution      pin
 manage_members         otp           OTP fresh for 5 min
 change_roles           otp
@@ -60,6 +62,8 @@ STEP_UP: dict[Action, tuple[str, ...]] = {
     Action.RECORD_RECEIPT: ("pin",),
     Action.ALLOCATE_PAYMENT: ("pin",),
     Action.WAIVE_FINE: ("pin",),
+    Action.APPLY_LOAN: ("pin",),
+    Action.SIGN_LOAN: ("pin",),
     Action.EDIT_CONSTITUTION: ("pin",),
     Action.MANAGE_MEMBERS: ("otp",),
     Action.CHANGE_ROLES: ("otp",),
