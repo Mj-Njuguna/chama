@@ -28,3 +28,13 @@ class GuarantorRequested:
     pledge_id: uuid.UUID
     loan_id: uuid.UUID
     guarantor_member_id: uuid.UUID
+
+
+@dataclass(frozen=True)
+class LoanDefaulted:
+    """Two officials declared a default; the guarantors' notice period starts (after commit)."""
+
+    chama_id: uuid.UUID
+    loan_id: uuid.UUID
+    default_id: uuid.UUID
+    guarantor_member_ids: tuple[uuid.UUID, ...]
