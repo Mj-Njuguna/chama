@@ -261,7 +261,7 @@ class Device(models.Model):
             models.UniqueConstraint(
                 fields=["user", "installation_id"], name="accounts_device_installation_uniq"
             ),
-            # Target of the composite FK from accounts_authsession (migration 0012): a
+            # Target of the composite FK from accounts_authsession (migration 0003_security): a
             # session's device must belong to the session's user.
             models.UniqueConstraint(fields=["id", "user"], name="accounts_device_id_user_uniq"),
             models.CheckConstraint(
@@ -289,7 +289,7 @@ class AuthSession(models.Model):
 
     ``user_id``/``device_id`` are plain columns (no ORM relation, so no other module can reach
     sessions through ``User`` or ``Device``), backed by database foreign keys with explicit
-    ``ON DELETE`` rules added in migration 0012.
+    ``ON DELETE`` rules added in migration 0003_security.
 
     Only SHA-256 hashes of tokens are stored. ``refresh_generation`` counts rotations;
     ``rotation_key_id`` names the AUTH_TOKEN_KEYS key that derived the current pair, so the
@@ -342,7 +342,7 @@ class AuthSession(models.Model):
 class AuthToken(models.Model):
     """The hash of a retired refresh token: presenting it again is reuse, except the
     immediately previous one inside the grace window. RLS-exempt; ``apps.accounts.sessions``
-    only. ``session_id`` has a database FK (``ON DELETE CASCADE``, migration 0012)."""
+    only. ``session_id`` has a database FK (``ON DELETE CASCADE``, migration 0003_security)."""
 
     token_hash = models.CharField(max_length=64, primary_key=True)
     session_id = models.UUIDField()
@@ -370,7 +370,7 @@ class PushToken(models.Model):
     the token format is not checked beyond length because the Expo/FCM details are not yet
     verified. A token is usable only while its session is live, its device is
     not revoked and it is not revoked itself (``apps.accounts.devices.push_targets_for_user``).
-    ``device_id`` and ``session_id`` are backed by database foreign keys (migration 0014).
+    ``device_id`` and ``session_id`` are backed by database foreign keys (migration 0003_security).
     """
 
     TokenType = PushTokenType

@@ -50,3 +50,6 @@ npm-debug.log*
 *.swp
 .DS_Store
 Thumbs.db
+
+# Test coverage output
+coverage/
