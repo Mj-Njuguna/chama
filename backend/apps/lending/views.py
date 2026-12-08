@@ -20,7 +20,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.services import check_confirmation_code, send_confirmation_code
-from apps.lending import approvals, defaults, selectors
+from apps.lending import approvals, defaults, prepayments, selectors
 from apps.lending.applications import (
     GuarantorAsk,
     bind_code,
@@ -767,3 +767,69 @@ class RecoveryApproveView(DefaultStepView):
     )
     def post(self, request: Request, loan_id: uuid.UUID) -> Response:
         return super().post(request, loan_id)
+
+
+# ---------------------------------------------------------------- early repayment
+
+
+class PayoffSerializer(serializers.Serializer[Any]):
+    principal_minor = serializers.IntegerField()
+    charged_interest_minor = serializers.IntegerField()
+    accrued_interest_minor = serializers.IntegerField()
+    total_minor = serializers.IntegerField(help_text="Pays the loan off today, no penalty.")
+    usable_savings_minor = serializers.IntegerField()
+
+
+class PrepaySerializer(serializers.Serializer[Any]):
+    amount_minor = serializers.IntegerField(
+        min_value=1, required=False, help_text="Omit to pay the loan off in full."
+    )
+    request_id = serializers.UUIDField(help_text="New per attempt; a repeat applies once.")
+
+
+class PayoffView(APIView):
+    def get_permissions(self) -> list[Any]:
+        return [RequiresChama()]
+
+    @extend_schema(
+        operation_id="chama_loan_payoff",
+        responses={200: PayoffSerializer, 401: _UNAUTHORIZED, 404: _NO_CHAMA, 409: _CONFLICT},
+    )
+    def get(self, request: Request, loan_id: uuid.UUID) -> Response:
+        loan = _loan(loan_id)
+        if loan.member_id != _me(request):
+            raise ApiError("not_found", "No such loan.", status_code=404)
+        if loan.disbursed_on is None:
+            raise state_conflict("illegal_transition", "This loan has not been disbursed.")
+        q = prepayments.payoff_quote(loan, business_date(timezone.now()))
+        return Response(
+            PayoffSerializer(
+                {
+                    "principal_minor": q.principal_minor,
+                    "charged_interest_minor": q.charged_interest_minor,
+                    "accrued_interest_minor": q.accrued_interest_minor,
+                    "total_minor": q.total_minor,
+                    "usable_savings_minor": q.usable_savings_minor,
+                }
+            ).data
+        )
+
+
+class PrepayView(APIView):
+    def get_permissions(self) -> list[Any]:
+        return [RequiresAction.for_(Action.APPLY_LOAN)()]
+
+    @extend_schema(
+        operation_id="chama_loan_prepay", request=PrepaySerializer, responses=_ACTION_RESPONSES
+    )
+    def post(self, request: Request, loan_id: uuid.UUID) -> Response:
+        body = PrepaySerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        prepayments.prepay(
+            loan_id,
+            borrower_id=_me(request),
+            amount_minor=body.validated_data.get("amount_minor"),
+            source_key=str(body.validated_data["request_id"]),
+            now=timezone.now(),
+        )
+        return _detail(request, loan_id)

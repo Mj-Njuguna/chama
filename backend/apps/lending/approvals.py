@@ -11,12 +11,14 @@ deterministic function, under an idempotency key (D-M3-16, ADR-0001).
 """
 
 import uuid
+from collections.abc import Sequence
 from datetime import date, datetime
 
 from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
 from apps.ledger.services import LedgerAccount, Line, TransactionKind, post
+from apps.lending.amortization import Installment as ScheduleRow
 from apps.lending.amortization import schedule
 from apps.lending.applications import business_date
 from apps.lending.eligibility import BLOCKING, assess, facts_for, own_lock_minor
@@ -192,8 +194,11 @@ def build_schedule(
     balance_minor: int,
     dates_from: date,
     created_by: uuid.UUID | None,
+    rows: Sequence[ScheduleRow] | None = None,
 ) -> ScheduleVersion:
-    """Write one schedule version and its installments (the one deterministic function)."""
+    """Write one schedule version and its installments (the one deterministic function).
+    ``rows`` comes from ``amortization.reschedule`` for a prepayment; otherwise the full
+    schedule is computed from ``dates_from``."""
     sv = ScheduleVersion.objects.create(
         chama_id=loan.chama_id,
         loan_id=loan.id,
@@ -205,13 +210,14 @@ def build_schedule(
         interest_method=loan.interest_method,
         created_by_member_id=created_by,
     )
-    rows = schedule(
-        principal_minor=balance_minor,
-        rate_bp=loan.rate_bp,
-        term_months=loan.term_months,
-        method=loan.interest_method,
-        disbursed_on=dates_from,
-    )
+    if rows is None:
+        rows = schedule(
+            principal_minor=balance_minor,
+            rate_bp=loan.rate_bp,
+            term_months=loan.term_months,
+            method=loan.interest_method,
+            disbursed_on=dates_from,
+        )
     Installment.objects.bulk_create(
         Installment(
             chama_id=loan.chama_id,
