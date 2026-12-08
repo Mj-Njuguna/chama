@@ -169,6 +169,21 @@ STATE_CONFLICTS: tuple[str, ...] = (
     "waiver_pending",
     "waiver_decided",
     "same_official",
+    # loans: the state machine and maker-checker (apps/lending/transitions.py)
+    "illegal_transition",
+    "loan_changed",
+    "not_borrower",
+    "borrower_cannot_approve",
+    "guarantor_cannot_approve",
+    "already_signed_other_step",
+    "not_step_holder",
+    "no_eligible_approver",
+    # loan applications and guarantor pledges (apps/lending/applications.py)
+    "not_eligible",
+    "pledge_not_open",
+    "code_not_for_this_pledge",
+    "insufficient_free_savings",
+    "recheck_failed",
 )
 # ``reason`` sub-codes: those of invalid_phone, pin_rejected and state_conflict.
 ERROR_REASONS = (*(reason.value for reason in PhoneError), *PIN_REJECTIONS, *STATE_CONFLICTS)

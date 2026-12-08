@@ -63,6 +63,19 @@ const ERROR_REASONS = [
   'waiver_pending',
   'waiver_decided',
   'same_official',
+  'illegal_transition',
+  'loan_changed',
+  'not_borrower',
+  'borrower_cannot_approve',
+  'guarantor_cannot_approve',
+  'already_signed_other_step',
+  'not_step_holder',
+  'no_eligible_approver',
+  'not_eligible',
+  'pledge_not_open',
+  'code_not_for_this_pledge',
+  'insufficient_free_savings',
+  'recheck_failed',
 ] as const;
 
 type Exact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;

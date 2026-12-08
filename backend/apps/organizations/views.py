@@ -27,6 +27,7 @@ from apps.organizations.members import (
 from apps.organizations.models import (
     ContributionFrequency,
     InterestMethod,
+    LendingReserveType,
     MembershipStatus,
     PaymentChannel,
     PenaltyType,
@@ -290,6 +291,43 @@ class ConstitutionSerializer(serializers.Serializer[Any]):
     payment_channel = serializers.ChoiceField(
         choices=PaymentChannel.values,
         help_text="paybill is recommended: till payments carry no member code.",
+    )
+    max_active_loans = serializers.IntegerField(
+        min_value=1, max_value=10, help_text="Loans a member may have open at once."
+    )
+    lending_reserve_type = serializers.ChoiceField(
+        choices=LendingReserveType.values,
+        help_text="percent: a share of cash is never lent. fixed: an amount of cash is never lent.",
+    )
+    lending_reserve_rate_bp = serializers.IntegerField(
+        min_value=0, max_value=10000, help_text="Share of cash kept back, basis points."
+    )
+    lending_reserve_minor = serializers.IntegerField(
+        min_value=0, help_text="Cash kept back, KES minor units (fixed reserve)."
+    )
+    block_if_arrears = serializers.BooleanField(
+        help_text="Unpaid contributions, fines or late installments block a loan application."
+    )
+    late_flag_days = serializers.IntegerField(
+        min_value=1, max_value=730, help_text="Days late before a loan is flagged."
+    )
+    default_eligible_days = serializers.IntegerField(
+        min_value=1, max_value=730, help_text="Days late before officials may declare a default."
+    )
+    default_notice_days = serializers.IntegerField(
+        min_value=0, max_value=60, help_text="Notice to guarantors before a recovery posts."
+    )
+    guarantor_request_days = serializers.IntegerField(
+        min_value=1, max_value=30, help_text="Days a guarantor has to answer."
+    )
+    resubmit_days = serializers.IntegerField(
+        min_value=1,
+        max_value=60,
+        help_text="Days a borrower has to replace a guarantor before the application cancels.",
+    )
+    alternate_checker_member_id = serializers.UUIDField(
+        allow_null=True,
+        help_text="Member who signs a loan review step when no eligible official is left.",
     )
 
 
