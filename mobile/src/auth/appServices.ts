@@ -1,6 +1,7 @@
 import { createApiClient } from '../api/client';
 import { createM2Client } from '../api/m2Client';
 import { type ChamaApi, createChamaApi } from '../features/chamas/chamaApi';
+import { createLoansApi, type LoansApi } from '../features/loans/api';
 import { createLoginApi, type LoginApi } from '../features/login/loginApi';
 import { createM2Api, type M2Api } from '../features/m2/m2Api';
 import { createDeviceStorage, type DeviceStorage } from './createVault';
@@ -21,6 +22,8 @@ export type AppServices = {
   readonly chamaApi: ChamaApi;
   /** Phase-2 calls (payments, cycles, ledger views, waivers, feed). */
   readonly m2Api: M2Api;
+  /** Phase-3 lending calls (DRAFT contract until the schema has them). */
+  readonly loansApi: LoansApi;
   /** Idle re-lock clock (monotonic). */
   readonly clock: MonotonicClock;
   /** Development builds only (fake OTP outbox). */
@@ -53,14 +56,22 @@ export function createAppServices(
     stepUpApi: createStepUpApi(client),
     chamaApi: createChamaApi(client),
     m2Api: createM2Api(createM2Client(apiBaseUrl)),
+    loansApi: createLoansApi(apiBaseUrl),
     clock,
   };
   if (__DEV__) {
     // Dev-only: removed from release bundles with the `__DEV__` branch.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { readOutboxCode } = require('../dev/otpOutbox') as typeof import('../dev/otpOutbox');
+    // Dev-only sample loans until the backend serves /chama/loans (opt-in, git-ignored env file).
+    const loansApi =
+      process.env.EXPO_PUBLIC_DEV_LOAN_FIXTURES === '1'
+        ? // eslint-disable-next-line @typescript-eslint/no-require-imports
+          (require('../dev/loanFixtures') as typeof import('../dev/loanFixtures')).createFixtureLoansApi()
+        : services.loansApi;
     return {
       ...services,
+      loansApi,
       devReadCode: (phone) => readOutboxCode(apiBaseUrl, phone),
       devReadStepUpCode: async () => {
         // The phone stays inside this dev-only helper; screens never see it.
