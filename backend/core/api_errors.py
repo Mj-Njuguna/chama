@@ -183,6 +183,7 @@ STATE_CONFLICTS: tuple[str, ...] = (
     "pledge_not_open",
     "code_not_for_this_pledge",
     "insufficient_free_savings",
+    "recheck_failed",
 )
 # ``reason`` sub-codes: those of invalid_phone, pin_rejected and state_conflict.
 ERROR_REASONS = (*(reason.value for reason in PhoneError), *PIN_REJECTIONS, *STATE_CONFLICTS)

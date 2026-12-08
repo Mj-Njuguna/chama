@@ -293,6 +293,18 @@ CELERY_BEAT_SCHEDULE: dict[str, dict[str, object]] = {
         "schedule": crontab(hour=21, minute=30),
         "args": ("generate_cycles",),
     },
+    # Lending. 00:15 EAT: expire unanswered guarantor requests, cancel loans whose window passed.
+    "lending-expire-requests": {
+        "task": "apps.lending.tasks.dispatch",
+        "schedule": crontab(hour=21, minute=15),
+        "args": ("expire_requests",),
+    },
+    # 06:00 EAT: book interest on installments falling due today (D-M3-08).
+    "lending-book-interest": {
+        "task": "apps.lending.tasks.dispatch",
+        "schedule": crontab(hour=3, minute=0),
+        "args": ("book_interest",),
+    },
     # 07:00 EAT: due-today reminders and the opt-in M-Pesa prompts.
     "contributions-due-reminders": {
         "task": "apps.contributions.tasks.dispatch",
