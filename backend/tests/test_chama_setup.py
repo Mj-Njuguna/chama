@@ -1,8 +1,10 @@
 """Chama setup over HTTP: member codes, constitution rules, invitations, roster import, roles."""
 
+import uuid
 from typing import Any
 
 import pytest
+from django.db import IntegrityError, transaction
 from django.test import Client
 
 from apps.accounts import sessions
@@ -134,6 +136,12 @@ def test_every_member_reads_the_rules_and_editing_needs_a_fresh_pin(client, chai
         ({"loan_multiplier": "21.0"}, "loan_multiplier"),
         ({"max_loan_months": 0}, "max_loan_months"),
         ({"payment_channel": "bank"}, "payment_channel"),
+        ({"max_active_loans": 0}, "max_active_loans"),
+        ({"lending_reserve_type": "none"}, "lending_reserve_type"),
+        ({"lending_reserve_rate_bp": 10_001}, "lending_reserve_rate_bp"),
+        ({"late_flag_days": 40, "default_eligible_days": 30}, "default_eligible_days"),
+        ({"guarantor_request_days": 0}, "guarantor_request_days"),
+        ({"resubmit_days": 61}, "resubmit_days"),
     ],
 )
 def test_invalid_rules_are_refused_and_nothing_changes(client, chair, change, field):
@@ -144,6 +152,72 @@ def test_invalid_rules_are_refused_and_nothing_changes(client, chair, change, fi
     assert field in response.json()["error"]["field_errors"]
     with chama_context(chair["chama_id"]):
         assert Constitution.objects.get(chama_id=chair["chama_id"]).version == 1
+
+
+# T-RULE-01: the table-banking rules start at the decided defaults (D-M3-05..D-M3-11).
+def test_loan_rules_start_at_the_decided_defaults(client, chair):
+    body = _call(client, "get", "/api/v1/chama/constitution", chair["pair"]).json()
+    assert {name: body[name] for name in LOAN_RULE_DEFAULTS} == LOAN_RULE_DEFAULTS
+
+
+LOAN_RULE_DEFAULTS = {
+    "max_active_loans": 1,
+    "lending_reserve_type": "percent",
+    "lending_reserve_rate_bp": 1000,
+    "lending_reserve_minor": 0,
+    "block_if_arrears": True,
+    "late_flag_days": 30,
+    "default_eligible_days": 90,
+    "default_notice_days": 7,
+    "guarantor_request_days": 7,
+    "resubmit_days": 14,
+    "alternate_checker_member_id": None,
+}
+
+
+# T-RULE-02: officials can change them, including a zero reserve.
+def test_officials_change_loan_rules(client, chair):
+    pair = chair["pair"]
+    _set_pin(client, pair, CHAIR_PHONE)
+    change = {
+        "max_active_loans": 2,
+        "lending_reserve_type": "fixed",
+        "lending_reserve_minor": 0,
+        "block_if_arrears": False,
+        "late_flag_days": 14,
+        "default_eligible_days": 60,
+    }
+    response = _call(client, "patch", "/api/v1/chama/constitution", pair, change)
+    assert response.status_code == 200, response.content
+    assert {name: response.json()[name] for name in change} == change
+
+
+# T-RULE-03: the alternate checker must be an active member of this chama, in the API and in
+# the database (composite foreign key to the chama's memberships).
+def test_alternate_checker_must_be_a_member_of_this_chama(client, chair):
+    pair = chair["pair"]
+    _set_pin(client, pair, CHAIR_PHONE)
+    stranger = {"alternate_checker_member_id": str(uuid.uuid4())}
+    refused = _call(client, "patch", "/api/v1/chama/constitution", pair, stranger)
+    assert refused.status_code == 400, refused.content
+    assert refused.json()["error"]["field_errors"]["alternate_checker_member_id"]
+
+    with chama_context(chair["chama_id"]):
+        member_id = Membership.objects.get(chama_id=chair["chama_id"]).id
+    accepted = _call(
+        client,
+        "patch",
+        "/api/v1/chama/constitution",
+        pair,
+        {"alternate_checker_member_id": str(member_id)},
+    )
+    assert accepted.status_code == 200, accepted.content
+    assert accepted.json()["alternate_checker_member_id"] == str(member_id)
+
+    with chama_context(chair["chama_id"]), pytest.raises(IntegrityError), transaction.atomic():
+        Constitution.objects.filter(chama_id=chair["chama_id"]).update(
+            alternate_checker_member_id=uuid.uuid4()
+        )
 
 
 # ---------------------------------------------------------------- invitations

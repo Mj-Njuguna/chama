@@ -121,6 +121,11 @@ class PaymentChannel(models.TextChoices):
     TILL = "till"  # no account reference: every payment needs an official to allocate it
 
 
+class LendingReserveType(models.TextChoices):
+    PERCENT = "percent"  # a share of the chama's cash is never lent
+    FIXED = "fixed"  # a fixed amount of cash is never lent
+
+
 class Constitution(models.Model):
     """The chama's rules: contributions, fines and loans. One row per chama, created with it.
 
@@ -149,6 +154,23 @@ class Constitution(models.Model):
     )
     interest_rate_bp = models.PositiveIntegerField(default=0)  # per month
     max_loan_months = models.PositiveSmallIntegerField(default=12)
+    # Table banking (decisions D-M3-05..D-M3-11, D-M3-17). Loans snapshot their terms at
+    # application, so changing these never alters an existing loan.
+    max_active_loans = models.PositiveSmallIntegerField(default=1)
+    lending_reserve_type = models.CharField(
+        max_length=16, choices=LendingReserveType.choices, default=LendingReserveType.PERCENT
+    )
+    lending_reserve_rate_bp = models.PositiveIntegerField(default=1000)  # of cash; 10%
+    lending_reserve_minor = models.PositiveBigIntegerField(default=0)
+    block_if_arrears = models.BooleanField(default=True)
+    late_flag_days = models.PositiveSmallIntegerField(default=30)
+    default_eligible_days = models.PositiveSmallIntegerField(default=90)
+    default_notice_days = models.PositiveSmallIntegerField(default=7)
+    guarantor_request_days = models.PositiveSmallIntegerField(default=7)
+    resubmit_days = models.PositiveSmallIntegerField(default=14)
+    # Signs a loan review step when no eligible official is left. A membership of this chama
+    # (composite foreign key in migration 0003_lending_rules).
+    alternate_checker_member_id = models.UUIDField(null=True, blank=True)
     payment_channel = models.CharField(
         max_length=16, choices=PaymentChannel.choices, default=PaymentChannel.PAYBILL
     )
@@ -192,6 +214,34 @@ class Constitution(models.Model):
             models.CheckConstraint(
                 condition=models.Q(loan_multiplier__gte=0, loan_multiplier__lte=20),
                 name="organizations_constitution_multiplier_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(lending_reserve_type__in=LendingReserveType.values),
+                name="organizations_constitution_reserve_type_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    lending_reserve_rate_bp__lte=10000,
+                    lending_reserve_minor__lte=1_000_000_000,
+                ),
+                name="organizations_constitution_reserve_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(max_active_loans__gte=1, max_active_loans__lte=10),
+                name="organizations_constitution_active_loans_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    late_flag_days__gte=1,
+                    default_eligible_days__gte=models.F("late_flag_days"),
+                    default_eligible_days__lte=730,
+                    default_notice_days__lte=60,
+                    guarantor_request_days__gte=1,
+                    guarantor_request_days__lte=30,
+                    resubmit_days__gte=1,
+                    resubmit_days__lte=60,
+                ),
+                name="organizations_constitution_loan_days_valid",
             ),
         ]
 

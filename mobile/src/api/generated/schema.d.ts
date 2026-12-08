@@ -966,6 +966,36 @@ export interface components {
              *     * `till` - till
              */
             payment_channel: components["schemas"]["PaymentChannelEnum"];
+            /** @description Loans a member may have open at once. */
+            max_active_loans: number;
+            /**
+             * @description percent: a share of cash is never lent. fixed: an amount of cash is never lent.
+             *
+             *     * `percent` - percent
+             *     * `fixed` - fixed
+             */
+            lending_reserve_type: components["schemas"]["LendingReserveTypeEnum"];
+            /** @description Share of cash kept back, basis points. */
+            lending_reserve_rate_bp: number;
+            /** @description Cash kept back, KES minor units (fixed reserve). */
+            lending_reserve_minor: number;
+            /** @description Unpaid contributions, fines or late installments block a loan application. */
+            block_if_arrears: boolean;
+            /** @description Days late before a loan is flagged. */
+            late_flag_days: number;
+            /** @description Days late before officials may declare a default. */
+            default_eligible_days: number;
+            /** @description Notice to guarantors before a recovery posts. */
+            default_notice_days: number;
+            /** @description Days a guarantor has to answer. */
+            guarantor_request_days: number;
+            /** @description Days a borrower has to replace a guarantor before the application cancels. */
+            resubmit_days: number;
+            /**
+             * Format: uuid
+             * @description Member who signs a loan review step when no eligible official is left.
+             */
+            alternate_checker_member_id: string | null;
             version: number;
             /** Format: date-time */
             updated_at: string;
@@ -1234,6 +1264,12 @@ export interface components {
             role: components["schemas"]["RoleEnum"];
         };
         /**
+         * @description * `percent` - percent
+         *     * `fixed` - fixed
+         * @enum {string}
+         */
+        LendingReserveTypeEnum: "percent" | "fixed";
+        /**
          * @description * `paybill` - Paybill
          *     * `till` - Till
          * @enum {string}
@@ -1466,6 +1502,36 @@ export interface components {
              *     * `till` - till
              */
             payment_channel?: components["schemas"]["PaymentChannelEnum"];
+            /** @description Loans a member may have open at once. */
+            max_active_loans?: number;
+            /**
+             * @description percent: a share of cash is never lent. fixed: an amount of cash is never lent.
+             *
+             *     * `percent` - percent
+             *     * `fixed` - fixed
+             */
+            lending_reserve_type?: components["schemas"]["LendingReserveTypeEnum"];
+            /** @description Share of cash kept back, basis points. */
+            lending_reserve_rate_bp?: number;
+            /** @description Cash kept back, KES minor units (fixed reserve). */
+            lending_reserve_minor?: number;
+            /** @description Unpaid contributions, fines or late installments block a loan application. */
+            block_if_arrears?: boolean;
+            /** @description Days late before a loan is flagged. */
+            late_flag_days?: number;
+            /** @description Days late before officials may declare a default. */
+            default_eligible_days?: number;
+            /** @description Notice to guarantors before a recovery posts. */
+            default_notice_days?: number;
+            /** @description Days a guarantor has to answer. */
+            guarantor_request_days?: number;
+            /** @description Days a borrower has to replace a guarantor before the application cancels. */
+            resubmit_days?: number;
+            /**
+             * Format: uuid
+             * @description Member who signs a loan review step when no eligible official is left.
+             */
+            alternate_checker_member_id?: string | null;
         };
         PatchedMeUpdateRequest: {
             /** @description 1 to 50 characters after trimming; no control or invisible characters. */
