@@ -1822,6 +1822,102 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: state_conflict (see reason)
+  /api/v1/chama/loans/{loan_id}/payoff:
+    get:
+      operationId: chama_loan_payoff
+      parameters:
+      - in: path
+        name: loan_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - chama
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payoff'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available, not_found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: state_conflict (see reason)
+  /api/v1/chama/loans/{loan_id}/prepay:
+    post:
+      operationId: chama_loan_prepay
+      parameters:
+      - in: path
+        name: loan_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - chama
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrepayRequest'
+        required: true
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanDetail'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: validation_error
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: permission_denied, step_up_required, pin_not_set, chama_frozen
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available, not_found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: state_conflict (see reason)
   /api/v1/chama/loans/{loan_id}/reject:
     post:
       operationId: chama_loan_reject
@@ -5050,6 +5146,26 @@ components:
       description: |-
         * `allocated` - allocated
         * `unallocated` - unallocated
+    Payoff:
+      type: object
+      properties:
+        principal_minor:
+          type: integer
+        charged_interest_minor:
+          type: integer
+        accrued_interest_minor:
+          type: integer
+        total_minor:
+          type: integer
+          description: Pays the loan off today, no penalty.
+        usable_savings_minor:
+          type: integer
+      required:
+      - accrued_interest_minor
+      - charged_interest_minor
+      - principal_minor
+      - total_minor
+      - usable_savings_minor
     PenaltyTypeEnum:
       enum:
       - none
@@ -5273,6 +5389,19 @@ components:
       required:
       - challenge_id
       - code
+    PrepayRequest:
+      type: object
+      properties:
+        amount_minor:
+          type: integer
+          minimum: 1
+          description: Omit to pay the loan off in full.
+        request_id:
+          type: string
+          format: uuid
+          description: New per attempt; a repeat applies once.
+      required:
+      - request_id
     PushTokenRequest:
       type: object
       properties:

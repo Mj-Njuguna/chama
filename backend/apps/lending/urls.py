@@ -14,10 +14,12 @@ from apps.lending.views import (
     LoanDisburseView,
     LoanRejectView,
     LoansView,
+    PayoffView,
     PledgeCodeView,
     PledgeConfirmView,
     PledgeDeclineView,
     PledgeWithdrawView,
+    PrepayView,
     RecoveryApproveView,
     RecoveryRequestView,
 )
@@ -56,6 +58,8 @@ urlpatterns = [
         RecoveryApproveView.as_view(),
         name="chama-loan-recovery-approve",
     ),
+    path("chama/loans/<uuid:loan_id>/payoff", PayoffView.as_view(), name="chama-loan-payoff"),
+    path("chama/loans/<uuid:loan_id>/prepay", PrepayView.as_view(), name="chama-loan-prepay"),
     path("chama/loan-book", LoanBookView.as_view(), name="chama-loan-book"),
     path(
         "chama/guarantor-requests", GuarantorRequestsView.as_view(), name="chama-guarantor-requests"
