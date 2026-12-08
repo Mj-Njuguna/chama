@@ -19,6 +19,7 @@ from apps.lending.models import (
     InstallmentStatus,
     Loan,
     LoanApproval,
+    LoanDefault,
     PledgeStatus,
 )
 from apps.lending.states import LoanState, Official, Step, step_holders
@@ -360,6 +361,12 @@ def loan_book(chama_id: uuid.UUID, today: date) -> dict[str, Any]:
     buckets = {name: 0 for name, _, _ in AGING}
     attention = []
     names = member_names(list({a.member_id for a in active}))
+    cases = {
+        c.loan_id: c
+        for c in LoanDefault.objects.filter(loan_id__in=[a.id for a in active]).exclude(
+            status="withdrawn"
+        )
+    }
     for loan in active:
         outstanding = loan.principal_minor - int(paid.get(loan.id) or 0)
         days = (today - oldest[loan.id]).days if loan.id in oldest else 0
@@ -367,6 +374,7 @@ def loan_book(chama_id: uuid.UUID, today: date) -> dict[str, Any]:
             if days >= low and (high is None or days <= high):
                 buckets[name] += outstanding
                 break
+        case = cases.get(loan.id)
         if days >= rules["late_flag_days"] or loan.state == S.DEFAULTED:
             attention.append(
                 {
@@ -377,6 +385,8 @@ def loan_book(chama_id: uuid.UUID, today: date) -> dict[str, Any]:
                     "outstanding_principal_minor": outstanding,
                     "state": loan.state,
                     "default_eligible": days >= rules["default_eligible_days"],
+                    "default_status": case.status if case else None,
+                    "default_proposed_by_member_id": case.proposed_by_member_id if case else None,
                 }
             )
     total = sum(buckets.values())

@@ -502,3 +502,105 @@ class InstallmentPayment(models.Model):
 
     def __str__(self) -> str:
         return str(self.id)
+
+
+class DefaultStatus(models.TextChoices):
+    PROPOSED = "proposed"  # one official proposed; a second must confirm
+    DECLARED = "declared"  # confirmed: loan DEFAULTED, guarantors notified, notice running
+    RECOVERY_REQUESTED = "recovery_requested"  # notice over; one official asked to post
+    RECOVERED = "recovered"  # a second official approved; the recovery is posted
+    WITHDRAWN = "withdrawn"  # the proposal was dropped before confirmation
+
+
+class LoanDefault(models.Model):
+    """One default case of a loan (D-M3-09): two officials declare it, never the system; after
+    the notice period two officials post the recovery. Every signer differs from the borrower,
+    the guarantors and the other signer of the same stage."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    chama = models.ForeignKey("organizations.Chama", on_delete=models.PROTECT, related_name="+")
+    loan_id = models.UUIDField()
+    borrower_member_id = models.UUIDField()
+    status = models.CharField(
+        max_length=20, choices=DefaultStatus.choices, default=DefaultStatus.PROPOSED
+    )
+    reason = models.CharField(max_length=200)
+    proposed_by_member_id = models.UUIDField()
+    declared_by_member_id = models.UUIDField(null=True, blank=True)
+    recovery_requested_by_member_id = models.UUIDField(null=True, blank=True)
+    recovered_by_member_id = models.UUIDField(null=True, blank=True)
+    # The proposal, computed at declaration (minor units).
+    principal_due_minor = models.BigIntegerField(default=0)
+    interest_due_minor = models.BigIntegerField(default=0)
+    from_borrower_minor = models.BigIntegerField(default=0)
+    from_guarantors_minor = models.BigIntegerField(default=0)
+    residual_minor = models.BigIntegerField(default=0)  # for the AGM to write off
+    notice_until = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    declared_at = models.DateTimeField(null=True, blank=True)
+    recovered_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.UniqueConstraint(fields=["chama", "id"], name="lending_default_chama_id_uniq"),
+            models.UniqueConstraint(
+                fields=["chama", "loan_id"],
+                condition=~models.Q(status="withdrawn"),
+                name="lending_default_one_open",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=DefaultStatus.values),
+                name="lending_default_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(proposed_by_member_id=models.F("borrower_member_id"))
+                & ~models.Q(declared_by_member_id=models.F("proposed_by_member_id"))
+                & ~models.Q(declared_by_member_id=models.F("borrower_member_id"))
+                & ~models.Q(recovered_by_member_id=models.F("recovery_requested_by_member_id"))
+                & ~models.Q(recovered_by_member_id=models.F("borrower_member_id"))
+                & ~models.Q(recovery_requested_by_member_id=models.F("borrower_member_id")),
+                name="lending_default_two_people",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    principal_due_minor__gte=0,
+                    interest_due_minor__gte=0,
+                    from_borrower_minor__gte=0,
+                    from_guarantors_minor__gte=0,
+                    residual_minor__gte=0,
+                    principal_due_minor=models.F("from_borrower_minor")
+                    + models.F("from_guarantors_minor")
+                    + models.F("residual_minor")
+                    - models.F("interest_due_minor"),
+                ),
+                name="lending_default_amounts_valid",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return str(self.id)
+
+
+class RecoveryShare(models.Model):
+    """Append-only: what one guarantor's savings contribute to a recovery (pro rata)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    chama = models.ForeignKey("organizations.Chama", on_delete=models.PROTECT, related_name="+")
+    default_id = models.UUIDField()
+    pledge_id = models.UUIDField()
+    guarantor_member_id = models.UUIDField()
+    amount_minor = models.BigIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.UniqueConstraint(
+                fields=["chama", "default_id", "pledge_id"], name="lending_share_uniq"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(amount_minor__gte=0), name="lending_share_amount_valid"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return str(self.id)

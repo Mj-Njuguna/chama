@@ -59,6 +59,8 @@ READ_ONLY_TABLES = {
     "lending_loan": {"SELECT", "INSERT", "UPDATE"},
     "lending_guarantorpledge": {"SELECT", "INSERT", "UPDATE"},
     "lending_installment": {"SELECT", "INSERT", "UPDATE"},
+    "lending_recoveryshare": {"SELECT", "INSERT"},
+    "lending_loandefault": {"SELECT", "INSERT", "UPDATE"},
     # The feed and provider refs are append-only; messages record delivery, never deleted.
     "notifications_feedevent": {"SELECT", "INSERT"},
     "notifications_providermessageref": {"SELECT", "INSERT"},

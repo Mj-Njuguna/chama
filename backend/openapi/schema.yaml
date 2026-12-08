@@ -1549,6 +1549,222 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: state_conflict (see reason)
+  /api/v1/chama/loans/{loan_id}/default:
+    post:
+      operationId: chama_loan_default_propose
+      parameters:
+      - in: path
+        name: loan_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - chama
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DefaultProposeRequest'
+        required: true
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DefaultCase'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: validation_error
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: permission_denied, step_up_required, pin_not_set, chama_frozen
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available, not_found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: state_conflict (see reason)
+  /api/v1/chama/loans/{loan_id}/default/declare:
+    post:
+      operationId: chama_loan_default_declare
+      description: Declare (second official), request recovery after notice, approve
+        recovery.
+      parameters:
+      - in: path
+        name: loan_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - chama
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DefaultCase'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: validation_error
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: permission_denied, step_up_required, pin_not_set, chama_frozen
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available, not_found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: state_conflict (see reason)
+  /api/v1/chama/loans/{loan_id}/default/recovery-approve:
+    post:
+      operationId: chama_loan_recovery_approve
+      description: Declare (second official), request recovery after notice, approve
+        recovery.
+      parameters:
+      - in: path
+        name: loan_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - chama
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DefaultCase'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: validation_error
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: permission_denied, step_up_required, pin_not_set, chama_frozen
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available, not_found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: state_conflict (see reason)
+  /api/v1/chama/loans/{loan_id}/default/recovery-request:
+    post:
+      operationId: chama_loan_recovery_request
+      description: Declare (second official), request recovery after notice, approve
+        recovery.
+      parameters:
+      - in: path
+        name: loan_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - chama
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DefaultCase'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: validation_error
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: permission_denied, step_up_required, pin_not_set, chama_frozen
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available, not_found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: state_conflict (see reason)
   /api/v1/chama/loans/{loan_id}/disburse:
     post:
       operationId: chama_loan_disburse
@@ -2837,10 +3053,19 @@ components:
           type: string
         default_eligible:
           type: boolean
+        default_status:
+          type: string
+          nullable: true
+        default_proposed_by_member_id:
+          type: string
+          format: uuid
+          nullable: true
       required:
       - borrower_name
       - days_late
       - default_eligible
+      - default_proposed_by_member_id
+      - default_status
       - installments_late
       - loan_id
       - outstanding_principal_minor
@@ -3220,6 +3445,53 @@ components:
       description: |-
         * `open` - open
         * `closed` - closed
+    DefaultCase:
+      type: object
+      properties:
+        default_id:
+          type: string
+          format: uuid
+        loan_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        reason:
+          type: string
+        principal_due_minor:
+          type: integer
+        interest_due_minor:
+          type: integer
+        from_borrower_minor:
+          type: integer
+        from_guarantors_minor:
+          type: integer
+        residual_minor:
+          type: integer
+        notice_until:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - default_id
+      - from_borrower_minor
+      - from_guarantors_minor
+      - interest_due_minor
+      - loan_id
+      - notice_until
+      - principal_due_minor
+      - reason
+      - residual_minor
+      - status
+    DefaultProposeRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 200
+      required:
+      - reason
     DeviceList:
       type: object
       properties:
