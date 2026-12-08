@@ -23,7 +23,7 @@ from apps.accounts.audit import (
 from apps.accounts.authentication import SESSION_ATTR
 from apps.accounts.devices import PushTarget, device_first_seen, push_targets_for_user
 from apps.accounts.models import SecurityEventKind
-from apps.accounts.otp import rate_limited
+from apps.accounts.otp import OtpRequested, invalid_code, rate_limited, request_otp, verify_otp
 from apps.accounts.pin import has_pin, pin_not_set, reset_effective_at, step_up_required
 from apps.accounts.sessions import SessionIdentity, clear_active_chama, set_active_chama
 from core.text import checked_label
@@ -32,11 +32,13 @@ __all__ = [
     "MAX_METADATA_INT",
     "SESSION_ATTR",
     "InvalidAuditMetadata",
+    "OtpRequested",
     "PushTarget",
     "SecurityEventKind",
     "SecurityEventSummary",
     "SessionIdentity",
     "chama_security_events",
+    "check_confirmation_code",
     "checked_display_name",
     "clear_active_chama",
     "device_first_seen",
@@ -48,6 +50,7 @@ __all__ = [
     "rate_limited",
     "record_security_event",
     "reset_effective_at",
+    "send_confirmation_code",
     "set_active_chama",
     "set_display_name",
     "step_up_required",
@@ -100,3 +103,18 @@ def set_display_name(user_id: uuid.UUID, raw: str) -> None:
     from apps.accounts.models import User
 
     User.objects.filter(id=user_id).update(display_name=checked_display_name(raw))
+
+
+def send_confirmation_code(user_id: uuid.UUID, *, ip: str | None = None) -> OtpRequested:
+    """Send a one-time code to the user's own number, for confirming one specific action (a
+    guarantor pledge). The caller binds the returned challenge to that action. Same limits as
+    login codes."""
+    return request_otp(user_phone(user_id), ip=ip)
+
+
+def check_confirmation_code(user_id: uuid.UUID, challenge_id: object, code: object) -> None:
+    """Verify (and use up) a confirmation code sent to ``user_id``. Raises invalid_code, locked
+    or validation errors exactly like login. A code for another number proves nothing."""
+    verified = verify_otp(challenge_id, code)
+    if verified.user_id != user_id:
+        raise invalid_code()

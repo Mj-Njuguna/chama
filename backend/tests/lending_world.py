@@ -23,6 +23,7 @@ class LendingWorld:
         self.chama = Chama.objects.create(name="Tujenge")
         self._prefix = phone_prefix
         self._n = 0
+        self.phones: dict[uuid.UUID, str] = {}
         with chama_context(self.chama.id):
             Constitution.objects.create(
                 chama=self.chama,
@@ -45,16 +46,22 @@ class LendingWorld:
             self.bob = self.member("member")
             self.carol = self.member("member")
 
+    def phone_of(self, member_id: uuid.UUID) -> str:
+        return self.phones[member_id]
+
     def member(self, role: str) -> uuid.UUID:
         self._n += 1
-        return Membership.objects.create(
+        phone = f"{self._prefix}{self._n:02d}"
+        member_id = Membership.objects.create(
             chama=self.chama,
-            user=_user(f"{self._prefix}{self._n:02d}"),
+            user=_user(phone),
             role=role,
             joined_at=timezone.now(),
             terms_version="v1",
             terms_accepted_at=timezone.now(),
         ).id
+        self.phones[member_id] = phone
+        return member_id
 
     def ctx(self) -> Any:
         return chama_context(self.chama.id)
