@@ -6,6 +6,7 @@
  */
 import type { CallResult } from '../auth/tokenManager';
 import type {
+  DefaultCase,
   Eligibility,
   GuarantorRequest,
   LoanBook,
@@ -258,6 +259,8 @@ const book: LoanBook = {
       outstanding_principal_minor: KES(12_000),
       state: 'repaying',
       default_eligible: true,
+      default_status: null,
+      default_proposed_by_member_id: null,
     },
     {
       loan_id: 'loan-chebet',
@@ -267,6 +270,8 @@ const book: LoanBook = {
       outstanding_principal_minor: KES(12_000),
       state: 'repaying',
       default_eligible: false,
+      default_status: null,
+      default_proposed_by_member_id: null,
     },
     {
       loan_id: 'loan-mwangi',
@@ -276,9 +281,24 @@ const book: LoanBook = {
       outstanding_principal_minor: KES(12_000),
       state: 'repaying',
       default_eligible: false,
+      default_status: null,
+      default_proposed_by_member_id: null,
     },
   ],
 };
+
+const defaultCase = (loanId: string, status: string): DefaultCase => ({
+  default_id: `def-${loanId}`,
+  loan_id: loanId,
+  status,
+  reason: 'No payment for 94 days',
+  principal_due_minor: KES(12_000),
+  interest_due_minor: KES(540),
+  from_borrower_minor: KES(6_000),
+  from_guarantors_minor: KES(6_000),
+  residual_minor: KES(540),
+  notice_until: status === 'declared' ? '2026-12-15T21:00:00Z' : null,
+});
 
 const all = [wanjiru, kamau, ownOpen, ownLive];
 const find = (id: string) => detail(all.find((l) => l.loan_id === id) ?? wanjiru);
@@ -302,5 +322,9 @@ export function createFixtureLoansApi(): LoansApi {
     decline: () => () => ok({ ...request, status: 'declined' as const }),
     withdraw: () => () => ok({ ...request, status: 'withdrawn' as const }),
     loanBook: () => ok(book),
+    proposeDefault: (id) => () => ok(defaultCase(id, 'proposed')),
+    declareDefault: (id) => () => ok(defaultCase(id, 'declared')),
+    requestRecovery: (id) => () => ok(defaultCase(id, 'recovery_requested')),
+    approveRecovery: (id) => () => ok(defaultCase(id, 'recovered')),
   };
 }

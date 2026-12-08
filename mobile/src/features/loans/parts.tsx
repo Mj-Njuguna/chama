@@ -362,6 +362,7 @@ const CONFLICT: Partial<Record<ErrorReason, MessageKey>> = {
   code_not_for_this_pledge: 'loans.conflict.code_not_for_this_pledge',
   insufficient_free_savings: 'loans.conflict.insufficient_free_savings',
   recheck_failed: 'loans.conflict.recheck_failed',
+  same_official: 'loans.conflict.same_official',
 };
 
 /** The state_conflict reason of a failed write, if any. */
@@ -373,7 +374,9 @@ export function conflictReason<T>(result: AuthedResult<T> | StepUpResult<T>): Er
 /** Message for a failed loan write; null when nothing should be shown (see writeFailure). */
 export function loanWriteFailure<T>(result: AuthedResult<T> | StepUpResult<T>): string | null {
   return writeFailure(result, (e: ApiError) => {
-    if (e.code === 'state_conflict') return (e.reason && CONFLICT[e.reason]) || 'loans.error.changed';
+    const known = e.reason === undefined ? undefined : CONFLICT[e.reason];
+    if (known !== undefined) return known;
+    if (e.code === 'state_conflict') return 'loans.error.changed';
     if (e.code === 'permission_denied') return 'loans.error.notAllowed';
     if (e.code === 'validation_error') return 'loans.error.invalid';
     if (e.code === 'chama_frozen') return 'stepUp.frozen';

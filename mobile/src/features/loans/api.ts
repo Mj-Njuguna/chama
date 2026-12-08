@@ -23,6 +23,7 @@ export type DisbursementChannel = M2Schemas['DisburseChannelEnum'];
 export type LoanAction = M2Schemas['MyActionEnum'];
 export type CannotSignReason = M2Schemas['CannotSignReasonEnum'];
 export type NewLoan = M2Schemas['LoanApplyRequest'];
+export type DefaultCase = M2Schemas['DefaultCase'];
 
 export type LoansApi = {
   readonly eligibility: (amountMinor: number | null, termMonths: number | null) => AuthedCall<Eligibility>;
@@ -51,6 +52,12 @@ export type LoansApi = {
   readonly decline: (requestId: string) => AuthedCall<GuarantorRequest>;
   readonly withdraw: (requestId: string) => AuthedCall<GuarantorRequest>;
   readonly loanBook: AuthedCall<LoanBook>;
+  /** Default declaration (D-M3-09): one official proposes, a second declares; after the
+   * guarantor notice period, recovery is requested and approved by two officials. */
+  readonly proposeDefault: (loanId: string, reason: string) => AuthedCall<DefaultCase>;
+  readonly declareDefault: (loanId: string) => AuthedCall<DefaultCase>;
+  readonly requestRecovery: (loanId: string) => AuthedCall<DefaultCase>;
+  readonly approveRecovery: (loanId: string) => AuthedCall<DefaultCase>;
 };
 
 /** Loan states that still wait on someone before the money goes out. */
@@ -161,5 +168,34 @@ export function createLoansApi(client: M2Client): LoansApi {
         }),
       ),
     loanBook: (token) => runCall(() => client.GET('/api/v1/chama/loan-book', { headers: bearer(token) })),
+    proposeDefault: (loanId, reason) => (token) =>
+      runCall(() =>
+        client.POST('/api/v1/chama/loans/{loan_id}/default', {
+          headers: bearer(token),
+          params: loanPath(loanId),
+          body: { reason },
+        }),
+      ),
+    declareDefault: (loanId) => (token) =>
+      runCall(() =>
+        client.POST('/api/v1/chama/loans/{loan_id}/default/declare', {
+          headers: bearer(token),
+          params: loanPath(loanId),
+        }),
+      ),
+    requestRecovery: (loanId) => (token) =>
+      runCall(() =>
+        client.POST('/api/v1/chama/loans/{loan_id}/default/recovery-request', {
+          headers: bearer(token),
+          params: loanPath(loanId),
+        }),
+      ),
+    approveRecovery: (loanId) => (token) =>
+      runCall(() =>
+        client.POST('/api/v1/chama/loans/{loan_id}/default/recovery-approve', {
+          headers: bearer(token),
+          params: loanPath(loanId),
+        }),
+      ),
   };
 }
