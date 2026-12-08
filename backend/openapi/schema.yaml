@@ -2341,6 +2341,64 @@ components:
 
             * `paybill` - paybill
             * `till` - till
+        max_active_loans:
+          type: integer
+          maximum: 10
+          minimum: 1
+          description: Loans a member may have open at once.
+        lending_reserve_type:
+          allOf:
+          - $ref: '#/components/schemas/LendingReserveTypeEnum'
+          description: |-
+            percent: a share of cash is never lent. fixed: an amount of cash is never lent.
+
+            * `percent` - percent
+            * `fixed` - fixed
+        lending_reserve_rate_bp:
+          type: integer
+          maximum: 10000
+          minimum: 0
+          description: Share of cash kept back, basis points.
+        lending_reserve_minor:
+          type: integer
+          minimum: 0
+          description: Cash kept back, KES minor units (fixed reserve).
+        block_if_arrears:
+          type: boolean
+          description: Unpaid contributions, fines or late installments block a loan
+            application.
+        late_flag_days:
+          type: integer
+          maximum: 730
+          minimum: 1
+          description: Days late before a loan is flagged.
+        default_eligible_days:
+          type: integer
+          maximum: 730
+          minimum: 1
+          description: Days late before officials may declare a default.
+        default_notice_days:
+          type: integer
+          maximum: 60
+          minimum: 0
+          description: Notice to guarantors before a recovery posts.
+        guarantor_request_days:
+          type: integer
+          maximum: 30
+          minimum: 1
+          description: Days a guarantor has to answer.
+        resubmit_days:
+          type: integer
+          maximum: 60
+          minimum: 1
+          description: Days a borrower has to replace a guarantor before the application
+            cancels.
+        alternate_checker_member_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Member who signs a loan review step when no eligible official
+            is left.
         version:
           type: integer
         updated_at:
@@ -2351,18 +2409,29 @@ components:
           format: uuid
           nullable: true
       required:
+      - alternate_checker_member_id
+      - block_if_arrears
       - contribution_amount_minor
       - contribution_frequency
+      - default_eligible_days
+      - default_notice_days
       - due_day
       - grace_days
+      - guarantor_request_days
       - interest_method
       - interest_rate_bp
+      - late_flag_days
+      - lending_reserve_minor
+      - lending_reserve_rate_bp
+      - lending_reserve_type
       - loan_multiplier
+      - max_active_loans
       - max_loan_months
       - payment_channel
       - penalty_flat_minor
       - penalty_rate_bp
       - penalty_type
+      - resubmit_days
       - updated_at
       - updated_by_user_id
       - version
@@ -2622,6 +2691,14 @@ components:
             * `waiver_pending` - waiver_pending
             * `waiver_decided` - waiver_decided
             * `same_official` - same_official
+            * `illegal_transition` - illegal_transition
+            * `loan_changed` - loan_changed
+            * `not_borrower` - not_borrower
+            * `borrower_cannot_approve` - borrower_cannot_approve
+            * `guarantor_cannot_approve` - guarantor_cannot_approve
+            * `already_signed_other_step` - already_signed_other_step
+            * `not_step_holder` - not_step_holder
+            * `no_eligible_approver` - no_eligible_approver
         attempts_left:
           type: integer
           description: With invalid_pin.
@@ -2670,6 +2747,14 @@ components:
       - waiver_pending
       - waiver_decided
       - same_official
+      - illegal_transition
+      - loan_changed
+      - not_borrower
+      - borrower_cannot_approve
+      - guarantor_cannot_approve
+      - already_signed_other_step
+      - not_step_holder
+      - no_eligible_approver
       type: string
       description: |-
         * `invalid_format` - invalid_format
@@ -2689,6 +2774,14 @@ components:
         * `waiver_pending` - waiver_pending
         * `waiver_decided` - waiver_decided
         * `same_official` - same_official
+        * `illegal_transition` - illegal_transition
+        * `loan_changed` - loan_changed
+        * `not_borrower` - not_borrower
+        * `borrower_cannot_approve` - borrower_cannot_approve
+        * `guarantor_cannot_approve` - guarantor_cannot_approve
+        * `already_signed_other_step` - already_signed_other_step
+        * `not_step_holder` - not_step_holder
+        * `no_eligible_approver` - no_eligible_approver
     FeedEvent:
       type: object
       properties:
@@ -2844,6 +2937,14 @@ components:
       required:
       - name
       - phone
+    LendingReserveTypeEnum:
+      enum:
+      - percent
+      - fixed
+      type: string
+      description: |-
+        * `percent` - percent
+        * `fixed` - fixed
     LinkingChannelEnum:
       enum:
       - paybill
@@ -3338,6 +3439,64 @@ components:
 
             * `paybill` - paybill
             * `till` - till
+        max_active_loans:
+          type: integer
+          maximum: 10
+          minimum: 1
+          description: Loans a member may have open at once.
+        lending_reserve_type:
+          allOf:
+          - $ref: '#/components/schemas/LendingReserveTypeEnum'
+          description: |-
+            percent: a share of cash is never lent. fixed: an amount of cash is never lent.
+
+            * `percent` - percent
+            * `fixed` - fixed
+        lending_reserve_rate_bp:
+          type: integer
+          maximum: 10000
+          minimum: 0
+          description: Share of cash kept back, basis points.
+        lending_reserve_minor:
+          type: integer
+          minimum: 0
+          description: Cash kept back, KES minor units (fixed reserve).
+        block_if_arrears:
+          type: boolean
+          description: Unpaid contributions, fines or late installments block a loan
+            application.
+        late_flag_days:
+          type: integer
+          maximum: 730
+          minimum: 1
+          description: Days late before a loan is flagged.
+        default_eligible_days:
+          type: integer
+          maximum: 730
+          minimum: 1
+          description: Days late before officials may declare a default.
+        default_notice_days:
+          type: integer
+          maximum: 60
+          minimum: 0
+          description: Notice to guarantors before a recovery posts.
+        guarantor_request_days:
+          type: integer
+          maximum: 30
+          minimum: 1
+          description: Days a guarantor has to answer.
+        resubmit_days:
+          type: integer
+          maximum: 60
+          minimum: 1
+          description: Days a borrower has to replace a guarantor before the application
+            cancels.
+        alternate_checker_member_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Member who signs a loan review step when no eligible official
+            is left.
     PatchedMeUpdateRequest:
       type: object
       properties:

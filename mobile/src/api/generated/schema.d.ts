@@ -966,6 +966,36 @@ export interface components {
              *     * `till` - till
              */
             payment_channel: components["schemas"]["PaymentChannelEnum"];
+            /** @description Loans a member may have open at once. */
+            max_active_loans: number;
+            /**
+             * @description percent: a share of cash is never lent. fixed: an amount of cash is never lent.
+             *
+             *     * `percent` - percent
+             *     * `fixed` - fixed
+             */
+            lending_reserve_type: components["schemas"]["LendingReserveTypeEnum"];
+            /** @description Share of cash kept back, basis points. */
+            lending_reserve_rate_bp: number;
+            /** @description Cash kept back, KES minor units (fixed reserve). */
+            lending_reserve_minor: number;
+            /** @description Unpaid contributions, fines or late installments block a loan application. */
+            block_if_arrears: boolean;
+            /** @description Days late before a loan is flagged. */
+            late_flag_days: number;
+            /** @description Days late before officials may declare a default. */
+            default_eligible_days: number;
+            /** @description Notice to guarantors before a recovery posts. */
+            default_notice_days: number;
+            /** @description Days a guarantor has to answer. */
+            guarantor_request_days: number;
+            /** @description Days a borrower has to replace a guarantor before the application cancels. */
+            resubmit_days: number;
+            /**
+             * Format: uuid
+             * @description Member who signs a loan review step when no eligible official is left.
+             */
+            alternate_checker_member_id: string | null;
             version: number;
             /** Format: date-time */
             updated_at: string;
@@ -1125,6 +1155,14 @@ export interface components {
              *     * `waiver_pending` - waiver_pending
              *     * `waiver_decided` - waiver_decided
              *     * `same_official` - same_official
+             *     * `illegal_transition` - illegal_transition
+             *     * `loan_changed` - loan_changed
+             *     * `not_borrower` - not_borrower
+             *     * `borrower_cannot_approve` - borrower_cannot_approve
+             *     * `guarantor_cannot_approve` - guarantor_cannot_approve
+             *     * `already_signed_other_step` - already_signed_other_step
+             *     * `not_step_holder` - not_step_holder
+             *     * `no_eligible_approver` - no_eligible_approver
              */
             reason?: components["schemas"]["ErrorReasonEnum"];
             /** @description With invalid_pin. */
@@ -1163,9 +1201,17 @@ export interface components {
          *     * `waiver_pending` - waiver_pending
          *     * `waiver_decided` - waiver_decided
          *     * `same_official` - same_official
+         *     * `illegal_transition` - illegal_transition
+         *     * `loan_changed` - loan_changed
+         *     * `not_borrower` - not_borrower
+         *     * `borrower_cannot_approve` - borrower_cannot_approve
+         *     * `guarantor_cannot_approve` - guarantor_cannot_approve
+         *     * `already_signed_other_step` - already_signed_other_step
+         *     * `not_step_holder` - not_step_holder
+         *     * `no_eligible_approver` - no_eligible_approver
          * @enum {string}
          */
-        ErrorReasonEnum: "invalid_format" | "invalid_number" | "country_not_allowed" | "not_mobile" | "not_six_digits" | "repeated" | "sequence" | "phone_digits" | "duplicate_receipt" | "member_not_active" | "payments_not_linked" | "payment_already_allocated" | "linking_changed" | "fine_not_open" | "waiver_pending" | "waiver_decided" | "same_official";
+        ErrorReasonEnum: "invalid_format" | "invalid_number" | "country_not_allowed" | "not_mobile" | "not_six_digits" | "repeated" | "sequence" | "phone_digits" | "duplicate_receipt" | "member_not_active" | "payments_not_linked" | "payment_already_allocated" | "linking_changed" | "fine_not_open" | "waiver_pending" | "waiver_decided" | "same_official" | "illegal_transition" | "loan_changed" | "not_borrower" | "borrower_cannot_approve" | "guarantor_cannot_approve" | "already_signed_other_step" | "not_step_holder" | "no_eligible_approver";
         FeedEvent: {
             /** Format: uuid */
             event_id: string;
@@ -1233,6 +1279,12 @@ export interface components {
              */
             role: components["schemas"]["RoleEnum"];
         };
+        /**
+         * @description * `percent` - percent
+         *     * `fixed` - fixed
+         * @enum {string}
+         */
+        LendingReserveTypeEnum: "percent" | "fixed";
         /**
          * @description * `paybill` - Paybill
          *     * `till` - Till
@@ -1466,6 +1518,36 @@ export interface components {
              *     * `till` - till
              */
             payment_channel?: components["schemas"]["PaymentChannelEnum"];
+            /** @description Loans a member may have open at once. */
+            max_active_loans?: number;
+            /**
+             * @description percent: a share of cash is never lent. fixed: an amount of cash is never lent.
+             *
+             *     * `percent` - percent
+             *     * `fixed` - fixed
+             */
+            lending_reserve_type?: components["schemas"]["LendingReserveTypeEnum"];
+            /** @description Share of cash kept back, basis points. */
+            lending_reserve_rate_bp?: number;
+            /** @description Cash kept back, KES minor units (fixed reserve). */
+            lending_reserve_minor?: number;
+            /** @description Unpaid contributions, fines or late installments block a loan application. */
+            block_if_arrears?: boolean;
+            /** @description Days late before a loan is flagged. */
+            late_flag_days?: number;
+            /** @description Days late before officials may declare a default. */
+            default_eligible_days?: number;
+            /** @description Notice to guarantors before a recovery posts. */
+            default_notice_days?: number;
+            /** @description Days a guarantor has to answer. */
+            guarantor_request_days?: number;
+            /** @description Days a borrower has to replace a guarantor before the application cancels. */
+            resubmit_days?: number;
+            /**
+             * Format: uuid
+             * @description Member who signs a loan review step when no eligible official is left.
+             */
+            alternate_checker_member_id?: string | null;
         };
         PatchedMeUpdateRequest: {
             /** @description 1 to 50 characters after trimming; no control or invisible characters. */

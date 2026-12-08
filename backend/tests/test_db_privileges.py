@@ -50,6 +50,15 @@ READ_ONLY_TABLES = {
     "contributions_cycle": {"SELECT", "INSERT", "UPDATE"},
     "contributions_obligation": {"SELECT", "INSERT", "UPDATE"},
     "contributions_finewaiver": {"SELECT", "INSERT", "UPDATE"},
+    # Loan approvals, transitions, schedule versions and installment payments are append-only;
+    # loans, pledges and installments (running paid totals) are updated, never deleted.
+    "lending_loanapproval": {"SELECT", "INSERT"},
+    "lending_loantransition": {"SELECT", "INSERT"},
+    "lending_scheduleversion": {"SELECT", "INSERT"},
+    "lending_installmentpayment": {"SELECT", "INSERT"},
+    "lending_loan": {"SELECT", "INSERT", "UPDATE"},
+    "lending_guarantorpledge": {"SELECT", "INSERT", "UPDATE"},
+    "lending_installment": {"SELECT", "INSERT", "UPDATE"},
     # The feed and provider refs are append-only; messages record delivery, never deleted.
     "notifications_feedevent": {"SELECT", "INSERT"},
     "notifications_providermessageref": {"SELECT", "INSERT"},

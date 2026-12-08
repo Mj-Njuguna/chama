@@ -21,6 +21,9 @@ from apps.organizations.models import (
     Constitution,
     ContributionFrequency,
     InterestMethod,
+    LendingReserveType,
+    Membership,
+    MembershipStatus,
     PaymentChannel,
     PenaltyType,
 )
@@ -43,6 +46,17 @@ EDITABLE_FIELDS = (
     "interest_rate_bp",
     "max_loan_months",
     "payment_channel",
+    "max_active_loans",
+    "lending_reserve_type",
+    "lending_reserve_rate_bp",
+    "lending_reserve_minor",
+    "block_if_arrears",
+    "late_flag_days",
+    "default_eligible_days",
+    "default_notice_days",
+    "guarantor_request_days",
+    "resubmit_days",
+    "alternate_checker_member_id",
 )
 
 
@@ -60,6 +74,17 @@ class Rules:
     interest_rate_bp: int
     max_loan_months: int
     payment_channel: str
+    max_active_loans: int
+    lending_reserve_type: str
+    lending_reserve_rate_bp: int
+    lending_reserve_minor: int
+    block_if_arrears: bool
+    late_flag_days: int
+    default_eligible_days: int
+    default_notice_days: int
+    guarantor_request_days: int
+    resubmit_days: int
+    alternate_checker_member_id: uuid.UUID | None
     version: int
     updated_at: datetime
     updated_by_user_id: uuid.UUID | None
@@ -117,11 +142,28 @@ def validate(values: dict[str, Any]) -> None:
         errors["loan_multiplier"] = ["out_of_range"]
     if not 1 <= values["max_loan_months"] <= 60:
         errors["max_loan_months"] = ["out_of_range"]
+    if not 1 <= values["max_active_loans"] <= 10:
+        errors["max_active_loans"] = ["out_of_range"]
+    if not 0 <= values["lending_reserve_rate_bp"] <= 10000:
+        errors["lending_reserve_rate_bp"] = ["out_of_range"]
+    if not 0 <= values["lending_reserve_minor"] <= AMOUNT_MAX_MINOR:
+        errors["lending_reserve_minor"] = ["out_of_range"]
+    if not 1 <= values["late_flag_days"] <= 730:
+        errors["late_flag_days"] = ["out_of_range"]
+    if not values["late_flag_days"] <= values["default_eligible_days"] <= 730:
+        errors["default_eligible_days"] = ["at_least_late_flag_days"]
+    if not 0 <= values["default_notice_days"] <= 60:
+        errors["default_notice_days"] = ["out_of_range"]
+    if not 1 <= values["guarantor_request_days"] <= 30:
+        errors["guarantor_request_days"] = ["out_of_range"]
+    if not 1 <= values["resubmit_days"] <= 60:
+        errors["resubmit_days"] = ["out_of_range"]
     for name, choices in (
         ("contribution_frequency", ContributionFrequency.values),
         ("penalty_type", PenaltyType.values),
         ("interest_method", InterestMethod.values),
         ("payment_channel", PaymentChannel.values),
+        ("lending_reserve_type", LendingReserveType.values),
     ):
         if values[name] not in choices:
             errors[name] = ["invalid"]
@@ -147,6 +189,14 @@ def update_rules(identity: SessionIdentity, caller_role: object, changes: dict[s
         row = Constitution.objects.select_for_update().get(chama_id=chama_id)
         values = {name: getattr(row, name) for name in EDITABLE_FIELDS} | changes
         validate(values)
+        checker = changes.get("alternate_checker_member_id")
+        if (
+            checker is not None
+            and not Membership.objects.filter(
+                chama_id=chama_id, id=checker, status=MembershipStatus.ACTIVE
+            ).exists()
+        ):
+            raise ValidationError({"alternate_checker_member_id": ["not_an_active_member"]})
         if all(getattr(row, name) == value for name, value in changes.items()):
             return _rules(row)  # nothing changed: no new version
         for name, value in changes.items():
