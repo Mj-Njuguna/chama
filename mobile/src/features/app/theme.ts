@@ -1,4 +1,8 @@
-/** Colour tokens. Sizes elsewhere are dp. */
+/**
+ * Colour tokens. Sizes elsewhere are dp. Screens use these names only, never raw colours.
+ * Every text and mark pairing is checked for WCAG AA in `__tests__/theme.contrast.test.ts`
+ * (text 4.5:1, UI marks 3:1); add a pairing there when a new combination is used.
+ */
 export const c = {
   ink: '#0F172A',
   muted: '#475569',
@@ -24,8 +28,23 @@ export const c = {
   selectedBg: '#F0FAF8',
   toastAction: '#5EEAD4',
   backdrop: 'rgba(15,23,42,0.45)',
-  tabIdle: '#94A3B8',
+  /** Idle tab labels (4.76:1 on white; the earlier #94A3B8 was 2.56:1 and failed AA). */
+  tabIdle: '#64748B',
+  /** Not-yet-reached step marks in a stepper. */
+  markIdle: '#64748B',
+  /** Guarantor segments of a cover bar, after the borrower's own savings (teal). Each is 3:1+ on
+   * white, and every segment also has a labelled row, so colour is never the only cue. */
+  cover1: '#0B4F4A',
+  cover2: '#2B9A8F',
+  cover3: '#5B8F8A',
+  /** Arrears-by-age bars on the `line` track: current, 1-30, 31-90, 90+ days. */
+  ageCurrent: '#0F766E',
+  age1to30: '#B45309',
+  age31to90: '#92400E',
+  age90plus: '#B91C1C',
 } as const;
+
+export type ColorToken = keyof typeof c;
 
 /** Bottom tab bar height. Scrolling screens leave this much room under their content. */
 export const BAR_HEIGHT = 64;
