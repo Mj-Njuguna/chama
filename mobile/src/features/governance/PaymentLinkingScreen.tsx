@@ -131,7 +131,7 @@ export function PaymentLinkingScreen({ deps, onClose }: { deps: Deps; onClose: (
         <Body tone="muted">{t('linking.secretsNote')}</Body>
         {message !== null ? (
           <Text
-            style={{ color: message.ok ? c.green : c.red }}
+            style={{ color: message.ok ? c.green : c.alertText }}
             accessibilityLiveRegion="polite"
             testID="linking-message"
           >

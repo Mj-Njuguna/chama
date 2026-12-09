@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
-import { Body, Button, LinkButton, Screen, TextField, Title } from '../../components/ui';
 import { t } from '../../i18n';
+import { Banner, Button, Heading, HeroIcon, Screen, Text, TextField } from '../../ui';
 
 const MAX_NAME = 120;
 
@@ -38,8 +38,9 @@ export function CreateChamaScreen({
 
   return (
     <Screen testID="create-chama">
-      <Title>{t('chamas.create.title')}</Title>
-      <Body tone="muted">{t('chamas.create.explain')}</Body>
+      <HeroIcon name="groups" />
+      <Heading level="display">{t('chamas.create.title')}</Heading>
+      <Text tone="secondary">{t('chamas.create.explain')}</Text>
       <TextField
         label={t('chamas.create.name')}
         hint={t('chamas.create.nameHint')}
@@ -48,15 +49,19 @@ export function CreateChamaScreen({
         maxLength={MAX_NAME}
         testID="chama-name"
       />
-      {error !== null ? <Body tone="danger">{error}</Body> : null}
+      {error !== null ? <Banner tone="error" message={error} /> : null}
       <Button
         label={t('chamas.create.submit')}
         busy={busy}
         disabled={trimmed === ''}
         onPress={() => void submit()}
       />
-      {onCancel !== undefined ? <LinkButton label={t('common.cancel')} onPress={onCancel} /> : null}
-      {onProfile !== undefined ? <LinkButton label={t('profile.open')} onPress={onProfile} /> : null}
+      {onCancel !== undefined ? (
+        <Button variant="quiet" label={t('common.cancel')} onPress={onCancel} />
+      ) : null}
+      {onProfile !== undefined ? (
+        <Button variant="secondary" icon="person-outline" label={t('profile.open')} onPress={onProfile} />
+      ) : null}
     </Screen>
   );
 }

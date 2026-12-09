@@ -186,6 +186,6 @@ const styles = StyleSheet.create({
   stack: { gap: 16 },
   result: { fontSize: 18, fontWeight: '600' },
   ok: { color: c.teal },
-  bad: { color: c.red },
-  error: { color: c.red, fontSize: 15 },
+  bad: { color: c.alertText },
+  error: { color: c.alertText, fontSize: 15 },
 });

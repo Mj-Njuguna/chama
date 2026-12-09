@@ -102,6 +102,6 @@ const styles = StyleSheet.create({
   title: { fontSize: 15, fontWeight: '600', color: c.ink },
   detail: { fontSize: 13, color: c.muted },
   amount: { fontSize: 15, fontWeight: '600', color: c.ink },
-  alert: { color: c.red },
+  alert: { color: c.alertText },
   good: { color: c.green },
 });

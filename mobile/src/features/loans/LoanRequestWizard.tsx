@@ -479,7 +479,7 @@ const styles = StyleSheet.create({
   segOn: { backgroundColor: c.teal },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
   coverFigure: { fontSize: 14, fontWeight: '600', color: c.ink },
-  error: { fontSize: 14, color: c.red },
+  error: { fontSize: 14, color: c.alertText },
   list: { backgroundColor: c.white, borderRadius: 16, borderWidth: 1, borderColor: c.border },
   gRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10 },
   gRowLine: { borderTopWidth: 1, borderTopColor: c.line },

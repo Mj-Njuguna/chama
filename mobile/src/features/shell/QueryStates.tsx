@@ -1,19 +1,16 @@
-import { StyleSheet, Text, View } from 'react-native';
-
-import { Body, Button, Loading, Screen } from '../../components/ui';
 import { t } from '../../i18n';
-import { c } from '../app/theme';
+import { Banner, Button, Loading, Screen } from '../../ui';
 import type { ReadError } from './useAuthedQuery';
 
 /** Notice above cached data after a failed refresh (offline or server error). */
 export function StaleNotice({ error }: { error: ReadError | null }) {
   if (error === null) return null;
   return (
-    <View style={styles.notice} accessibilityRole="alert" testID="stale-notice">
-      <Text style={styles.noticeText}>
-        {t(error.failure === 'offline' ? 'common.offline' : 'common.staleFailed')}
-      </Text>
-    </View>
+    <Banner
+      tone={error.failure === 'offline' ? 'offline' : 'warning'}
+      message={t(error.failure === 'offline' ? 'common.offline' : 'common.staleFailed')}
+      testID="stale-notice"
+    />
   );
 }
 
@@ -29,20 +26,11 @@ export function NoData({
 }) {
   if (loading || error === null) return <Loading label={t('common.loading')} />;
   return (
-    <Screen testID="no-data">
-      <Body tone="danger">{t(error.failure === 'offline' ? 'common.offlineEmpty' : 'common.failed')}</Body>
-      <Button label={t('common.retry')} onPress={onRetry} />
+    <Screen testID="no-data" centered footer={<Button label={t('common.retry')} onPress={onRetry} />}>
+      <Banner
+        tone={error.failure === 'offline' ? 'offline' : 'error'}
+        message={t(error.failure === 'offline' ? 'common.offlineEmpty' : 'common.failed')}
+      />
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  notice: {
-    backgroundColor: c.warnBg,
-    borderColor: c.warnBorder,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-  },
-  noticeText: { color: c.warnText, fontSize: 14 },
-});

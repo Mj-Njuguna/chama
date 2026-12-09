@@ -79,7 +79,7 @@ function WaiverRequest({ deps, fine }: { deps: Deps; fine: Obligation }) {
   return (
     <View style={styles.waiver}>
       {message !== null ? (
-        <Text style={{ color: message.ok ? c.green : c.red }} accessibilityLiveRegion="polite">
+        <Text style={{ color: message.ok ? c.green : c.alertText }} accessibilityLiveRegion="polite">
           {message.text}
         </Text>
       ) : null}

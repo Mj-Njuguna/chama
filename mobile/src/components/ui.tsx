@@ -1,37 +1,31 @@
 import type { ReactNode, Ref } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  type TextInputInstance,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, type TextInputInstance, View } from 'react-native';
 
+import { borderWidth, colors as tokens, radius, size, space } from '../theme';
 import { legacyUi } from '../theme/legacy';
+import * as ui from '../ui';
 
-/** Shared, deliberately plain UI primitives. Text passed in must already be translated. */
+/**
+ * The first shared primitives, kept with their original props so the M3 screens need no change.
+ * Each one now draws with the design-system component in src/ui; new code uses src/ui directly.
+ * Text passed in must already be translated.
+ */
 
 export const colors = legacyUi;
 
 export function Screen({ children, testID }: { children: ReactNode; testID?: string }) {
   return (
-    <SafeAreaView style={styles.screen} testID={testID}>
-      <View style={styles.content}>{children}</View>
-    </SafeAreaView>
+    <ui.Screen centered {...(testID === undefined ? {} : { testID })}>
+      {children}
+    </ui.Screen>
   );
 }
 
 export function Title({ children }: { children: string }) {
-  return (
-    <Text accessibilityRole="header" style={styles.title}>
-      {children}
-    </Text>
-  );
+  return <ui.Heading level="title">{children}</ui.Heading>;
 }
 
+/** `danger` is shown as an error banner (icon and words), never as red text. */
 export function Body({
   children,
   tone = 'normal',
@@ -39,7 +33,8 @@ export function Body({
   children: string;
   tone?: 'normal' | 'muted' | 'danger';
 }) {
-  return <Text style={[styles.body, tone !== 'normal' && { color: colors[tone] }]}>{children}</Text>;
+  if (tone === 'danger') return <ui.Banner tone="error" message={children} />;
+  return <ui.Text tone={tone === 'muted' ? 'secondary' : 'primary'}>{children}</ui.Text>;
 }
 
 export function Button({
@@ -53,34 +48,10 @@ export function Button({
   disabled?: boolean;
   busy?: boolean;
 }) {
-  const inactive = disabled || busy;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: inactive, busy }}
-      disabled={inactive}
-      onPress={onPress}
-      style={({ pressed }) => [styles.button, (pressed || inactive) && styles.buttonDim]}
-    >
-      {busy ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.buttonText}>{label}</Text>}
-    </Pressable>
-  );
+  return <ui.Button label={label} onPress={onPress} disabled={disabled} busy={busy} />;
 }
 
-export function TextField({
-  label,
-  value,
-  onChangeText,
-  hint,
-  error,
-  keyboardType = 'default',
-  maxLength,
-  testID,
-  autoComplete,
-  secure = false,
-  inputRef,
-}: {
+export function TextField(props: {
   label: string;
   value: string;
   onChangeText: (text: string) => void;
@@ -95,30 +66,7 @@ export function TextField({
   /** Lets a form move focus to this field (the first invalid one after a failed submit). */
   inputRef?: Ref<TextInputInstance>;
 }) {
-  return (
-    <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
-      <TextInput
-        ref={inputRef}
-        accessibilityLabel={label}
-        accessibilityHint={hint}
-        value={value}
-        onChangeText={onChangeText}
-        keyboardType={keyboardType}
-        maxLength={maxLength}
-        autoComplete={autoComplete}
-        secureTextEntry={secure}
-        testID={testID}
-        style={[styles.input, error !== undefined && styles.inputError]}
-      />
-      {hint !== undefined && error === undefined ? <Text style={styles.hint}>{hint}</Text> : null}
-      {error !== undefined ? (
-        <Text accessibilityLiveRegion="polite" style={styles.error}>
-          {error}
-        </Text>
-      ) : null}
-    </View>
-  );
+  return <ui.TextField {...props} />;
 }
 
 export function LinkButton({
@@ -130,18 +78,7 @@ export function LinkButton({
   onPress: () => void;
   disabled?: boolean;
 }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={styles.link}
-    >
-      <Text style={[styles.linkText, disabled && { color: colors.muted }]}>{label}</Text>
-    </Pressable>
-  );
+  return <ui.Button variant="quiet" label={label} onPress={onPress} disabled={disabled} />;
 }
 
 /** Two or more mutually exclusive options (e.g. official view / my view). */
@@ -167,7 +104,9 @@ export function Segmented<K extends string>({
             onPress={() => onChange(o.key)}
             style={[styles.segment, on && styles.segmentOn]}
           >
-            <Text style={[styles.segmentText, on && styles.segmentTextOn]}>{o.label}</Text>
+            <ui.Text variant={on ? 'bodyStrong' : 'body'} tone={on ? 'primary' : 'secondary'} align="center">
+              {o.label}
+            </ui.Text>
           </Pressable>
         );
       })}
@@ -176,54 +115,28 @@ export function Segmented<K extends string>({
 }
 
 export function Loading({ label }: { label: string }) {
-  return (
-    <View style={styles.centered} accessibilityLabel={label}>
-      <ActivityIndicator size="large" color={colors.primary} />
-    </View>
-  );
+  return <ui.Loading label={label} />;
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  content: { flex: 1, padding: 24, gap: 16, justifyContent: 'center' },
-  centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 22, fontWeight: '600', color: colors.text },
-  body: { fontSize: 16, lineHeight: 22, color: colors.text },
-  button: {
-    minHeight: 48,
-    borderRadius: 8,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primary,
-  },
-  buttonDim: { opacity: 0.6 },
-  field: { gap: 6 },
-  label: { fontSize: 16, fontWeight: '600', color: colors.text },
-  input: {
-    minHeight: 48,
-    borderWidth: 1,
-    borderColor: colors.muted,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    fontSize: 18,
-    color: colors.text,
-  },
-  inputError: { borderColor: colors.danger },
-  hint: { fontSize: 14, color: colors.muted },
-  error: { fontSize: 14, color: colors.danger },
-  link: { minHeight: 48, justifyContent: 'center', alignItems: 'center' },
-  linkText: { fontSize: 16, fontWeight: '600', color: colors.primary },
-  buttonText: { fontSize: 16, fontWeight: '600', color: colors.onPrimary },
   segmented: {
     flexDirection: 'row',
     backgroundColor: legacyUi.segmentTrack,
-    borderRadius: 12,
-    padding: 4,
-    gap: 4,
+    borderRadius: radius.md,
+    padding: space.xxs,
+    gap: space.xxs,
   },
-  segment: { flex: 1, minHeight: 40, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  segmentOn: { backgroundColor: colors.background },
-  segmentText: { fontSize: 15, color: colors.muted, fontWeight: '500' },
-  segmentTextOn: { color: colors.text, fontWeight: '600' },
+  segment: {
+    flex: 1,
+    minHeight: size.touch - space.xs,
+    paddingVertical: space.xxs,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  segmentOn: {
+    backgroundColor: legacyUi.segmentOn,
+    borderWidth: borderWidth.hairline,
+    borderColor: tokens.borderStrong,
+  },
 });

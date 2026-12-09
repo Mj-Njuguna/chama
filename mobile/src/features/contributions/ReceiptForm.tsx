@@ -145,5 +145,5 @@ const styles = StyleSheet.create({
   screen: { padding: 24, gap: 16, backgroundColor: c.white },
   message: { fontSize: 15 },
   ok: { color: c.green },
-  bad: { color: c.red },
+  bad: { color: c.alertText },
 });
