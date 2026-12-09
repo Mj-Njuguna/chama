@@ -1,46 +1,7 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { t } from '../../i18n';
 import { c } from './theme';
-
-const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'] as const;
-
-/** 3 x 4 keypad (PIN). `extraKey` replaces the empty bottom-left key. */
-export function Keypad({
-  onKey,
-  extraKey,
-  disabled = false,
-  style,
-}: {
-  onKey: (key: string) => void;
-  extraKey?: string;
-  disabled?: boolean;
-  style?: ViewStyle;
-}) {
-  return (
-    <View style={[s.keypad, style]}>
-      {KEYS.map((key, i) => {
-        const label = key === '' ? (extraKey ?? '') : key;
-        if (label === '') return <View key={`blank-${i}`} style={s.keyBlank} />;
-        const isDelete = label === '⌫';
-        return (
-          <Pressable
-            key={label}
-            accessibilityRole="button"
-            accessibilityLabel={isDelete ? t('common.delete') : label}
-            accessibilityState={{ disabled }}
-            disabled={disabled}
-            onPress={() => onKey(isDelete ? 'del' : label)}
-            style={({ pressed }) => [s.key, pressed && { opacity: 0.7 }]}
-          >
-            <Text style={s.keyText}>{label}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
 
 /** A card with a small label and one big value (savings, liquidity). */
 export function StatCard({
@@ -78,7 +39,7 @@ export function Row({
   return (
     <View style={s.row}>
       <Text style={s.rowLabel}>{label}</Text>
-      <Text style={[s.rowValue, tone === 'alert' && { color: c.red }]}>{value}</Text>
+      <Text style={[s.rowValue, tone === 'alert' && { color: c.alertText }]}>{value}</Text>
     </View>
   );
 }
@@ -121,18 +82,6 @@ export function SectionLabel({ children }: { children: string }) {
 }
 
 const s = StyleSheet.create({
-  keypad: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 16 },
-  key: {
-    flexBasis: '31%',
-    flexGrow: 1,
-    height: 54,
-    borderRadius: 16,
-    backgroundColor: c.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  keyBlank: { flexBasis: '31%', flexGrow: 1, height: 54 },
-  keyText: { fontSize: 22, fontWeight: '500', color: c.ink },
   card: {
     backgroundColor: c.white,
     borderRadius: 16,
@@ -154,7 +103,7 @@ const s = StyleSheet.create({
     height: 24,
     borderRadius: 12,
     paddingHorizontal: 6,
-    backgroundColor: c.alertDot,
+    backgroundColor: c.teal,
     alignItems: 'center',
     justifyContent: 'center',
   },

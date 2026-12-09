@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Keypad } from '../features/app/kit';
-import { c } from '../features/app/theme';
 import { t } from '../i18n';
+import { colors, radius, size, space } from '../theme';
+import { Banner, Heading, HeroIcon, Icon, Keypad, PinDots, Screen, Text } from '../ui';
 
 /** Server PINs are exactly six digits. */
 export const PIN_LENGTH = 6;
@@ -58,83 +57,57 @@ export function StepUpPrompt({
   }
 
   return (
-    <SafeAreaView style={styles.screen} testID="step-up">
-      <View style={styles.top}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('stepUp.cancel')}
-          accessibilityState={{ disabled: busy }}
-          disabled={busy}
-          onPress={onCancel}
-          style={styles.close}
-        >
-          <Text style={styles.closeText}>{'✕'}</Text>
-        </Pressable>
-      </View>
-      <View style={styles.middle}>
-        <View style={styles.lockBox} importantForAccessibility="no-hide-descendants">
-          <View style={styles.shackle} />
-          <View style={styles.lockBody} />
-        </View>
-        <Text accessibilityRole="header" style={styles.title}>
+    <Screen
+      testID="step-up"
+      {...(final ? {} : { footer: <Keypad onKey={press} disabled={busy || waiting} /> })}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('stepUp.cancel')}
+        accessibilityState={{ disabled: busy }}
+        disabled={busy}
+        onPress={onCancel}
+        style={({ pressed }) => [styles.close, pressed && styles.closePressed]}
+      >
+        <Icon name="close" color={colors.textPrimary} />
+      </Pressable>
+      <View style={styles.center}>
+        <HeroIcon name="lock-outline" />
+        <Heading level="title" align="center">
           {t('stepUp.title')}
+        </Heading>
+        <Text tone="secondary" align="center">
+          {t('step_up_why')}
         </Text>
-        <Text style={styles.why}>{t('step_up_why')}</Text>
-        {reason !== undefined ? <Text style={styles.reason}>{reason}</Text> : null}
-        {final ? null : (
-          <View
-            style={styles.dots}
-            accessible
-            accessibilityLabel={t('stepUp.pinProgress', { count: pin.length, total: PIN_LENGTH })}
-            testID="step-up-pin"
-          >
-            {Array.from({ length: PIN_LENGTH }, (_, i) => (
-              <View key={i} style={[styles.dot, i < pin.length && styles.dotOn]} />
-            ))}
-          </View>
-        )}
-        {error !== undefined && error !== '' ? (
-          <Text style={styles.error} accessibilityLiveRegion="polite">
-            {error}
+        {reason !== undefined ? (
+          <Text variant="small" tone="secondary" align="center">
+            {reason}
           </Text>
         ) : null}
       </View>
-      {final ? null : <Keypad onKey={press} disabled={busy || waiting} />}
-      <View style={styles.bottom} />
-    </SafeAreaView>
+      {final ? null : (
+        <PinDots
+          count={pin.length}
+          total={PIN_LENGTH}
+          label={t('stepUp.pinProgress', { count: pin.length, total: PIN_LENGTH })}
+          testID="step-up-pin"
+        />
+      )}
+      {error !== undefined && error !== '' ? <Banner tone="error" message={error} /> : null}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: c.white },
-  top: { paddingTop: 8, paddingHorizontal: 8 },
-  close: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-  closeText: { fontSize: 20, color: c.ink },
-  middle: { flex: 1, alignItems: 'center', paddingTop: 16, paddingHorizontal: 28 },
-  lockBox: {
-    width: 60,
-    height: 60,
-    borderRadius: 20,
-    backgroundColor: c.tealSoft,
+  center: { alignItems: 'center', gap: space.sm },
+  close: {
+    width: size.touch,
+    height: size.touch,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
+    marginLeft: -space.sm,
+    marginTop: -space.md,
   },
-  lockBody: { width: 20, height: 15, borderRadius: 3, backgroundColor: c.teal, marginTop: -1 },
-  shackle: {
-    width: 14,
-    height: 12,
-    borderWidth: 2.5,
-    borderBottomWidth: 0,
-    borderColor: c.teal,
-    borderTopLeftRadius: 8,
-    borderTopRightRadius: 8,
-  },
-  title: { fontSize: 24, fontWeight: '700', marginTop: 18, color: c.ink, textAlign: 'center' },
-  why: { fontSize: 15, color: c.muted, marginTop: 6, lineHeight: 21, textAlign: 'center' },
-  reason: { fontSize: 13, color: c.muted, marginTop: 4, textAlign: 'center' },
-  dots: { flexDirection: 'row', gap: 18, marginTop: 32 },
-  dot: { width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: c.ink },
-  dotOn: { backgroundColor: c.ink },
-  error: { fontSize: 14, color: c.red, marginTop: 16, textAlign: 'center' },
-  bottom: { height: 24 },
+  closePressed: { backgroundColor: colors.surface },
 });

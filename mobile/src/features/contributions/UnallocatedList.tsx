@@ -100,7 +100,7 @@ function UnallocatedCard({
       </View>
       {message !== null ? (
         <Text
-          style={[styles.detail, { color: message.ok ? c.green : c.red }]}
+          style={[styles.detail, { color: message.ok ? c.green : c.alertText }]}
           accessibilityLiveRegion="polite"
         >
           {message.text}

@@ -145,7 +145,7 @@ export function WaiverRow({
     <View style={styles.waiver} testID={`waiver-${waiver.waiver_id}`}>
       <LineItem title={name} detail={waiver.reason} amount={formatKes(waiver.amount_minor)} />
       {message !== null ? (
-        <Text style={{ color: message.ok ? c.green : c.red }} accessibilityLiveRegion="polite">
+        <Text style={{ color: message.ok ? c.green : c.alertText }} accessibilityLiveRegion="polite">
           {message.text}
         </Text>
       ) : requestedByMe ? (
@@ -215,6 +215,6 @@ const styles = StyleSheet.create({
   switchText: { flex: 1, gap: 2 },
   label: { fontSize: 15, color: c.ink },
   note: { fontSize: 13, color: c.muted },
-  error: { fontSize: 14, color: c.red },
+  error: { fontSize: 14, color: c.alertText },
   waiver: { gap: 8, paddingBottom: 8 },
 });

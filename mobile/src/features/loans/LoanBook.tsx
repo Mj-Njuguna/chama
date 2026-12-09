@@ -64,7 +64,7 @@ export function LoanBookView({ deps }: { deps: LoanDeps }) {
                       ]}
                     />
                   </View>
-                  <Text style={[styles.ageValue, late && { color: c.red }]}>
+                  <Text style={[styles.ageValue, late && { color: c.alertText }]}>
                     {formatKes(b.principal_minor)}
                   </Text>
                 </View>

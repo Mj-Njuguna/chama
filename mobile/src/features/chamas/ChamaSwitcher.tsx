@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, View } from 'react-native';
 
-import { Body, Button, LinkButton, Title } from '../../components/ui';
 import { t } from '../../i18n';
-import { c } from '../app/theme';
+import { space } from '../../theme';
+import { Banner, Button, EmptyState, Heading, ListGroup, ListRow, Screen } from '../../ui';
 import type { MeMembership } from './chamaApi';
 
 /**
@@ -45,49 +44,44 @@ export function ChamaSwitcher({
   }
 
   return (
-    <SafeAreaView style={styles.screen} testID="chama-switcher">
+    <Screen
+      testID="chama-switcher"
+      footer={<Button label={t('chamas.create.open')} icon="add" onPress={onCreate} />}
+    >
       <View style={styles.header}>
-        <Title>{t('chamas.switcher.title')}</Title>
-        {onClose !== undefined ? <LinkButton label={t('common.close')} onPress={onClose} /> : null}
+        <View style={styles.flex}>
+          <Heading level="display">{t('chamas.switcher.title')}</Heading>
+        </View>
+        {onClose !== undefined ? (
+          <Button variant="quiet" label={t('common.close')} onPress={onClose} />
+        ) : null}
       </View>
-      <FlatList
-        data={active}
-        keyExtractor={(m) => m.chama_id}
-        contentContainerStyle={styles.list}
-        ListEmptyComponent={<Body tone="muted">{t('chamas.switcher.empty')}</Body>}
-        renderItem={({ item }) => {
-          const selected = item.chama_id === activeChamaId;
-          return (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ selected, busy: busyId === item.chama_id }}
-              accessibilityLabel={`${item.chama_name}, ${t(`role.${item.role}`)}`}
+      {active.length === 0 ? (
+        <EmptyState icon="groups" body={t('chamas.switcher.empty')} />
+      ) : (
+        <ListGroup>
+          {active.map((item, i) => (
+            <ListRow
+              key={item.chama_id}
+              icon="groups"
+              title={item.chama_name}
+              subtitle={t(`role.${item.role}`)}
+              selected={item.chama_id === activeChamaId}
+              busy={busyId === item.chama_id}
               disabled={busyId !== null}
               onPress={() => void choose(item.chama_id)}
-              style={[styles.item, selected && styles.itemSelected]}
               testID={`chama-${item.chama_id}`}
-            >
-              <Text style={styles.name}>{item.chama_name}</Text>
-              <Text style={styles.role}>{t(`role.${item.role}`)}</Text>
-            </Pressable>
-          );
-        }}
-      />
-      {error !== null ? <Body tone="danger">{error}</Body> : null}
-      <View style={styles.footer}>
-        <Button label={t('chamas.create.open')} onPress={onCreate} />
-      </View>
-    </SafeAreaView>
+              last={i === active.length - 1}
+            />
+          ))}
+        </ListGroup>
+      )}
+      {error !== null ? <Banner tone="error" message={error} /> : null}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: c.white },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 24 },
-  list: { paddingHorizontal: 24, gap: 10 },
-  item: { borderWidth: 1, borderColor: c.border, borderRadius: 14, padding: 16, minHeight: 56 },
-  itemSelected: { borderColor: c.teal, backgroundColor: c.selectedBg },
-  name: { fontSize: 17, fontWeight: '600', color: c.ink },
-  role: { fontSize: 14, color: c.muted, marginTop: 2 },
-  footer: { padding: 24 },
+  flex: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 });

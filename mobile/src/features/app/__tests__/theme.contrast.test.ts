@@ -1,20 +1,11 @@
 import { colors } from '../../../components/ui';
+import { contrastRatio as ratio } from '../../../theme/contrast';
 import { c, type ColorToken } from '../theme';
 
-/** WCAG 2.x relative luminance of an opaque #RRGGBB colour. */
-function luminance(hex: string): number {
-  const n = parseInt(hex.slice(1), 16);
-  const [r, g, b] = [16, 8, 0].map((shift) => {
-    const v = ((n >> shift) & 255) / 255;
-    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  }) as [number, number, number];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-function ratio(a: string, b: string): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
-  return (hi + 0.05) / (lo + 0.05);
-}
+/**
+ * The M3 screens' legacy token names, remapped onto the dark theme (src/theme/legacy.ts). Every
+ * pairing those screens use is checked here; the design-system pairings are in src/theme.
+ */
 
 const TEXT = 4.5;
 const MARK = 3;
@@ -33,18 +24,19 @@ const TEXT_PAIRS: readonly [ColorToken, ColorToken][] = [
   ['teal', 'surface'],
   ['teal', 'tealSoft'],
   ['white', 'teal'],
-  ['red', 'white'],
-  ['red', 'redBg'],
+  ['alertText', 'white'],
+  ['alertText', 'surface'],
+  ['alertText', 'redBg'],
   ['green', 'white'],
+  ['green', 'surface'],
   ['green', 'greenBg'],
   ['warnText', 'warnBg'],
   ['warnText', 'amberBg'],
   ['amber', 'white'],
   ['tabIdle', 'white'],
-  ['toastAction', 'ink'],
 ];
 
-/** Marks that carry meaning (progress fills, step circles, cover and aging bars, focus rings). */
+/** Marks that carry meaning (progress fills, step circles, cover and aging bars, outlines). */
 const MARK_PAIRS: readonly [ColorToken, ColorToken][] = [
   ['teal', 'line'],
   ['teal', 'white'],
@@ -57,9 +49,13 @@ const MARK_PAIRS: readonly [ColorToken, ColorToken][] = [
   ['age31to90', 'line'],
   ['age90plus', 'line'],
   ['red', 'white'],
+  ['red', 'surface'],
+  ['warnBorder', 'warnBg'],
+  /** The tick on a rejected (Signal Red) step circle is a mark, not text. */
+  ['white', 'red'],
 ];
 
-describe('theme tokens meet WCAG AA', () => {
+describe('legacy tokens on the dark theme meet WCAG AA', () => {
   it.each(TEXT_PAIRS)('text %s on %s is at least 4.5:1', (fg, bg) => {
     expect(ratio(c[fg], c[bg])).toBeGreaterThanOrEqual(TEXT);
   });
@@ -68,16 +64,16 @@ describe('theme tokens meet WCAG AA', () => {
     expect(ratio(c[fg], c[bg])).toBeGreaterThanOrEqual(MARK);
   });
 
-  it('shared primitives (buttons, fields, errors) pass too', () => {
+  it('the old primitives pass too', () => {
     expect(ratio(colors.onPrimary, colors.primary)).toBeGreaterThanOrEqual(TEXT);
     expect(ratio(colors.text, colors.background)).toBeGreaterThanOrEqual(TEXT);
     expect(ratio(colors.muted, colors.background)).toBeGreaterThanOrEqual(TEXT);
-    expect(ratio(colors.danger, colors.background)).toBeGreaterThanOrEqual(TEXT);
-    expect(ratio(colors.primary, colors.background)).toBeGreaterThanOrEqual(TEXT);
+    expect(ratio(colors.text, colors.segmentOn)).toBeGreaterThanOrEqual(TEXT);
+    expect(ratio(colors.muted, colors.segmentTrack)).toBeGreaterThanOrEqual(TEXT);
   });
 
-  it('the checker itself is right on known values', () => {
-    expect(ratio('#000000', '#FFFFFF')).toBeCloseTo(21, 5);
-    expect(ratio('#94A3B8', '#FFFFFF')).toBeLessThan(TEXT); // the old idle-tab grey failed
+  it('red is never a text colour', () => {
+    expect(ratio(c.red, c.white)).toBeLessThan(TEXT);
+    expect(c.alertText).not.toBe(c.red);
   });
 });

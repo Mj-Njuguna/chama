@@ -95,7 +95,7 @@ export function StatusLine({ status }: { status: { text: string; ok: boolean } |
     <Text
       accessibilityLiveRegion="polite"
       accessibilityRole={status.ok ? 'text' : 'alert'}
-      style={[styles.status, { color: status.ok ? c.green : c.red }]}
+      style={[styles.status, { color: status.ok ? c.green : c.alertText }]}
       testID="loan-status"
     >
       {status.text}
@@ -155,7 +155,7 @@ export function OutlineButton({
       ]}
       testID={testID}
     >
-      <Text style={[styles.outlineText, { color: tone === 'danger' ? c.red : c.teal }]}>{label}</Text>
+      <Text style={[styles.outlineText, { color: tone === 'danger' ? c.alertText : c.teal }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -331,7 +331,11 @@ export function KV({ label, value, tone }: { label: string; value: string; tone?
     <View style={styles.kv} accessible accessibilityLabel={`${label}: ${value}`}>
       <Text style={styles.kvLabel}>{label}</Text>
       <Text
-        style={[styles.kvValue, tone === 'good' && { color: c.green }, tone === 'bad' && { color: c.red }]}
+        style={[
+          styles.kvValue,
+          tone === 'good' && { color: c.green },
+          tone === 'bad' && { color: c.alertText },
+        ]}
       >
         {value}
       </Text>

@@ -397,5 +397,5 @@ const styles = StyleSheet.create({
   tableNote: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 14 },
   stateRow: { flexDirection: 'row' },
   alert: { backgroundColor: c.redBg, borderRadius: 16, padding: 14, gap: 4 },
-  alertText: { fontSize: 14, color: c.red, lineHeight: 20 },
+  alertText: { fontSize: 14, color: c.alertText, lineHeight: 20 },
 });

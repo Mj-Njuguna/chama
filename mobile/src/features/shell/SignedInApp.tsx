@@ -1,13 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { ApiError } from '../../api/errors';
 import type { RunWithStepUp } from '../../auth/StepUpProvider';
 import type { AuthedResult } from '../../auth/tokenManager';
 import { type MessageKey, t } from '../../i18n';
-import { c } from '../app/theme';
+import { borderWidth, colors, size, space } from '../../theme';
+import { AppHeader, Text } from '../../ui';
 import type { ChamaApi } from '../chamas/chamaApi';
 import { ChamaSwitcher } from '../chamas/ChamaSwitcher';
 import { CreateChamaScreen } from '../chamas/CreateChamaScreen';
@@ -262,35 +263,23 @@ export function SignedInApp({
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']} testID="signed-in">
-      <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('chamas.switcher.open', { name: current.chama_name })}
-          onPress={() => setOverlay('switcher')}
-          style={styles.chamaButton}
-          testID="open-switcher"
-        >
-          <Text style={styles.chamaName} numberOfLines={1}>
-            {current.chama_name}
-          </Text>
-          <Text style={styles.role}>{t(`role.${current.role}`)}</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            pending.length > 0 ? t('profile.openWithInvites', { count: pending.length }) : t('profile.open')
-          }
-          onPress={openProfile}
-          style={styles.profileButton}
-          testID="open-profile"
-        >
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{initials(me.data.user.display_name)}</Text>
-          </View>
-          {pending.length > 0 ? <View style={styles.dot} /> : null}
-        </Pressable>
-      </View>
-      <StaleNotice error={me.error} />
+      <AppHeader
+        title={current.chama_name}
+        subtitle={t(`role.${current.role}`)}
+        titleLabel={t('chamas.switcher.open', { name: current.chama_name })}
+        onTitlePress={() => setOverlay('switcher')}
+        initials={initials(me.data.user.display_name)}
+        avatarLabel={
+          pending.length > 0 ? t('profile.openWithInvites', { count: pending.length }) : t('profile.open')
+        }
+        onAvatarPress={openProfile}
+        dot={pending.length > 0}
+      />
+      {me.error !== null ? (
+        <View style={styles.notice}>
+          <StaleNotice error={me.error} />
+        </View>
+      ) : null}
       <View style={styles.body}>
         {tab === 'home' ? (
           <HomeScreen
@@ -314,7 +303,7 @@ export function SignedInApp({
           />
         ) : null}
       </View>
-      <SafeAreaView edges={['bottom']} style={styles.tabBar}>
+      <SafeAreaView edges={['bottom']} style={styles.tabs}>
         <View style={styles.tabRow} accessibilityRole="tablist">
           {TABS.map((item) => {
             const on = item.key === tab;
@@ -325,10 +314,17 @@ export function SignedInApp({
                 accessibilityState={{ selected: on }}
                 accessibilityLabel={t(item.label)}
                 onPress={() => setTab(item.key)}
-                style={styles.tab}
+                style={({ pressed }) => [styles.tab, pressed && styles.tabPressed]}
                 testID={`tab-${item.key}`}
               >
-                <Text style={[styles.tabText, on && styles.tabTextOn]} numberOfLines={2}>
+                <View style={[styles.tabBar, on && styles.tabBarOn]} />
+                <Text
+                  variant="small"
+                  tone={on ? 'primary' : 'secondary'}
+                  align="center"
+                  numberOfLines={2}
+                  style={on ? styles.tabTextOn : styles.tabText}
+                >
                   {t(item.label)}
                 </Text>
               </Pressable>
@@ -341,45 +337,33 @@ export function SignedInApp({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: c.surface },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    backgroundColor: c.white,
-    borderBottomWidth: 1,
-    borderBottomColor: c.border,
+  screen: { flex: 1, backgroundColor: colors.background },
+  notice: { paddingHorizontal: space.md, paddingTop: space.xs },
+  body: { flex: 1 },
+  tabBar: {
+    position: 'absolute',
+    top: 0,
+    left: space.md,
+    right: space.md,
+    height: space.xxs,
+    borderBottomLeftRadius: space.xxs,
+    borderBottomRightRadius: space.xxs,
   },
-  chamaButton: { flex: 1, minHeight: 48, justifyContent: 'center' },
-  profileButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: c.tealSoft,
+  tabBarOn: { backgroundColor: colors.accent },
+  tabs: {
+    backgroundColor: colors.backgroundSunken,
+    borderTopWidth: borderWidth.hairline,
+    borderTopColor: colors.border,
+  },
+  tabRow: { flexDirection: 'row', minHeight: size.touch + space.xs },
+  tab: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: space.xxs,
+    paddingVertical: space.xs,
   },
-  avatarText: { fontSize: 14, fontWeight: '700', color: c.teal },
-  dot: {
-    position: 'absolute',
-    top: 8,
-    right: 6,
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: c.alertDot,
-    borderWidth: 2,
-    borderColor: c.white,
-  },
-  chamaName: { fontSize: 18, fontWeight: '700', color: c.ink },
-  role: { fontSize: 13, color: c.muted },
-  body: { flex: 1 },
-  tabBar: { backgroundColor: c.white, borderTopWidth: 1, borderTopColor: c.border },
-  tabRow: { flexDirection: 'row', minHeight: 56 },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, paddingVertical: 8 },
-  tabText: { fontSize: 12, color: c.tabIdle, textAlign: 'center', fontWeight: '500' },
-  tabTextOn: { color: c.teal, fontWeight: '700' },
+  tabPressed: { backgroundColor: colors.surface },
+  tabText: { fontWeight: '500' },
+  tabTextOn: { fontWeight: '700' },
 });

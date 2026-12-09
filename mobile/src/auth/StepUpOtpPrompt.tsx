@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { Body, Button, LinkButton, Screen, TextField, Title } from '../components/ui';
 import { formatWait } from '../features/login/messages';
 import { t } from '../i18n';
 import { useCountdown } from '../lib/useCountdown';
+import { Banner, Button, CodeField, Heading, HeroIcon, Screen, Text } from '../ui';
 import type { StepUpOtpSent } from './stepUpApi';
 import type { StepUpErrorView } from './stepUpMessages';
 
@@ -102,21 +102,21 @@ export function StepUpOtpPrompt({
 
   return (
     <Screen testID="step-up-otp">
-      <Title>{t('stepUp.otp.title')}</Title>
-      <Body>{t('stepUp.otp.why')}</Body>
-      {challenge === null && busy ? <Body tone="muted">{t('stepUp.otp.sending')}</Body> : null}
+      <HeroIcon name="sms" />
+      <Heading level="title">{t('stepUp.otp.title')}</Heading>
+      <Text>{t('stepUp.otp.why')}</Text>
+      {challenge === null && busy ? <Text tone="secondary">{t('stepUp.otp.sending')}</Text> : null}
       {challenge !== null ? (
-        <Body>{t(challenge.channel === 'sms' ? 'login.code.sent.sms' : 'login.code.sent.whatsapp')}</Body>
+        <Text tone="secondary">
+          {t(challenge.channel === 'sms' ? 'login.code.sent.sms' : 'login.code.sent.whatsapp')}
+        </Text>
       ) : null}
       {challenge !== null && !final ? (
         <>
-          <TextField
+          <CodeField
             label={t('login.code.label')}
             value={code}
             onChangeText={(text) => setCode(text.replace(/\D/g, ''))}
-            keyboardType="number-pad"
-            autoComplete="sms-otp"
-            maxLength={6}
             testID="step-up-code"
           />
           <Button
@@ -127,15 +127,22 @@ export function StepUpOtpPrompt({
           />
         </>
       ) : null}
-      {message !== null && message !== '' ? <Body tone="danger">{message}</Body> : null}
+      {message !== null && message !== '' ? <Banner tone="error" message={message} /> : null}
       {final ? null : resend.secondsLeft > 0 ? (
-        <Body tone="muted">{t('login.code.resendIn', { time: formatWait(resend.secondsLeft) })}</Body>
+        <Text variant="small" tone="secondary" align="center">
+          {t('login.code.resendIn', { time: formatWait(resend.secondsLeft) })}
+        </Text>
       ) : (
-        <LinkButton label={t('login.code.resend')} disabled={busy || waiting} onPress={() => void send()} />
+        <Button
+          variant="secondary"
+          label={t('login.code.resend')}
+          disabled={busy || waiting}
+          onPress={() => void send()}
+        />
       )}
-      <LinkButton label={t('stepUp.cancel')} disabled={busy} onPress={onCancel} />
+      <Button variant="quiet" label={t('stepUp.cancel')} disabled={busy} onPress={onCancel} />
       {devReadCode !== undefined && challenge !== null ? (
-        <LinkButton label={t('dev.outbox.fill')} onPress={() => void devFill()} />
+        <Button variant="quiet" label={t('dev.outbox.fill')} onPress={() => void devFill()} />
       ) : null}
     </Screen>
   );

@@ -32,6 +32,8 @@ export const palette = {
   emberPressed: '#8F1C17',
   green: '#4CC38A',
   amber: '#E3A63A',
+  /** Between amber and Signal Red (aging bars only). */
+  orange: '#F08A3C',
   blue: '#8AAFDB',
 } as const;
 
