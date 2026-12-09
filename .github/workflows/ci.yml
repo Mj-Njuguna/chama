@@ -117,6 +117,9 @@ jobs:
       - name: Format
         run: npm run format:check
 
+      - name: Contrast (WCAG AA)
+        run: npm run check:contrast
+
       - name: Tests
         run: npm test -- --ci
 

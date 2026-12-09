@@ -5,6 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppRoot, ConfigError } from '../src/AppRoot';
 import { loadConfig } from '../src/config';
 import { t } from '../src/i18n';
+import { ThemeProvider } from '../src/theme';
 
 type GateProps = { apiBaseUrl: string; children: ReactNode };
 
@@ -29,12 +30,14 @@ export default function RootLayout() {
   const app = <AppRoot apiBaseUrl={result.config.apiBaseUrl} />;
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
-      {DevHealthGate === null ? (
-        app
-      ) : (
-        <DevHealthGate apiBaseUrl={result.config.apiBaseUrl}>{app}</DevHealthGate>
-      )}
+      <ThemeProvider>
+        <StatusBar style="dark" />
+        {DevHealthGate === null ? (
+          app
+        ) : (
+          <DevHealthGate apiBaseUrl={result.config.apiBaseUrl}>{app}</DevHealthGate>
+        )}
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }
