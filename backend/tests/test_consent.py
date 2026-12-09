@@ -139,6 +139,16 @@ def test_consent_rows_cannot_be_changed_or_deleted():
 
 
 def test_only_sign_in_and_account_views_are_exempt():
+    """The exempt list is deliberately short: only what a person needs to sign in, manage their
+    session and devices, set a PIN, read /me and give consent.
+
+    Invitation accept and decline are NOT exempt. Accepting joins a chama: the chama then holds
+    the person's data (roster name, contributions, loans) and they accept the chama's own terms.
+    Declining is also a decision recorded against the chama's roster. Both process personal data
+    for a chama, so the platform privacy policy must be accepted first; the app shows the consent
+    screen before the invitations screen. Listing invitations comes from GET /me, which is
+    exempt, so nobody is locked out of seeing them.
+    """
     exempt = set()
     for pattern in get_resolver().url_patterns:
         stack = [pattern]
@@ -156,6 +166,22 @@ def test_only_sign_in_and_account_views_are_exempt():
         "apps.organizations.views.MeConsentView",
     }
     assert len(accounts) == 16  # every view under /api/v1/auth/ except switch-chama
+    assert not {name for name in exempt if "Invitation" in name}
+
+
+def test_the_clean_up_function_is_locked_down():
+    """SECURITY DEFINER with a fixed search_path (no schema hijack), owned by app_owner, and
+    executable only by its owner and app_rw: never PUBLIC."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT p.prosecdef, p.proconfig, pg_get_userbyid(p.proowner), p.proacl::text[]"
+            " FROM pg_proc p WHERE p.proname = 'purge_unconsented_sign_in'"
+        )
+        definer, config, owner, acl = cursor.fetchone()
+    assert definer is True
+    assert config == ["search_path=pg_catalog, pg_temp"]
+    assert owner == "app_owner"
+    assert sorted(acl) == ["app_owner=X/app_owner", "app_rw=X/app_owner"]
 
 
 def test_suggested_name_comes_from_the_roster_until_a_name_is_set(client):
