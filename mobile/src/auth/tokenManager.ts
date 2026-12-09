@@ -69,6 +69,11 @@ export type TokenManagerDeps = {
   readonly onTerminal: (reason: TerminalReason) => Promise<void>;
   readonly now: () => number;
   readonly sleep: (ms: number) => Promise<void>;
+  /**
+   * The server answered `consent_required` (the current privacy policy is not accepted). Only
+   * observed and reported; tokens and the session are untouched.
+   */
+  readonly onConsentRequired?: () => void;
 };
 
 export class TokenManager {
@@ -136,6 +141,14 @@ export class TokenManager {
   }
 
   async callAuthed<T>(call: AuthedCall<T>): Promise<AuthedResult<T>> {
+    const result = await this.callWithRefresh(call);
+    if (!result.ok && 'error' in result && result.error.code === 'consent_required') {
+      this.deps.onConsentRequired?.();
+    }
+    return result;
+  }
+
+  private async callWithRefresh<T>(call: AuthedCall<T>): Promise<AuthedResult<T>> {
     let token = this.accessToken;
     if (token === null) {
       const outcome = await this.refresh();

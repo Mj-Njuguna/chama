@@ -4,6 +4,8 @@ import { type ChamaApi, createChamaApi } from '../features/chamas/chamaApi';
 import { createLoansApi, type LoansApi } from '../features/loans/api';
 import { createLoginApi, type LoginApi } from '../features/login/loginApi';
 import { createM2Api, type M2Api } from '../features/m2/m2Api';
+import { createOnboardingApi, type OnboardingApi } from '../features/onboarding/onboardingApi';
+import { type ConsentChannel, createConsentChannel } from './consentChannel';
 import { createDeviceStorage, type DeviceStorage } from './createVault';
 import type { MonotonicClock } from './monotonicClock';
 import { newInstallationId } from './newInstallationId';
@@ -16,7 +18,10 @@ import { createStepUpApi, type StepUpApi } from './stepUpApi';
 export type AppServices = {
   readonly session: Session;
   readonly signedOut: SignedOutChannel;
+  /** Fires when any authenticated call is refused with `consent_required`. */
+  readonly consentRequired: ConsentChannel;
   readonly loginApi: LoginApi;
+  readonly onboardingApi: OnboardingApi;
   readonly sessionApi: SessionApi;
   readonly stepUpApi: StepUpApi;
   readonly chamaApi: ChamaApi;
@@ -39,6 +44,7 @@ export function createAppServices(
 ): AppServices {
   const client = createApiClient(apiBaseUrl);
   const signedOut = createSignedOutChannel();
+  const consentRequired = createConsentChannel();
   const { vault, identity, clock } = storage;
   const session = new Session({
     vault,
@@ -46,12 +52,15 @@ export function createAppServices(
     callRefresh: makeRefreshCall(client),
     newInstallationId: () => newInstallationId(),
     onSignedOut: signedOut.emit,
+    onConsentRequired: consentRequired.emit,
   });
   const sessionApi = createSessionApi(client);
   const services: AppServices = {
     session,
     signedOut,
+    consentRequired,
     loginApi: createLoginApi(client),
+    onboardingApi: createOnboardingApi(client),
     sessionApi,
     stepUpApi: createStepUpApi(client),
     chamaApi: createChamaApi(client),

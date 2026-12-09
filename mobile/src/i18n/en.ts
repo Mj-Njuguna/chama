@@ -122,6 +122,45 @@ export const en = {
   'stepUp.failed': 'We could not confirm it is you. Please try again.',
   'stepUp.failed.ok': 'OK',
   'stepUp.pinProgress': 'PIN, {count} of {total} digits entered',
+  'consent.title.welcome': 'Welcome to Chama',
+  'consent.title.changed': 'Our privacy policy has changed',
+  'consent.intro.welcome':
+    'Before you start, here is what we keep about you and why. Your chama’s money stays in its own M-Pesa or bank account; this app only keeps the records.',
+  'consent.intro.changed':
+    'Please read and accept the new version to keep using your chamas. Here is what we keep about you and why.',
+  'consent.section': 'What we keep and why',
+  'consent.item.phone.title': 'Your phone number',
+  'consent.item.phone.why':
+    'To sign you in and to send you codes, reminders and receipts by WhatsApp or SMS.',
+  'consent.item.name.title': 'Your name',
+  'consent.item.name.why': 'So the officials and members of your chamas know who you are.',
+  'consent.item.records.title': 'Your chama records',
+  'consent.item.records.why':
+    'Contributions, fines, loans, guarantees and payments, kept for your chama and shown to its officials as its rules allow.',
+  'consent.item.device.title': 'Your phone and app details',
+  'consent.item.device.why':
+    'The phone type and app installation, to keep your account secure and let you sign out other phones.',
+  'consent.item.security.title': 'Security records',
+  'consent.item.security.why':
+    'Sign-ins and important changes, to protect you and your chama. Network addresses are stored only in scrambled form.',
+  'consent.readPolicy': 'Read the full privacy policy',
+  'consent.version': 'Policy version {version}',
+  'consent.accept': 'I agree',
+  'consent.notNow': 'Not now',
+  'consent.notNowNote': 'Not now signs you out on this phone. We will ask again next time you sign in.',
+  'consent.versionChanged':
+    'The policy was updated while you were reading. Please review the new version below and accept it.',
+  'consent.failed': 'Your answer was not saved. Please try again.',
+  'consent.linkFailed': 'The policy could not be opened on this phone.',
+  'name.title': 'What should we call you?',
+  'name.why': 'Your chama’s officials and members will see this name.',
+  'name.label': 'Your name',
+  'name.hint': 'For example Wanjiku Kamau',
+  'name.save': 'Continue',
+  'name.error.required': 'Enter your name.',
+  'name.error.tooLong': 'Use 50 characters or fewer.',
+  'name.error.invalid': 'This name has characters that cannot be used. Please type it again.',
+  'name.failed': 'Your name was not saved. Please try again.',
   'setPin.title.create': 'Create your PIN',
   'setPin.title.confirm': 'Enter the same PIN again',
   'setPin.why':

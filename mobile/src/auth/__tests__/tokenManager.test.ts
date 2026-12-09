@@ -327,3 +327,49 @@ describe('callAuthed', () => {
     expect(manager.hasSession()).toBe(true);
   });
 });
+
+describe('consent_required', () => {
+  function withConsentSpy() {
+    const onConsentRequired = jest.fn();
+    const manager = new TokenManager({
+      callRefresh: jest.fn(async () => ({ kind: 'network' }) as RefreshCallResult),
+      persistRefreshToken: jest.fn(async () => undefined),
+      onTerminal: jest.fn(async () => undefined),
+      now: () => 0,
+      sleep: jest.fn(async () => undefined),
+      onConsentRequired,
+    });
+    manager.startSession({ refreshToken: 'chm_rt_refresh0', accessToken: 'chm_at_access0' });
+    return { manager, onConsentRequired };
+  }
+
+  it('reports a consent_required answer and returns it unchanged, keeping the session', async () => {
+    const { manager, onConsentRequired } = withConsentSpy();
+    const refused: AuthedCall<string> = async () => ({
+      ok: false,
+      status: 403,
+      error: { kind: 'api', status: 403, code: 'consent_required' },
+    });
+    const result = await manager.callAuthed(refused);
+    expect(result).toEqual({
+      ok: false,
+      status: 403,
+      error: { kind: 'api', status: 403, code: 'consent_required' },
+    });
+    expect(onConsentRequired).toHaveBeenCalledTimes(1);
+    const ok: AuthedCall<string> = async (token) => ({ ok: true, status: 200, data: token ?? '' });
+    expect(await manager.callAuthed(ok)).toEqual({ ok: true, status: 200, data: 'chm_at_access0' });
+  });
+
+  it('ignores every other answer', async () => {
+    const { manager, onConsentRequired } = withConsentSpy();
+    const denied: AuthedCall<string> = async () => ({
+      ok: false,
+      status: 403,
+      error: { kind: 'api', status: 403, code: 'permission_denied' },
+    });
+    await manager.callAuthed(denied);
+    await manager.callAuthed(async () => ({ ok: true, status: 200, data: 'x' }));
+    expect(onConsentRequired).not.toHaveBeenCalled();
+  });
+});

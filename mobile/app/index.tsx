@@ -7,6 +7,9 @@ import { signedOutMessageKey } from '../src/auth/signedOut';
 import type { AuthedCall } from '../src/auth/tokenManager';
 import { Loading } from '../src/components/ui';
 import { LoginFlow } from '../src/features/login/LoginFlow';
+import { ConsentScreen } from '../src/features/onboarding/ConsentScreen';
+import { NameScreen } from '../src/features/onboarding/NameScreen';
+import { setupStep } from '../src/features/onboarding/setup';
 import { SetPinScreen } from '../src/features/pin/SetPinScreen';
 import { SignedInApp } from '../src/features/shell/SignedInApp';
 import { NoScreenLockScreen } from '../src/features/unlock/NoScreenLockScreen';
@@ -15,8 +18,9 @@ import { t } from '../src/i18n';
 
 /** Renders exactly one screen per auth state; signed-in content only in `signed_in`. */
 export default function Index() {
-  const { state, session, completeLogin, unlock, logout, pinSet } = useSession();
-  const { loginApi, devReadCode, chamaApi, m2Api, loansApi, stepUpApi } = useAppServices();
+  const { state, session, completeLogin, unlock, logout, pinSet, applyMe } = useSession();
+  const { loginApi, devReadCode, chamaApi, m2Api, loansApi, stepUpApi, sessionApi, onboardingApi } =
+    useAppServices();
   const runWithStepUp = useStepUp();
   const callAuthed = useCallback(<T,>(call: AuthedCall<T>) => session.tokens.callAuthed(call), [session]);
 
@@ -27,11 +31,35 @@ export default function Index() {
       return <UnlockScreen cancelled={state.cancelled} onUnlock={unlock} />;
     case 'no_screen_lock':
       return <NoScreenLockScreen onRetry={unlock} />;
-    case 'signed_in':
-      // First-time setup: the server PIN must exist before the app is used.
-      if (state.pin === 'checking') return <Loading label={t('common.checking')} />;
-      if (state.pin === 'missing') {
-        return <SetPinScreen setPin={stepUpApi.setPin} runWithStepUp={runWithStepUp} onDone={pinSet} />;
+    case 'signed_in': {
+      // First-time setup, in order: privacy consent, name, server PIN (features/onboarding/setup).
+      const { setup } = state;
+      switch (setupStep(setup)) {
+        case 'loading':
+          return <Loading label={t('common.checking')} />;
+        case 'consent':
+          if (setup.consent.kind !== 'required') return null;
+          return (
+            <ConsentScreen
+              consent={setup.consent}
+              accept={(version) => callAuthed(onboardingApi.acceptConsent(version))}
+              reloadMe={() => callAuthed(sessionApi.me)}
+              onMe={applyMe}
+              onDecline={() => logout('this_device')}
+            />
+          );
+        case 'name':
+          return (
+            <NameScreen
+              suggested={setup.name.kind === 'missing' ? setup.name.suggested : null}
+              setName={(name) => callAuthed(onboardingApi.setName(name))}
+              onMe={applyMe}
+            />
+          );
+        case 'pin':
+          return <SetPinScreen setPin={stepUpApi.setPin} runWithStepUp={runWithStepUp} onDone={pinSet} />;
+        case 'app':
+          break;
       }
       return (
         <SignedInApp
@@ -43,6 +71,7 @@ export default function Index() {
           onLogout={logout}
         />
       );
+    }
     case 'signed_out': {
       const noticeKey = state.reason === null ? null : signedOutMessageKey(state.reason);
       return (
