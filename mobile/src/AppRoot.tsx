@@ -6,15 +6,17 @@ import { type AppServices, createAppServices } from './auth/appServices';
 import { AppServicesProvider } from './auth/AppServicesContext';
 import { SessionProvider } from './auth/SessionProvider';
 import { StepUpProvider } from './auth/StepUpProvider';
-import { Body, Screen, Title } from './components/ui';
 import { useChamaUi } from './features/chamas/store';
 import { t } from './i18n';
+import { colors } from './theme';
+import { Banner, Heading, HeroIcon, Screen } from './ui';
 
 export function ConfigError({ message }: { message: string }) {
   return (
-    <Screen testID="config-error">
-      <Title>{t('config.error.title')}</Title>
-      <Body tone="danger">{message}</Body>
+    <Screen testID="config-error" centered>
+      <HeroIcon name="settings" />
+      <Heading level="display">{t('config.error.title')}</Heading>
+      <Banner tone="error" message={message} />
     </Screen>
   );
 }
@@ -65,7 +67,9 @@ export function AppRoot({
             api={services.stepUpApi}
             {...(services.devReadStepUpCode === undefined ? {} : { devReadCode: services.devReadStepUpCode })}
           >
-            <Stack screenOptions={{ headerShown: false }} />
+            <Stack
+              screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}
+            />
           </StepUpProvider>
         </SessionProvider>
       </AppServicesProvider>

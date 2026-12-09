@@ -1,11 +1,9 @@
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, Text, type TextInputInstance, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import type { TextInputInstance } from 'react-native';
 
 import type { AuthedResult } from '../../auth/tokenManager';
-import { Button, LinkButton, TextField } from '../../components/ui';
 import { type MessageKey, t } from '../../i18n';
-import { c } from '../app/theme';
+import { Banner, Button, Heading, HeroIcon, Screen, Text, TextField, toneFor } from '../../ui';
 import type { Me } from './onboardingApi';
 
 /** The server's rule (PATCH /me): 1 to 50 characters after trimming. */
@@ -86,53 +84,30 @@ export function NameScreen({
   }
 
   return (
-    <SafeAreaView style={styles.screen} testID="name-step">
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={0}
-      >
-        <View style={styles.content}>
-          <Text accessibilityRole="header" style={styles.title}>
-            {t(title)}
-          </Text>
-          <Text style={styles.why}>{t('name.why')}</Text>
-          <TextField
-            label={t('name.label')}
-            hint={t('name.hint')}
-            value={value}
-            onChangeText={(text) => {
-              setValue(text);
-              if (fieldError !== null) setFieldError(null);
-            }}
-            maxLength={NAME_MAX + 10}
-            testID="name-input"
-            inputRef={input}
-            {...(fieldError === null ? {} : { error: t(fieldError) })}
-          />
-          {message !== null ? (
-            <Text accessibilityLiveRegion="polite" style={styles.error} testID="name-message">
-              {t(message)}
-            </Text>
-          ) : null}
-        </View>
-        <View style={styles.footer}>
-          <Button label={t('name.save')} onPress={() => void save()} busy={busy} />
-          {onCancel !== undefined ? (
-            <LinkButton label={t('common.cancel')} onPress={onCancel} disabled={busy} />
-          ) : null}
-        </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+    <Screen testID="name-step">
+      <HeroIcon name="badge" />
+      <Heading level="display">{t(title)}</Heading>
+      <Text tone="secondary">{t('name.why')}</Text>
+      <TextField
+        label={t('name.label')}
+        hint={t('name.hint')}
+        value={value}
+        onChangeText={(text) => {
+          setValue(text);
+          if (fieldError !== null) setFieldError(null);
+        }}
+        maxLength={NAME_MAX + 10}
+        testID="name-input"
+        inputRef={input}
+        {...(fieldError === null ? {} : { error: t(fieldError) })}
+      />
+      {message !== null ? (
+        <Banner tone={toneFor(message)} message={t(message)} testID="name-message" />
+      ) : null}
+      <Button label={t('name.save')} onPress={() => void save()} busy={busy} />
+      {onCancel !== undefined ? (
+        <Button variant="quiet" label={t('common.cancel')} onPress={onCancel} disabled={busy} />
+      ) : null}
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: c.white },
-  flex: { flex: 1 },
-  content: { flex: 1, paddingHorizontal: 24, paddingTop: 56, gap: 16 },
-  title: { fontSize: 26, fontWeight: '700', color: c.ink },
-  why: { fontSize: 16, lineHeight: 23, color: c.muted, marginTop: -8 },
-  error: { fontSize: 15, lineHeight: 21, color: c.red },
-  footer: { paddingHorizontal: 24, paddingBottom: 16 },
-});

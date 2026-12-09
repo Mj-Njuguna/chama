@@ -1,13 +1,12 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, View } from 'react-native';
 
 import type { StepUpResult } from '../../auth/stepUp';
 import type { AuthedCall } from '../../auth/tokenManager';
 import { PIN_LENGTH } from '../../auth/StepUpPrompt';
 import { type MessageKey, t } from '../../i18n';
-import { Keypad } from '../app/kit';
-import { c } from '../app/theme';
+import { space } from '../../theme';
+import { Banner, Heading, HeroIcon, Keypad, PinDots, Screen, Text, toneFor } from '../../ui';
 
 type Step = 'create' | 'confirm';
 
@@ -95,64 +94,25 @@ export function SetPinScreen({
   }
 
   return (
-    <SafeAreaView style={styles.screen} testID="set-pin">
-      <View style={styles.middle}>
-        <View style={styles.lockBox} importantForAccessibility="no-hide-descendants">
-          <View style={styles.shackle} />
-          <View style={styles.lockBody} />
-        </View>
-        <Text accessibilityRole="header" style={styles.title}>
+    <Screen testID="set-pin" footer={<Keypad onKey={press} disabled={busy} />}>
+      <View style={styles.center}>
+        <HeroIcon name="lock-outline" />
+        <Heading level="title" align="center">
           {t(step === 'create' ? 'setPin.title.create' : 'setPin.title.confirm')}
+        </Heading>
+        <Text tone="secondary" align="center">
+          {t('setPin.why')}
         </Text>
-        <Text style={styles.why}>{t('setPin.why')}</Text>
-        <View
-          style={styles.dots}
-          accessible
-          accessibilityLabel={t('stepUp.pinProgress', { count: entry.length, total: PIN_LENGTH })}
-          testID="set-pin-dots"
-        >
-          {Array.from({ length: PIN_LENGTH }, (_, i) => (
-            <View key={i} style={[styles.dot, i < entry.length && styles.dotOn]} />
-          ))}
-        </View>
-        {error !== null ? (
-          <Text style={styles.error} accessibilityLiveRegion="polite">
-            {t(error)}
-          </Text>
-        ) : null}
       </View>
-      <Keypad onKey={press} disabled={busy} />
-      <View style={styles.bottom} />
-    </SafeAreaView>
+      <PinDots
+        count={entry.length}
+        total={PIN_LENGTH}
+        label={t('stepUp.pinProgress', { count: entry.length, total: PIN_LENGTH })}
+        testID="set-pin-dots"
+      />
+      {error !== null ? <Banner tone={toneFor(error)} message={t(error)} /> : null}
+    </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: c.white },
-  middle: { flex: 1, alignItems: 'center', paddingTop: 72, paddingHorizontal: 28 },
-  lockBox: {
-    width: 60,
-    height: 60,
-    borderRadius: 20,
-    backgroundColor: c.tealSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  shackle: {
-    width: 14,
-    height: 12,
-    borderWidth: 2.5,
-    borderBottomWidth: 0,
-    borderColor: c.teal,
-    borderTopLeftRadius: 8,
-    borderTopRightRadius: 8,
-  },
-  lockBody: { width: 20, height: 15, borderRadius: 3, backgroundColor: c.teal, marginTop: -1 },
-  title: { fontSize: 24, fontWeight: '700', marginTop: 18, color: c.ink, textAlign: 'center' },
-  why: { fontSize: 15, color: c.muted, marginTop: 6, lineHeight: 21, textAlign: 'center' },
-  dots: { flexDirection: 'row', gap: 18, marginTop: 32 },
-  dot: { width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: c.ink },
-  dotOn: { backgroundColor: c.ink },
-  error: { fontSize: 14, color: c.red, marginTop: 16, textAlign: 'center' },
-  bottom: { height: 24 },
-});
+const styles = StyleSheet.create({ center: { alignItems: 'center', gap: space.sm } });

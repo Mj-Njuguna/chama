@@ -31,7 +31,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <StatusBar style="dark" />
+        <StatusBar style="light" />
         {DevHealthGate === null ? (
           app
         ) : (

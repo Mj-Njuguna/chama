@@ -1,11 +1,9 @@
 import { useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Linking } from 'react-native';
 
 import type { AuthedResult } from '../../auth/tokenManager';
-import { Button, LinkButton } from '../../components/ui';
 import { type MessageKey, t } from '../../i18n';
-import { c } from '../app/theme';
+import { Banner, Button, Heading, HeroIcon, ListGroup, ListRow, Screen, Text, toneFor } from '../../ui';
 import type { Me } from './onboardingApi';
 import type { ConsentState } from './setup';
 
@@ -99,89 +97,48 @@ export function ConsentScreen({
 
   const notice = message === 'consent.versionChanged';
   return (
-    <SafeAreaView style={styles.screen} testID="consent">
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.badge} importantForAccessibility="no-hide-descendants">
-          <View style={styles.shield} />
-        </View>
-        <Text accessibilityRole="header" style={styles.title}>
-          {t(consent.firstTime ? 'consent.title.welcome' : 'consent.title.changed')}
-        </Text>
-        <Text style={styles.intro}>
-          {t(consent.firstTime ? 'consent.intro.welcome' : 'consent.intro.changed')}
-        </Text>
-        {message !== null ? (
-          <Text
-            accessibilityLiveRegion="polite"
-            style={[styles.message, notice ? styles.notice : styles.error]}
-            testID="consent-message"
-          >
-            {t(message)}
+    <Screen
+      testID="consent"
+      footer={
+        <>
+          <Button label={t('consent.accept')} onPress={() => void agree()} busy={busy} />
+          <Button variant="quiet" label={t('consent.notNow')} onPress={() => void notNow()} disabled={busy} />
+          <Text variant="small" tone="secondary" align="center">
+            {t('consent.notNowNote')}
           </Text>
-        ) : null}
-        <Text accessibilityRole="header" style={styles.section}>
-          {t('consent.section')}
-        </Text>
-        <View style={styles.list}>
-          {ITEMS.map((item) => (
-            <View key={item.title} style={styles.item} accessible>
-              <Text style={styles.itemTitle}>{t(item.title)}</Text>
-              <Text style={styles.itemWhy}>{t(item.why)}</Text>
-            </View>
-          ))}
-        </View>
-        <LinkButton label={t('consent.readPolicy')} onPress={() => void readPolicy()} />
-        <Text style={styles.version} testID="consent-version">
-          {t('consent.version', { version: consent.policyVersion })}
-        </Text>
-      </ScrollView>
-      <View style={styles.footer}>
-        <Button label={t('consent.accept')} onPress={() => void agree()} busy={busy} />
-        <LinkButton label={t('consent.notNow')} onPress={() => void notNow()} disabled={busy} />
-        <Text style={styles.note}>{t('consent.notNowNote')}</Text>
-      </View>
-    </SafeAreaView>
+        </>
+      }
+    >
+      <HeroIcon name="privacy-tip" />
+      <Heading level="display">
+        {t(consent.firstTime ? 'consent.title.welcome' : 'consent.title.changed')}
+      </Heading>
+      <Text tone="secondary">{t(consent.firstTime ? 'consent.intro.welcome' : 'consent.intro.changed')}</Text>
+      {message !== null ? (
+        <Banner tone={notice ? 'info' : toneFor(message)} message={t(message)} testID="consent-message" />
+      ) : null}
+      <Text variant="overline" tone="secondary" accessibilityRole="header">
+        {t('consent.section')}
+      </Text>
+      <ListGroup>
+        {ITEMS.map((item, i) => (
+          <ListRow
+            key={item.title}
+            title={t(item.title)}
+            subtitle={t(item.why)}
+            last={i === ITEMS.length - 1}
+          />
+        ))}
+      </ListGroup>
+      <Button
+        variant="secondary"
+        icon="open-in-new"
+        label={t('consent.readPolicy')}
+        onPress={() => void readPolicy()}
+      />
+      <Text variant="small" tone="secondary" align="center" testID="consent-version">
+        {t('consent.version', { version: consent.policyVersion })}
+      </Text>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: c.white },
-  content: { paddingHorizontal: 24, paddingTop: 40, paddingBottom: 16 },
-  badge: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
-    backgroundColor: c.tealSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  shield: {
-    width: 22,
-    height: 26,
-    backgroundColor: c.teal,
-    borderTopLeftRadius: 4,
-    borderTopRightRadius: 4,
-    borderBottomLeftRadius: 11,
-    borderBottomRightRadius: 11,
-  },
-  title: { fontSize: 26, fontWeight: '700', color: c.ink, marginTop: 18 },
-  intro: { fontSize: 16, lineHeight: 23, color: c.muted, marginTop: 8 },
-  message: { fontSize: 15, lineHeight: 21, marginTop: 16, padding: 12, borderRadius: 10 },
-  notice: { color: c.warnText, backgroundColor: c.warnBg },
-  error: { color: c.red, backgroundColor: c.redBg },
-  section: { fontSize: 13, fontWeight: '700', color: c.muted, marginTop: 24, letterSpacing: 0.4 },
-  list: { marginTop: 10, borderTopWidth: 1, borderColor: c.border },
-  item: { paddingVertical: 12, borderBottomWidth: 1, borderColor: c.border },
-  itemTitle: { fontSize: 16, fontWeight: '600', color: c.ink },
-  itemWhy: { fontSize: 15, lineHeight: 21, color: c.muted, marginTop: 2 },
-  version: { fontSize: 13, color: c.muted, textAlign: 'center' },
-  footer: {
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 16,
-    borderTopWidth: 1,
-    borderColor: c.border,
-    gap: 4,
-  },
-  note: { fontSize: 13, lineHeight: 18, color: c.muted, textAlign: 'center' },
-});
