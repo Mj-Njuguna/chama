@@ -11,7 +11,12 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.services import SessionIdentity, chama_security_events
+from apps.accounts.services import (
+    ConsentExempt,
+    SessionIdentity,
+    accept_consent,
+    chama_security_events,
+)
 from apps.organizations.chamas import create_chama, me, switch_chama, update_display_name
 from apps.organizations.constitution import EDITABLE_FIELDS, get_rules, update_rules
 from apps.organizations.members import (
@@ -44,6 +49,7 @@ from apps.organizations.selectors import (
     set_scheduled_stk_opt_in,
 )
 from core.api_errors import ErrorSerializer
+from core.client_ip import client_ip
 
 _UNAUTHORIZED = OpenApiResponse(
     ErrorSerializer,
@@ -81,6 +87,18 @@ class MeMembershipSerializer(serializers.Serializer[Any]):
     status = serializers.ChoiceField(choices=MembershipStatus.choices)
 
 
+class MePrivacySerializer(serializers.Serializer[Any]):
+    policy_version = serializers.CharField(help_text="The current privacy policy version.")
+    policy_url = serializers.CharField(help_text="Where to read the current policy.")
+    accepted_version = serializers.CharField(
+        allow_null=True, help_text="The latest version you accepted; null if none."
+    )
+    consent_required = serializers.BooleanField(
+        help_text="True until you accept the current version. Chama endpoints answer "
+        "consent_required until then."
+    )
+
+
 class MeSerializer(serializers.Serializer[Any]):
     user = MeUserSerializer()
     session_id = serializers.UUIDField()
@@ -104,6 +122,12 @@ class MeSerializer(serializers.Serializer[Any]):
         child=serializers.ChoiceField(choices=[a.value for a in Action]),
         help_text="What the role allows in the active chama (empty without one). A display "
         "hint only, never authorization: a step-up may still be required.",
+    )
+    privacy = MePrivacySerializer()
+    suggested_name = serializers.CharField(
+        allow_null=True,
+        help_text="While display_name is null: the name a chama official entered for you, to "
+        "offer as the default. Null otherwise.",
     )
 
 
@@ -134,11 +158,51 @@ def _me_body(request: Request) -> Any:
             "memberships": [asdict(m) for m in found.memberships],
             "has_pin": found.has_pin,
             "permissions": found.permissions,
+            "privacy": {
+                "policy_version": found.privacy_policy_version,
+                "policy_url": found.privacy_policy_url,
+                "accepted_version": found.accepted_policy_version,
+                "consent_required": found.consent_required,
+            },
+            "suggested_name": found.suggested_name,
         }
     ).data
 
 
-class MeView(APIView):
+class ConsentSerializer(serializers.Serializer[Any]):
+    policy_version = serializers.CharField(
+        max_length=32, help_text="The version you read: privacy.policy_version from GET /me."
+    )
+
+
+class MeConsentView(ConsentExempt, APIView):
+    """Accept the current privacy policy. Reachable before consent, like /me."""
+
+    chama_context = False
+
+    @extend_schema(
+        operation_id="me_consent",
+        request=ConsentSerializer,
+        responses={
+            200: MeSerializer,
+            400: _INVALID,
+            401: _UNAUTHORIZED,
+            409: OpenApiResponse(ErrorSerializer, description="state_conflict"),
+        },
+    )
+    def post(self, request: Request) -> Response:
+        """Accept the current privacy policy version. Accepting it again changes nothing."""
+        body = ConsentSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        accept_consent(
+            _session(request),
+            body.validated_data["policy_version"],
+            ip=client_ip(request._request),
+        )
+        return Response(_me_body(request))
+
+
+class MeView(ConsentExempt, APIView):
     """The caller, their session and their memberships. Works with or without a chama."""
 
     chama_context = False  # reads the user's own memberships across chamas

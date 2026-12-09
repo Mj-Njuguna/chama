@@ -143,6 +143,8 @@ ERROR_CODES = (
     "refresh_reused",
     # chamas
     "chama_not_available",
+    # privacy policy not accepted (apps/accounts/consent.py)
+    "consent_required",
     # step-up
     "step_up_required",
     "cooling_off",
@@ -184,6 +186,8 @@ STATE_CONFLICTS: tuple[str, ...] = (
     "code_not_for_this_pledge",
     "insufficient_free_savings",
     "recheck_failed",
+    # privacy consent (apps/accounts/consent.py)
+    "policy_version_changed",
 )
 # ``reason`` sub-codes: those of invalid_phone, pin_rejected and state_conflict.
 ERROR_REASONS = (*(reason.value for reason in PhoneError), *PIN_REJECTIONS, *STATE_CONFLICTS)

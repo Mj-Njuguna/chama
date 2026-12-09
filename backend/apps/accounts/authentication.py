@@ -41,3 +41,12 @@ class BearerSessionAuthentication(BaseAuthentication):
 
     def authenticate_header(self, request: Request) -> str:
         return 'Bearer realm="api"'
+
+
+class ConsentExempt:
+    """Mixin for API views that stay reachable before the current privacy policy is accepted:
+    sign-in, sessions, devices, PIN, ``/me`` and the consent endpoint itself. Every other view
+    with a signed-in caller answers ``consent_required`` until then (``apps.accounts.middleware``).
+    """
+
+    consent_exempt = True

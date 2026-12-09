@@ -1160,6 +1160,23 @@ export interface paths {
         patch: operations["me_update"];
         trace?: never;
     };
+    "/api/v1/me/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Accept the current privacy policy version. Accepting it again changes nothing. */
+        post: operations["me_consent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1280,6 +1297,10 @@ export interface components {
          * @enum {string}
          */
         CollectionRowStatusEnum: "paid" | "partial" | "unpaid" | "overdue";
+        ConsentRequest: {
+            /** @description The version you read: privacy.policy_version from GET /me. */
+            policy_version: string;
+        };
         ConstitutionOut: {
             contribution_frequency: components["schemas"]["ContributionFrequencyEnum"];
             /** @description Base contribution per cycle, KES minor units (cents). */
@@ -1481,6 +1502,7 @@ export interface components {
          *     * `session_expired` - session_expired
          *     * `refresh_reused` - refresh_reused
          *     * `chama_not_available` - chama_not_available
+         *     * `consent_required` - consent_required
          *     * `step_up_required` - step_up_required
          *     * `cooling_off` - cooling_off
          *     * `chama_frozen` - chama_frozen
@@ -1492,7 +1514,7 @@ export interface components {
          *     * `state_conflict` - state_conflict
          * @enum {string}
          */
-        ErrorCodeEnum: "validation_error" | "malformed_request" | "not_authenticated" | "permission_denied" | "not_found" | "method_not_allowed" | "unsupported_media_type" | "rate_limited" | "invalid_phone" | "invalid_code" | "locked" | "service_unavailable" | "invalid_token" | "token_expired" | "session_revoked" | "session_expired" | "refresh_reused" | "chama_not_available" | "step_up_required" | "cooling_off" | "chama_frozen" | "pin_not_set" | "pin_already_set" | "pin_rejected" | "invalid_pin" | "pin_locked" | "state_conflict";
+        ErrorCodeEnum: "validation_error" | "malformed_request" | "not_authenticated" | "permission_denied" | "not_found" | "method_not_allowed" | "unsupported_media_type" | "rate_limited" | "invalid_phone" | "invalid_code" | "locked" | "service_unavailable" | "invalid_token" | "token_expired" | "session_revoked" | "session_expired" | "refresh_reused" | "chama_not_available" | "consent_required" | "step_up_required" | "cooling_off" | "chama_frozen" | "pin_not_set" | "pin_already_set" | "pin_rejected" | "invalid_pin" | "pin_locked" | "state_conflict";
         ErrorDetail: {
             /**
              * @description Switch on this.
@@ -1515,6 +1537,7 @@ export interface components {
              *     * `session_expired` - session_expired
              *     * `refresh_reused` - refresh_reused
              *     * `chama_not_available` - chama_not_available
+             *     * `consent_required` - consent_required
              *     * `step_up_required` - step_up_required
              *     * `cooling_off` - cooling_off
              *     * `chama_frozen` - chama_frozen
@@ -1563,6 +1586,7 @@ export interface components {
              *     * `code_not_for_this_pledge` - code_not_for_this_pledge
              *     * `insufficient_free_savings` - insufficient_free_savings
              *     * `recheck_failed` - recheck_failed
+             *     * `policy_version_changed` - policy_version_changed
              */
             reason?: components["schemas"]["ErrorReasonEnum"];
             /** @description With invalid_pin. */
@@ -1614,9 +1638,10 @@ export interface components {
          *     * `code_not_for_this_pledge` - code_not_for_this_pledge
          *     * `insufficient_free_savings` - insufficient_free_savings
          *     * `recheck_failed` - recheck_failed
+         *     * `policy_version_changed` - policy_version_changed
          * @enum {string}
          */
-        ErrorReasonEnum: "invalid_format" | "invalid_number" | "country_not_allowed" | "not_mobile" | "not_six_digits" | "repeated" | "sequence" | "phone_digits" | "duplicate_receipt" | "member_not_active" | "payments_not_linked" | "payment_already_allocated" | "linking_changed" | "fine_not_open" | "waiver_pending" | "waiver_decided" | "same_official" | "illegal_transition" | "loan_changed" | "not_borrower" | "borrower_cannot_approve" | "guarantor_cannot_approve" | "already_signed_other_step" | "not_step_holder" | "no_eligible_approver" | "not_eligible" | "pledge_not_open" | "code_not_for_this_pledge" | "insufficient_free_savings" | "recheck_failed";
+        ErrorReasonEnum: "invalid_format" | "invalid_number" | "country_not_allowed" | "not_mobile" | "not_six_digits" | "repeated" | "sequence" | "phone_digits" | "duplicate_receipt" | "member_not_active" | "payments_not_linked" | "payment_already_allocated" | "linking_changed" | "fine_not_open" | "waiver_pending" | "waiver_decided" | "same_official" | "illegal_transition" | "loan_changed" | "not_borrower" | "borrower_cannot_approve" | "guarantor_cannot_approve" | "already_signed_other_step" | "not_step_holder" | "no_eligible_approver" | "not_eligible" | "pledge_not_open" | "code_not_for_this_pledge" | "insufficient_free_savings" | "recheck_failed" | "policy_version_changed";
         FeedEvent: {
             /** Format: uuid */
             event_id: string;
@@ -1904,6 +1929,9 @@ export interface components {
             has_pin: boolean;
             /** @description What the role allows in the active chama (empty without one). A display hint only, never authorization: a step-up may still be required. */
             permissions: components["schemas"]["PermissionsEnum"][];
+            privacy: components["schemas"]["MePrivacy"];
+            /** @description While display_name is null: the name a chama official entered for you, to offer as the default. Null otherwise. */
+            suggested_name: string | null;
         };
         MeMembership: {
             /** Format: uuid */
@@ -1911,6 +1939,16 @@ export interface components {
             chama_name: string;
             role: components["schemas"]["RoleEnum"];
             status: components["schemas"]["MembershipStatusEnum"];
+        };
+        MePrivacy: {
+            /** @description The current privacy policy version. */
+            policy_version: string;
+            /** @description Where to read the current policy. */
+            policy_url: string;
+            /** @description The latest version you accepted; null if none. */
+            accepted_version: string | null;
+            /** @description True until you accept the current version. Chama endpoints answer consent_required until then. */
+            consent_required: boolean;
         };
         MeUser: {
             /** Format: uuid */
@@ -6422,6 +6460,56 @@ export interface operations {
             };
             /** @description not_authenticated, invalid_token, token_expired, session_revoked, session_expired */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    me_consent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description validation_error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_authenticated, invalid_token, token_expired, session_revoked, session_expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description state_conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

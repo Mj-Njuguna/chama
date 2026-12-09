@@ -2,6 +2,7 @@ from django.conf import settings
 from django.urls import URLPattern, URLResolver, include, path
 
 from core.health import healthz, readyz
+from core.privacy import privacy_policy
 
 api_v1: list[URLPattern | URLResolver] = [  # each app adds its routes here
     path("auth/", include("apps.accounts.urls")),
@@ -17,6 +18,7 @@ api_v1: list[URLPattern | URLResolver] = [  # each app adds its routes here
 urlpatterns = [
     path("healthz", healthz, name="healthz"),
     path("readyz", readyz, name="readyz"),
+    path("privacy", privacy_policy, name="privacy-policy"),
     path("api/v1/", include((api_v1, "api"), namespace="v1")),
 ]
 

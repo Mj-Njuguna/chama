@@ -39,7 +39,7 @@ from functools import cache
 from typing import TypeGuard
 
 from django.conf import settings
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 from rest_framework import status
 
@@ -471,6 +471,24 @@ def live_session_ids(session_ids: set[uuid.UUID]) -> set[uuid.UUID]:
             refresh_expires_at__gt=now,
         ).values_list("id", flat=True)
     )
+
+
+# ---------------------------------------------------------------- consent clean-up (consent)
+
+
+def signed_in_since(user_id: uuid.UUID, since: datetime) -> bool:
+    """Whether the user started any session at or after ``since``."""
+    return AuthSession.objects.filter(user_id=user_id, created_at__gte=since).exists()
+
+
+def delete_unconsented_sessions(user_id: uuid.UUID) -> int:
+    """Delete every session of an account that never consented, through the database function
+    that re-checks it may (the app itself may not delete sessions). Retired tokens and push
+    tokens go with them. Returns how many sessions."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT public.purge_unconsented_sign_in(%s)", [user_id])
+        row = cursor.fetchone()
+    return int(row[0]) if row else 0
 
 
 # ---------------------------------------------------------------- step-up (apps.accounts.pin)

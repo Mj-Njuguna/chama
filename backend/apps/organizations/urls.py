@@ -12,6 +12,7 @@ from apps.organizations.views import (
     InvitationAcceptView,
     InvitationDeclineView,
     InvitationsView,
+    MeConsentView,
     MembersView,
     MemberView,
     MeView,
@@ -23,6 +24,7 @@ from apps.organizations.views import (
 urlpatterns = [
     path("auth/switch-chama", SwitchChamaView.as_view(), name="switch-chama"),
     path("me", MeView.as_view(), name="me"),
+    path("me/consent", MeConsentView.as_view(), name="me-consent"),
     path("chamas", ChamasView.as_view(), name="chamas"),
     path("chama/constitution", ConstitutionView.as_view(), name="chama-constitution"),
     path("chama/members", MembersView.as_view(), name="chama-members"),

@@ -176,6 +176,15 @@ CHAMAS_PER_USER_PER_DAY = env_int("CHAMAS_PER_USER_PER_DAY", 3)
 # Wording version of the invite terms a member accepts when joining.
 INVITE_TERMS_VERSION = "2026-11-25"
 
+# The platform privacy policy every user must accept (Data Protection Act). Changing the version
+# asks everyone again at their next sign-in, and chama endpoints refuse until then. The app reads
+# both values from GET /me, never from its own copy. The domain is a placeholder until hosting is
+# chosen; the stub page is served at /privacy.
+PRIVACY_POLICY_VERSION = "2026-12-09"
+PRIVACY_POLICY_URL = "https://[YOUR-DOMAIN]/privacy"
+# Accounts that signed in but never accepted any policy are deleted after this many days.
+UNCONSENTED_ACCOUNT_RETENTION_DAYS = 30
+
 # Proxies in front of the app that append X-Forwarded-For (core.client_ip). Production must set
 # it explicitly.
 TRUSTED_PROXY_COUNT = env_int("TRUSTED_PROXY_COUNT", 0)
@@ -275,6 +284,10 @@ CELERY_BEAT_SCHEDULE: dict[str, dict[str, object]] = {
     "accounts-purge-otp-records": {
         "task": "apps.accounts.tasks.purge_otp_records",
         "schedule": 3600.0,
+    },
+    "accounts-purge-unconsented-accounts": {
+        "task": "apps.accounts.tasks.purge_unconsented_accounts",
+        "schedule": 86400.0,
     },
     "payments-sweep-stk-timeouts": {
         "task": "apps.payments.tasks.sweep_stk_timeouts",

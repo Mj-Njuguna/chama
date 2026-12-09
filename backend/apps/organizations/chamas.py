@@ -26,6 +26,7 @@ from apps.accounts.services import (
     SecurityEventKind,
     SessionIdentity,
     clear_active_chama,
+    consent_status,
     has_pin,
     rate_limited,
     record_security_event,
@@ -38,7 +39,7 @@ from apps.organizations.errors import chama_not_available
 from apps.organizations.models import Chama, Constitution, Membership
 from apps.organizations.permissions import ROLE_ACTIONS
 from apps.organizations.roles import Role
-from apps.organizations.selectors import active_role, memberships_for_user
+from apps.organizations.selectors import active_role, memberships_for_user, roster_name_for_user
 from core.tenancy import chama_context
 from core.text import checked_label
 
@@ -85,6 +86,12 @@ class Me:
     memberships: list[MeMembership]
     has_pin: bool
     permissions: list[str]
+    privacy_policy_version: str
+    privacy_policy_url: str
+    accepted_policy_version: str | None
+    consent_required: bool
+    # The name an official entered for this person, offered while display_name is unset.
+    suggested_name: str | None
 
 
 def permissions_for(role: str | None) -> list[str]:
@@ -115,10 +122,12 @@ def me(identity: SessionIdentity) -> Me:
     names = dict(
         Chama.objects.filter(id__in=[m.chama_id for m in memberships]).values_list("id", "name")
     )
+    display_name = display_names([identity.user_id]).get(identity.user_id)
+    privacy = consent_status(identity.user_id)
     return Me(
         user_id=identity.user_id,
         phone=user_phone(identity.user_id),
-        display_name=display_names([identity.user_id]).get(identity.user_id),
+        display_name=display_name,
         session_id=identity.session_id,
         session_started_at=identity.started_at,
         device_id=identity.device_id,
@@ -131,6 +140,11 @@ def me(identity: SessionIdentity) -> Me:
         ],
         has_pin=has_pin(identity.user_id),
         permissions=permissions_for(role),
+        privacy_policy_version=privacy.current_version,
+        privacy_policy_url=privacy.policy_url,
+        accepted_policy_version=privacy.accepted_version,
+        consent_required=privacy.required,
+        suggested_name=None if display_name else roster_name_for_user(identity.user_id),
     )
 
 

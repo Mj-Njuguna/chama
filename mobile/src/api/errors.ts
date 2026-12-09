@@ -35,6 +35,7 @@ const ERROR_CODES = [
   'session_expired',
   'refresh_reused',
   'chama_not_available',
+  'consent_required',
   'step_up_required',
   'cooling_off',
   'chama_frozen',
@@ -76,6 +77,7 @@ const ERROR_REASONS = [
   'code_not_for_this_pledge',
   'insufficient_free_savings',
   'recheck_failed',
+  'policy_version_changed',
 ] as const;
 
 type Exact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;

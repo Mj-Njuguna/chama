@@ -3070,6 +3070,47 @@ paths:
                 $ref: '#/components/schemas/Error'
           description: not_authenticated, invalid_token, token_expired, session_revoked,
             session_expired
+  /api/v1/me/consent:
+    post:
+      operationId: me_consent
+      description: Accept the current privacy policy version. Accepting it again changes
+        nothing.
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsentRequest'
+        required: true
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: validation_error
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated, invalid_token, token_expired, session_revoked,
+            session_expired
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: state_conflict
 components:
   schemas:
     AcceptRequest:
@@ -3322,6 +3363,16 @@ components:
         * `partial` - partial
         * `unpaid` - unpaid
         * `overdue` - overdue
+    ConsentRequest:
+      type: object
+      properties:
+        policy_version:
+          type: string
+          minLength: 1
+          description: 'The version you read: privacy.policy_version from GET /me.'
+          maxLength: 32
+      required:
+      - policy_version
     ConstitutionOut:
       type: object
       properties:
@@ -3753,6 +3804,7 @@ components:
       - session_expired
       - refresh_reused
       - chama_not_available
+      - consent_required
       - step_up_required
       - cooling_off
       - chama_frozen
@@ -3782,6 +3834,7 @@ components:
         * `session_expired` - session_expired
         * `refresh_reused` - refresh_reused
         * `chama_not_available` - chama_not_available
+        * `consent_required` - consent_required
         * `step_up_required` - step_up_required
         * `cooling_off` - cooling_off
         * `chama_frozen` - chama_frozen
@@ -3818,6 +3871,7 @@ components:
             * `session_expired` - session_expired
             * `refresh_reused` - refresh_reused
             * `chama_not_available` - chama_not_available
+            * `consent_required` - consent_required
             * `step_up_required` - step_up_required
             * `cooling_off` - cooling_off
             * `chama_frozen` - chama_frozen
@@ -3869,6 +3923,7 @@ components:
             * `code_not_for_this_pledge` - code_not_for_this_pledge
             * `insufficient_free_savings` - insufficient_free_savings
             * `recheck_failed` - recheck_failed
+            * `policy_version_changed` - policy_version_changed
         attempts_left:
           type: integer
           description: With invalid_pin.
@@ -3930,6 +3985,7 @@ components:
       - code_not_for_this_pledge
       - insufficient_free_savings
       - recheck_failed
+      - policy_version_changed
       type: string
       description: |-
         * `invalid_format` - invalid_format
@@ -3962,6 +4018,7 @@ components:
         * `code_not_for_this_pledge` - code_not_for_this_pledge
         * `insufficient_free_savings` - insufficient_free_savings
         * `recheck_failed` - recheck_failed
+        * `policy_version_changed` - policy_version_changed
     FeedEvent:
       type: object
       properties:
@@ -4689,6 +4746,13 @@ components:
             $ref: '#/components/schemas/PermissionsEnum'
           description: 'What the role allows in the active chama (empty without one).
             A display hint only, never authorization: a step-up may still be required.'
+        privacy:
+          $ref: '#/components/schemas/MePrivacy'
+        suggested_name:
+          type: string
+          nullable: true
+          description: 'While display_name is null: the name a chama official entered
+            for you, to offer as the default. Null otherwise.'
       required:
       - active_chama_id
       - device_id
@@ -4696,9 +4760,11 @@ components:
       - member_code
       - memberships
       - permissions
+      - privacy
       - role
       - session_id
       - session_started_at
+      - suggested_name
       - user
     MeMembership:
       type: object
@@ -4717,6 +4783,28 @@ components:
       - chama_name
       - role
       - status
+    MePrivacy:
+      type: object
+      properties:
+        policy_version:
+          type: string
+          description: The current privacy policy version.
+        policy_url:
+          type: string
+          description: Where to read the current policy.
+        accepted_version:
+          type: string
+          nullable: true
+          description: The latest version you accepted; null if none.
+        consent_required:
+          type: boolean
+          description: True until you accept the current version. Chama endpoints
+            answer consent_required until then.
+      required:
+      - accepted_version
+      - consent_required
+      - policy_url
+      - policy_version
     MeUser:
       type: object
       properties:

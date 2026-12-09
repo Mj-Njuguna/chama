@@ -20,6 +20,7 @@ TABLE_PRIVILEGES = {"SELECT", "INSERT", "UPDATE", "DELETE"}
 READ_ONLY_TABLES = {
     "django_migrations": {"SELECT"},  # migration history; only app_owner writes it
     "accounts_securityevent": {"SELECT", "INSERT"},  # append-only audit
+    "accounts_privacyconsent": {"SELECT", "INSERT"},  # append-only proof of consent
     # Sessions end by revocation, never deletion.
     "accounts_authsession": {"SELECT", "INSERT", "UPDATE"},
     "accounts_authtoken": {"SELECT", "INSERT"},  # write-once retired hashes
@@ -201,6 +202,7 @@ IDENTITY_TABLES = (
     "organizations_constitution",
     "accounts_securityevent",
     "accounts_steppin",
+    "accounts_privacyconsent",
 )
 
 
