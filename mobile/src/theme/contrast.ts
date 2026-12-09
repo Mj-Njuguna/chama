@@ -39,6 +39,7 @@ export const PAIRS: readonly Pair[] = [
   { fg: 'textPrimary', bg: 'backgroundSunken', kind: 'text', use: 'Text on the sunken header and tab bar' },
   { fg: 'textPrimary', bg: 'surface', kind: 'text', use: 'Cards, inputs, banners, dialogs' },
   { fg: 'textPrimary', bg: 'surfaceRaised', kind: 'text', use: 'Keypad keys, pressed rows, avatar' },
+  { fg: 'textPrimary', bg: 'border', kind: 'text', use: 'Pressed keypad key' },
   { fg: 'textSecondary', bg: 'background', kind: 'text', use: 'Hints, notes' },
   { fg: 'textSecondary', bg: 'backgroundSunken', kind: 'text', use: 'Idle tab labels, header role' },
   { fg: 'textSecondary', bg: 'surface', kind: 'text', use: 'Secondary lines in cards' },
