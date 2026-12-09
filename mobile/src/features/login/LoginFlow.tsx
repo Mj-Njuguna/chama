@@ -1,11 +1,23 @@
 import { useRef, useState } from 'react';
-import { Linking } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import type { LoginResult } from '../../auth/session';
-import { Body, Button, LinkButton, Screen, TextField, Title } from '../../components/ui';
 import { t } from '../../i18n';
 import { normalizePhone } from '../../lib/phone';
 import { useCountdown } from '../../lib/useCountdown';
+import { space } from '../../theme';
+import {
+  Banner,
+  type BannerTone,
+  Button,
+  CodeField,
+  Heading,
+  HeroIcon,
+  PhoneField,
+  Screen,
+  Text,
+  Wordmark,
+} from '../../ui';
 import type { LoginApi, LoginResponse, OtpRequested } from './loginApi';
 import { formatWait, loginErrorView, phoneErrorMessage } from './messages';
 
@@ -33,6 +45,7 @@ export function LoginFlow({ api, installationId, completeLogin, notice, devReadC
   const [challenge, setChallenge] = useState<Challenge | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [messageTone, setMessageTone] = useState<BannerTone>('error');
   const [phoneError, setPhoneError] = useState<string | undefined>();
   const [confirm, setConfirm] = useState<'cancelled' | 'no_screen_lock' | null>(null);
   const pendingLogin = useRef<LoginResponse | null>(null);
@@ -42,6 +55,7 @@ export function LoginFlow({ api, installationId, completeLogin, notice, devReadC
   function showError(error: Parameters<typeof loginErrorView>[0]): ReturnType<typeof loginErrorView> {
     const view = loginErrorView(error);
     setMessage(view.message);
+    setMessageTone(error.kind === 'network' ? 'offline' : 'error');
     if (view.waitSeconds !== undefined) blocked.start(view.waitSeconds);
     return view;
   }
@@ -119,25 +133,37 @@ export function LoginFlow({ api, installationId, completeLogin, notice, devReadC
   async function onDevFill(): Promise<void> {
     if (challenge === null || devReadCode === undefined) return;
     const found = await devReadCode(challenge.phone);
-    if (found === null) setMessage(t('dev.outbox.empty'));
-    else setCode(found);
+    if (found === null) {
+      setMessageTone('info');
+      setMessage(t('dev.outbox.empty'));
+    } else setCode(found);
   }
 
   const waiting = blocked.secondsLeft > 0;
+  const banner =
+    message !== null ? <Banner tone={messageTone} message={message} testID="login-message" /> : null;
 
   if (confirm !== null) {
     return (
-      <Screen testID="login-confirm">
-        <Title>{t('login.title')}</Title>
+      <Screen
+        testID="login-confirm"
+        centered
+        footer={<Button label={t('login.confirm.retry')} busy={busy} onPress={() => void onRetryConfirm()} />}
+      >
+        <HeroIcon name="lock-outline" />
+        <Heading level="display">{t('login.title')}</Heading>
         {confirm === 'no_screen_lock' ? (
           <>
-            <Body>{t('lock.noScreenLock')}</Body>
-            <LinkButton label={t('lock.openSettings')} onPress={() => void Linking.openSettings()} />
+            <Text>{t('lock.noScreenLock')}</Text>
+            <Button
+              variant="secondary"
+              label={t('lock.openSettings')}
+              onPress={() => void Linking.openSettings()}
+            />
           </>
         ) : (
-          <Body>{t('login.confirm.cancelled')}</Body>
+          <Text>{t('login.confirm.cancelled')}</Text>
         )}
-        <Button label={t('login.confirm.retry')} busy={busy} onPress={() => void onRetryConfirm()} />
       </Screen>
     );
   }
@@ -145,9 +171,11 @@ export function LoginFlow({ api, installationId, completeLogin, notice, devReadC
   if (challenge === null) {
     return (
       <Screen testID="login-phone">
-        <Title>{t('login.title')}</Title>
-        {notice !== undefined ? <Body tone="muted">{notice}</Body> : null}
-        <TextField
+        <Wordmark label={t('app.name')} />
+        <View style={styles.gap} />
+        <Heading level="display">{t('login.title')}</Heading>
+        {notice !== undefined ? <Banner tone="info" message={notice} /> : null}
+        <PhoneField
           label={t('login.phone.label')}
           hint={t('login.phone.hint')}
           value={phoneText}
@@ -156,12 +184,10 @@ export function LoginFlow({ api, installationId, completeLogin, notice, devReadC
             setPhoneError(undefined);
           }}
           error={phoneError}
-          keyboardType="phone-pad"
-          autoComplete="tel"
           maxLength={20}
           testID="phone-input"
         />
-        {message !== null ? <Body tone="danger">{message}</Body> : null}
+        {banner}
         <Button
           label={t('login.phone.submit')}
           busy={busy}
@@ -174,18 +200,18 @@ export function LoginFlow({ api, installationId, completeLogin, notice, devReadC
 
   return (
     <Screen testID="login-code">
-      <Title>{t('login.code.title')}</Title>
-      <Body>{t(challenge.channel === 'sms' ? 'login.code.sent.sms' : 'login.code.sent.whatsapp')}</Body>
-      <TextField
+      <HeroIcon name={challenge.channel === 'sms' ? 'sms' : 'chat'} />
+      <Heading level="display">{t('login.code.title')}</Heading>
+      <Text tone="secondary">
+        {t(challenge.channel === 'sms' ? 'login.code.sent.sms' : 'login.code.sent.whatsapp')}
+      </Text>
+      <CodeField
         label={t('login.code.label')}
         value={code}
         onChangeText={(text) => setCode(text.replace(/\D/g, ''))}
-        keyboardType="number-pad"
-        autoComplete="sms-otp"
-        maxLength={6}
         testID="code-input"
       />
-      {message !== null ? <Body tone="danger">{message}</Body> : null}
+      {banner}
       <Button
         label={t('login.code.submit')}
         busy={busy}
@@ -193,15 +219,19 @@ export function LoginFlow({ api, installationId, completeLogin, notice, devReadC
         onPress={() => void onSubmitCode()}
       />
       {resend.secondsLeft > 0 ? (
-        <Body tone="muted">{t('login.code.resendIn', { time: formatWait(resend.secondsLeft) })}</Body>
+        <Text variant="small" tone="secondary" align="center">
+          {t('login.code.resendIn', { time: formatWait(resend.secondsLeft) })}
+        </Text>
       ) : (
-        <LinkButton
+        <Button
+          variant="secondary"
           label={t('login.code.resend')}
           disabled={busy || waiting}
           onPress={() => void sendCode(challenge.phone)}
         />
       )}
-      <LinkButton
+      <Button
+        variant="quiet"
         label={t('login.code.changeNumber')}
         disabled={busy}
         onPress={() => {
@@ -210,8 +240,10 @@ export function LoginFlow({ api, installationId, completeLogin, notice, devReadC
         }}
       />
       {devReadCode !== undefined ? (
-        <LinkButton label={t('dev.outbox.fill')} onPress={() => void onDevFill()} />
+        <Button variant="quiet" label={t('dev.outbox.fill')} onPress={() => void onDevFill()} />
       ) : null}
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({ gap: { height: space.lg } });

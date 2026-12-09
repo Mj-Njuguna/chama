@@ -1,7 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 
-import { Body, Button, Loading, Screen, Title } from '../components/ui';
 import { t } from '../i18n';
+import { Banner, Button, Heading, Loading, Screen, Text } from '../ui';
 import { checkBackendHealth, HEALTH_TIMEOUT_MS, type HealthResult } from './healthCheck';
 
 export const DEV_HEALTH_GATE_MARKER = 'DEV_ONLY_HEALTH_GATE__NEVER_IN_RELEASE';
@@ -44,11 +44,10 @@ export function DevHealthGate({
     return children;
   }
   return (
-    <Screen testID="dev-health-error">
-      <Title>{t('dev.health.title')}</Title>
-      <Body>{t('dev.health.url', { url: `${apiBaseUrl}/healthz` })}</Body>
-      <Body tone="danger">{describe(result)}</Body>
-      <Button label={t('common.retry')} onPress={retry} />
+    <Screen testID="dev-health-error" footer={<Button label={t('common.retry')} onPress={retry} />}>
+      <Heading level="display">{t('dev.health.title')}</Heading>
+      <Text>{t('dev.health.url', { url: `${apiBaseUrl}/healthz` })}</Text>
+      <Banner tone="error" message={describe(result)} />
     </Screen>
   );
 }

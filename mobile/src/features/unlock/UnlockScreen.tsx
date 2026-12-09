@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { Body, Button, Screen, Title } from '../../components/ui';
 import { t } from '../../i18n';
+import { Button, Heading, HeroIcon, Screen, Text } from '../../ui';
 
 /**
  * S2 Unlock. Shows the system prompt (biometrics or screen lock) once on arrival; after a cancel
@@ -28,10 +28,14 @@ export function UnlockScreen({ cancelled, onUnlock }: { cancelled: boolean; onUn
   }, []);
 
   return (
-    <Screen testID="unlock">
-      <Title>{t('unlock.title')}</Title>
-      <Body tone="muted">{t(cancelled ? 'unlock.cancelled' : 'unlock.explain')}</Body>
-      <Button label={t('unlock.button')} busy={busy} onPress={() => void unlock()} />
+    <Screen
+      testID="unlock"
+      centered
+      footer={<Button label={t('unlock.button')} busy={busy} onPress={() => void unlock()} />}
+    >
+      <HeroIcon name="lock-outline" />
+      <Heading level="display">{t('unlock.title')}</Heading>
+      <Text tone="secondary">{t(cancelled ? 'unlock.cancelled' : 'unlock.explain')}</Text>
     </Screen>
   );
 }
