@@ -13,6 +13,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.authentication import ConsentExempt
 from apps.accounts.devices import (
     end_all_sessions,
     end_session,
@@ -57,7 +58,7 @@ class OtpRequestedSerializer(serializers.Serializer[Any]):
     resend_after = serializers.IntegerField(help_text="Seconds before another code may be sent.")
 
 
-class OtpRequestView(APIView):
+class OtpRequestView(ConsentExempt, APIView):
     """Send a one-time code to a phone number. The same response for every number."""
 
     authentication_classes = ()
@@ -156,7 +157,7 @@ def _session(request: Request) -> SessionIdentity:
     return request.auth
 
 
-class OtpVerifyView(APIView):
+class OtpVerifyView(ConsentExempt, APIView):
     """Verify the code, bind the device, start a session and return its tokens."""
 
     authentication_classes = ()
@@ -195,7 +196,7 @@ class OtpVerifyView(APIView):
         )
 
 
-class TokenRefreshView(APIView):
+class TokenRefreshView(ConsentExempt, APIView):
     """Rotate the refresh token. The previous token, within the grace window, gets the same pair."""
 
     authentication_classes = ()
@@ -219,7 +220,7 @@ class TokenRefreshView(APIView):
         )
 
 
-class LogoutView(APIView):
+class LogoutView(ConsentExempt, APIView):
     """End this session."""
 
     @extend_schema(
@@ -230,7 +231,7 @@ class LogoutView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class LogoutAllView(APIView):
+class LogoutAllView(ConsentExempt, APIView):
     """End every session of this user, on every device."""
 
     @extend_schema(
@@ -257,7 +258,7 @@ class DeviceListSerializer(serializers.Serializer[Any]):
     devices = DeviceOutSerializer(many=True)
 
 
-class DevicesView(APIView):
+class DevicesView(ConsentExempt, APIView):
     """The caller's devices (not revoked), most recently seen first."""
 
     @extend_schema(
@@ -269,7 +270,7 @@ class DevicesView(APIView):
         return Response(DeviceListSerializer({"devices": [asdict(d) for d in devices]}).data)
 
 
-class DeviceView(APIView):
+class DeviceView(ConsentExempt, APIView):
     """Revoke one of the caller's devices: its sessions end and its push token is revoked."""
 
     @extend_schema(
@@ -290,7 +291,7 @@ class PushTokenSerializer(serializers.Serializer[Any]):
     )
 
 
-class PushTokenView(APIView):
+class PushTokenView(ConsentExempt, APIView):
     """This device's push token. Stored only; nothing is sent yet."""
 
     @extend_schema(
@@ -335,7 +336,7 @@ class FreshFactorSerializer(serializers.Serializer[Any]):
     fresh_for = serializers.IntegerField(help_text="Seconds this factor counts as fresh.")
 
 
-class StepUpOtpRequestView(APIView):
+class StepUpOtpRequestView(ConsentExempt, APIView):
     """Send a code to the caller's own number for step-up (same limits as login codes)."""
 
     @extend_schema(
@@ -354,7 +355,7 @@ class StepUpOtpRequestView(APIView):
         return Response(OtpRequestedSerializer(sent).data, status=status.HTTP_202_ACCEPTED)
 
 
-class StepUpOtpVerifyView(APIView):
+class StepUpOtpVerifyView(ConsentExempt, APIView):
     """Verify the step-up code: this session's OTP factor is fresh for 5 minutes."""
 
     @extend_schema(
@@ -388,7 +389,7 @@ class PinChangeSerializer(serializers.Serializer[Any]):
     new_pin = serializers.CharField(max_length=12)
 
 
-class PinView(APIView):
+class PinView(ConsentExempt, APIView):
     """Set the first server PIN (needs a fresh OTP on this session)."""
 
     @extend_schema(
@@ -410,7 +411,7 @@ class PinView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class PinChangeView(APIView):
+class PinChangeView(ConsentExempt, APIView):
     """Change the server PIN; needs the current one."""
 
     @extend_schema(
@@ -434,7 +435,7 @@ class PinChangeView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class StepUpPinView(APIView):
+class StepUpPinView(ConsentExempt, APIView):
     """Verify the server PIN: this session's PIN factor is fresh for 15 minutes."""
 
     @extend_schema(
@@ -469,7 +470,7 @@ class PinResetSerializer(serializers.Serializer[Any]):
 _NO_RESET = OpenApiResponse(ErrorSerializer, description="not_found (no reset is waiting)")
 
 
-class PinForgotView(APIView):
+class PinForgotView(ConsentExempt, APIView):
     """Forgot PIN: request a new PIN. Needs a fresh step-up OTP; completes only after the
     cooling-off. The current PIN keeps working; other devices are alerted."""
 
@@ -495,7 +496,7 @@ class PinForgotView(APIView):
         return Response(PinResetSerializer(data).data, status=status.HTTP_202_ACCEPTED)
 
 
-class PinForgotCompleteView(APIView):
+class PinForgotCompleteView(ConsentExempt, APIView):
     """Complete the reset after the cooling-off, with a fresh step-up OTP."""
 
     chama_context = False
@@ -518,7 +519,7 @@ class PinForgotCompleteView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class PinForgotCancelView(APIView):
+class PinForgotCancelView(ConsentExempt, APIView):
     """Cancel the waiting reset from any signed-in device; no step-up."""
 
     chama_context = False

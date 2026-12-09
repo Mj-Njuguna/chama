@@ -20,7 +20,10 @@ from apps.accounts.audit import (
     record_security_event,
     subject_hashes,
 )
-from apps.accounts.authentication import SESSION_ATTR
+from apps.accounts.authentication import SESSION_ATTR, ConsentExempt
+from apps.accounts.consent import ConsentStatus
+from apps.accounts.consent import accept as accept_consent
+from apps.accounts.consent import status_for as consent_status
 from apps.accounts.devices import PushTarget, device_first_seen, push_targets_for_user
 from apps.accounts.models import SecurityEventKind
 from apps.accounts.otp import OtpRequested, invalid_code, rate_limited, request_otp, verify_otp
@@ -31,16 +34,20 @@ from core.text import checked_label
 __all__ = [
     "MAX_METADATA_INT",
     "SESSION_ATTR",
+    "ConsentExempt",
+    "ConsentStatus",
     "InvalidAuditMetadata",
     "OtpRequested",
     "PushTarget",
     "SecurityEventKind",
     "SecurityEventSummary",
     "SessionIdentity",
+    "accept_consent",
     "chama_security_events",
     "check_confirmation_code",
     "checked_display_name",
     "clear_active_chama",
+    "consent_status",
     "device_first_seen",
     "display_names",
     "has_pin",

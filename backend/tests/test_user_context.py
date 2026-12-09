@@ -166,7 +166,7 @@ def test_unauthenticated_request_gets_no_memberships(world, client, fake_auth):
 # only the authentication middleware (after token verification) and the OTP-verify service
 # (after a code is verified) may join this list.
 USER_CONTEXT_CALL_SITES = {
-    "apps/organizations/selectors.py": 1,  # memberships_for_user()
+    "apps/organizations/selectors.py": 2,  # memberships_for_user(), roster_name_for_user()
     "apps/accounts/sessions.py": 2,  # login() after a verified OTP; holder check
     "apps/accounts/middleware.py": 1,  # after verifying the access token
     # devices and push tokens: the verified session's user, or server-side data

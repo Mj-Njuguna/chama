@@ -115,6 +115,9 @@ class SecurityEventKind(models.TextChoices):
     # records who and when in the chama's audit trail.
     MANUAL_RECEIPT_RECORDED = "manual_receipt_recorded"
     RECEIPT_VOIDED = "receipt_voided"
+    # Privacy policy (Data Protection Act).
+    CONSENT_ACCEPTED = "consent_accepted"
+    UNCONSENTED_ACCOUNT_DELETED = "unconsented_account_deleted"
 
 
 class SecurityEvent(models.Model):
@@ -442,3 +445,36 @@ class StepUpPin(models.Model):
 
     def __str__(self) -> str:
         return "step-up pin"
+
+
+class PrivacyConsent(models.Model):
+    """One acceptance of one version of the platform privacy policy (Data Protection Act).
+
+    Append-only proof of consent: ``app_rw`` may only INSERT and SELECT (migration 0004). One row
+    per user and version; a new policy version needs a new row. RLS-exempt (``core.tenancy``):
+    the account clean-up job and its database function must see whether ANY consent exists.
+    ``user_id`` is a plain UUID without a foreign key, like ``SecurityEvent``: proof of consent
+    outlives the account. Holds no phone number; the IP is a keyed hash. Read and written only by
+    ``apps.accounts.consent``.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user_id = models.UUIDField()
+    policy_version = models.CharField(max_length=32)
+    accepted_at = models.DateTimeField(auto_now_add=True)
+    session_id = models.UUIDField(null=True, blank=True)
+    device_id = models.UUIDField(null=True, blank=True)
+    ip_hash = models.CharField(max_length=96, blank=True, default="")
+
+    class Meta:
+        constraints: ClassVar = [
+            models.UniqueConstraint(
+                fields=["user_id", "policy_version"], name="accounts_consent_user_version_uniq"
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(policy_version=""), name="accounts_consent_version_set"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"consent {self.policy_version}"

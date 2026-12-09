@@ -372,6 +372,13 @@ def test_me_describes_the_caller_and_session(client, world):
         ],
         "has_pin": False,
         "permissions": body["permissions"],  # checked in tests/test_me.py
+        "privacy": {
+            "policy_version": "2026-12-09",
+            "policy_url": "https://[YOUR-DOMAIN]/privacy",
+            "accepted_version": "2026-12-09",
+            "consent_required": False,
+        },
+        "suggested_name": None,
     }
 
 

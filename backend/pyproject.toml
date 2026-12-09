@@ -86,6 +86,9 @@ django_settings_module = "config.settings.test"
 testpaths = ["tests", "apps", "core"]
 addopts = "--ds=config.settings.test -ra --strict-markers --cov=. --cov-report=term-missing:skip-covered"
 filterwarnings = ["error::RuntimeWarning"]
+markers = [
+    "no_auto_consent: users created in this test have NOT accepted the privacy policy",
+]
 
 [tool.coverage.run]
 omit = ["*/migrations/*", "config/wsgi.py", "config/asgi.py", "manage.py"]

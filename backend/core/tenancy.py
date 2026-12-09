@@ -132,6 +132,12 @@ RLS_EXEMPT_TABLES: dict[str, str] = {
         "Hashes of retired refresh tokens, looked up before the user is known to detect reuse. "
         "Hashes only. Read and written only by apps.accounts.sessions."
     ),
+    "accounts_privacyconsent": (
+        "Proof that a user accepted a privacy policy version. Keyed by user id, no chama data, "
+        "no phone number. Insert and select only. The clean-up of accounts that never consented "
+        "must see whether any consent exists for a user, including from its database function. "
+        "Read and written only by apps.accounts.consent."
+    ),
     "accounts_otplockout": (
         "Escalating lockout per phone number, checked before login for every number alike. "
         "No chama data. Read and written only by apps.accounts.otp."

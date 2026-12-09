@@ -167,6 +167,14 @@ def push_targets_for_user(user_id: uuid.UUID) -> list[PushTarget]:
     return [PushTarget(*row[1:]) for row in rows if row[0] in live]
 
 
+def delete_devices(user_id: uuid.UUID) -> int:
+    """Delete all of a user's devices (account clean-up; their sessions are already gone).
+    ``user_id`` is server-side data from ``apps.accounts.consent``. Returns how many."""
+    with _as_user(user_id):
+        deleted, _ = Device.objects.filter(user_id=user_id).delete()
+    return deleted
+
+
 def device_first_seen(user_id: uuid.UUID, device_id: uuid.UUID) -> datetime | None:
     """When this device first signed in. ``user_id`` and ``device_id`` come from the
     verified session."""

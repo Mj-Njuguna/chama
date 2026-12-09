@@ -39,6 +39,20 @@ def memberships_for_user(user_id: uuid.UUID) -> list[MembershipSummary]:
         return [MembershipSummary(*row) for row in rows]
 
 
+def roster_name_for_user(user_id: uuid.UUID) -> str | None:
+    """The newest name an official entered for this user on any roster (invite or import), or
+    None. Same trust rules as ``memberships_for_user``: the user reads only their own rows."""
+    if current_chama_id() is not None:
+        raise ChamaContextError("roster_name_for_user() must run outside any chama context")
+    with user_context(user_id):
+        return (
+            Membership.objects.exclude(roster_name="")
+            .order_by("-created_at")
+            .values_list("roster_name", flat=True)
+            .first()
+        )
+
+
 def active_role(memberships: list[MembershipSummary], chama_id: uuid.UUID) -> str | None:
     for membership in memberships:
         if membership.chama_id == chama_id and membership.status == MembershipStatus.ACTIVE:

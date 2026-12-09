@@ -17,14 +17,20 @@ The rest of the request then runs inside ``user_context`` for the verified user 
 the chama context. A bad token does not raise here: the error is kept on the request and
 ``BearerSessionAuthentication`` turns it into a 401 for API views. Nothing is ever read from the
 body, query string or other headers.
+
+Consent: until the user has accepted the current privacy policy (``apps.accounts.consent``),
+every API view answers 403 ``consent_required`` the same way, except views that declare
+``consent_exempt = True`` (``ConsentExempt``: sign-in, sessions, PIN, ``/me``, consent).
 """
 
 from collections.abc import Callable
 
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse
+from django.urls import Resolver404, resolve
 
 from apps.accounts.authentication import AUTH_ERROR_ATTR, SESSION_ATTR
+from apps.accounts.consent import consent_required, is_current
 from apps.accounts.sessions import authenticate_access
 from apps.organizations.services import checked_identity
 from core.api_errors import ApiError
@@ -55,7 +61,20 @@ class SessionAuthenticationMiddleware:
         setattr(request, AUTHENTICATED_CHAMA_ATTR, identity.active_chama_id)
         setattr(request, SESSION_ATTR, identity)
         with user_context(identity.user_id):  # trusted caller: the token was just verified
+            if not _consent_exempt(request) and not is_current(identity.user_id):
+                setattr(request, AUTH_ERROR_ATTR, consent_required())
             response = self.get_response(request)
             if response.status_code >= 500:
                 transaction.set_rollback(True)
             return response
+
+
+def _consent_exempt(request: HttpRequest) -> bool:
+    """True only for a view that declares ``consent_exempt = True``. Unknown paths are not
+    exempt (they answer 404 anyway)."""
+    try:
+        match = resolve(request.path_info)
+    except Resolver404:
+        return False
+    view = getattr(match.func, "view_class", match.func)
+    return getattr(view, "consent_exempt", False) is True

@@ -135,3 +135,29 @@ def events_spy(monkeypatch):
 
     monkeypatch.setattr("apps.accounts.sessions.record_security_event", spy)
     return kinds
+
+
+@pytest.fixture(autouse=True)
+def _auto_consent(request):
+    """Every user a test creates has accepted the current privacy policy, so tests of other
+    features pass the real consent check (``apps.accounts.middleware``). Tests of consent itself
+    opt out with ``@pytest.mark.no_auto_consent``."""
+    if request.node.get_closest_marker("no_auto_consent"):
+        yield
+        return
+    from django.conf import settings
+    from django.db.models.signals import post_save
+
+    from apps.accounts.models import PrivacyConsent, User
+
+    def consent(sender, instance, created, **kwargs):
+        if created:
+            PrivacyConsent.objects.create(
+                user_id=instance.id, policy_version=settings.PRIVACY_POLICY_VERSION
+            )
+
+    post_save.connect(consent, sender=User, weak=False, dispatch_uid="test-auto-consent")
+    try:
+        yield
+    finally:
+        post_save.disconnect(sender=User, dispatch_uid="test-auto-consent")
