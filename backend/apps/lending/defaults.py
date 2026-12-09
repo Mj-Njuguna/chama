@@ -196,6 +196,7 @@ def declare(default_id: uuid.UUID, *, member_id: uuid.UUID, now: datetime) -> Lo
                 chama_id=loan.chama_id,
                 loan_id=loan.id,
                 default_id=case.id,
+                borrower_member_id=loan.member_id,
                 guarantor_member_ids=tuple(p.guarantor_member_id for p in pledges),
             )
         )
