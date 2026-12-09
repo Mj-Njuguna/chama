@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, StyleSheet, Text, type TextInputInstanc
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { AuthedResult } from '../../auth/tokenManager';
-import { Button, TextField } from '../../components/ui';
+import { Button, LinkButton, TextField } from '../../components/ui';
 import { type MessageKey, t } from '../../i18n';
 import { c } from '../app/theme';
 import type { Me } from './onboardingApi';
@@ -36,11 +36,17 @@ export function NameScreen({
   suggested,
   setName,
   onMe,
+  title = 'name.title',
+  onCancel,
 }: {
   suggested: string | null;
   setName: (displayName: string) => Promise<AuthedResult<Me>>;
   /** The updated /me body: the session moves to the next setup step. */
   onMe: (me: Me) => void;
+  /** "Change your name" when reached from the profile. */
+  title?: MessageKey;
+  /** Only when changing an existing name; the first time there is no way past it. */
+  onCancel?: () => void;
 }) {
   const [value, setValue] = useState(suggested ?? '');
   const [fieldError, setFieldError] = useState<MessageKey | null>(null);
@@ -88,7 +94,7 @@ export function NameScreen({
       >
         <View style={styles.content}>
           <Text accessibilityRole="header" style={styles.title}>
-            {t('name.title')}
+            {t(title)}
           </Text>
           <Text style={styles.why}>{t('name.why')}</Text>
           <TextField
@@ -112,6 +118,9 @@ export function NameScreen({
         </View>
         <View style={styles.footer}>
           <Button label={t('name.save')} onPress={() => void save()} busy={busy} />
+          {onCancel !== undefined ? (
+            <LinkButton label={t('common.cancel')} onPress={onCancel} disabled={busy} />
+          ) : null}
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>

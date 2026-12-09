@@ -12,11 +12,14 @@ const MAX_NAME = 120;
 export function CreateChamaScreen({
   onCreate,
   onCancel,
+  onProfile,
 }: {
   /** Resolves to an error message, or null on success. */
   onCreate: (name: string) => Promise<string | null>;
   /** Absent when the user has no chama yet. */
   onCancel?: () => void;
+  /** Profile: invitations and sign out, also before any chama exists. */
+  onProfile?: () => void;
 }) {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -53,6 +56,7 @@ export function CreateChamaScreen({
         onPress={() => void submit()}
       />
       {onCancel !== undefined ? <LinkButton label={t('common.cancel')} onPress={onCancel} /> : null}
+      {onProfile !== undefined ? <LinkButton label={t('profile.open')} onPress={onProfile} /> : null}
     </Screen>
   );
 }

@@ -17,6 +17,8 @@ function apiReturning(home: ChamaHome | 'offline'): ChamaApi {
     switchTo: () => async () => ({ ok: false, status: 0, offline: true }),
     members: async () => ({ ok: false, status: 0, offline: true }),
     createReceipt: () => async () => ({ ok: false, status: 0, offline: true }),
+    acceptInvitation: () => async () => ({ ok: false, status: 0, offline: true }),
+    declineInvitation: () => async () => ({ ok: false, status: 0, offline: true }),
   };
 }
 

@@ -69,6 +69,7 @@ export default function Index() {
           callAuthed={callAuthed}
           runWithStepUp={runWithStepUp}
           onLogout={logout}
+          setName={(name) => callAuthed(onboardingApi.setName(name))}
         />
       );
     }
