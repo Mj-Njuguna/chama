@@ -93,6 +93,8 @@ def _ask(loan: Loan, asks: list[GuarantorAsk], now: datetime) -> None:
                 pledge_id=pledge.id,
                 loan_id=loan.id,
                 guarantor_member_id=ask.member_id,
+                borrower_member_id=loan.member_id,
+                requested_minor=ask.requested_minor,
             )
         )
 
