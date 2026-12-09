@@ -15,6 +15,7 @@
     "format:check": "prettier --check .",
     "test": "jest",
     "gen:api": "openapi-typescript ../backend/openapi/schema.yaml -o src/api/generated/schema.d.ts",
+    "check:contrast": "node --no-warnings scripts/check-contrast.mjs",
     "check:api": "npm run gen:api && git diff --exit-code -- src/api/generated"
   },
   "jest": {

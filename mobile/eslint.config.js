@@ -5,11 +5,14 @@ const prettierConfig = require('eslint-config-prettier');
 
 const LETTER = /\p{L}/u;
 const TEXT_PROPS = new Set(['accessibilityLabel', 'accessibilityHint', 'placeholder', 'title', 'label']);
+const RAW_COLOR = /^\s*(#[0-9a-f]{3,8}|(rgb|hsl)a?\(.*\))\s*$/i;
 
 /**
  * Local rules (no extra dependency).
  * no-raw-ui-text: user-facing text must come from t(); flags JSX text with letters and
  * string literals in text-like props.
+ * no-raw-color: colour values live only in src/theme (tokens); flags hex, rgb() and hsl()
+ * literals anywhere else.
  */
 const local = {
   rules: {
@@ -31,6 +34,22 @@ const local = {
             ) {
               context.report({ node, messageId: 'raw' });
             }
+          },
+        };
+      },
+    },
+    'no-raw-color': {
+      meta: { type: 'problem', messages: { raw: 'Use a colour token from src/theme, not a raw colour.' } },
+      create(context) {
+        const check = (node, text) => {
+          if (typeof text === 'string' && RAW_COLOR.test(text)) context.report({ node, messageId: 'raw' });
+        };
+        return {
+          Literal(node) {
+            check(node, node.value);
+          },
+          TemplateElement(node) {
+            check(node, node.value && node.value.cooked);
           },
         };
       },
@@ -82,6 +101,12 @@ module.exports = defineConfig([
     rules: { 'local/no-raw-ui-text': 'error' },
   },
   {
+    files: ['app/**/*.{ts,tsx}', 'src/**/*.{ts,tsx}'],
+    ignores: ['src/theme/**', '**/__tests__/**', '**/*.test.ts', '**/*.test.tsx'],
+    plugins: { local },
+    rules: { 'local/no-raw-color': 'error' },
+  },
+  {
     files: ['**/__tests__/**', '**/*.test.ts', '**/*.test.tsx', '**/*.test.js'],
     languageOptions: {
       globals: Object.fromEntries(
@@ -92,7 +117,7 @@ module.exports = defineConfig([
     },
   },
   {
-    files: ['scripts/**/*.js', 'plugins/**/*.js', '*.config.js'],
+    files: ['scripts/**/*.{js,mjs}', 'plugins/**/*.js', '*.config.js'],
     languageOptions: {
       globals: {
         require: 'readonly',

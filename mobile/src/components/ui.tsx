@@ -10,16 +10,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { legacyUi } from '../theme/legacy';
+
 /** Shared, deliberately plain UI primitives. Text passed in must already be translated. */
 
-export const colors = {
-  text: '#1A1A1A',
-  muted: '#555555',
-  primary: '#0F766E',
-  onPrimary: '#FFFFFF',
-  danger: '#A61B1B',
-  background: '#FFFFFF',
-} as const;
+export const colors = legacyUi;
 
 export function Screen({ children, testID }: { children: ReactNode; testID?: string }) {
   return (
@@ -220,7 +215,13 @@ const styles = StyleSheet.create({
   link: { minHeight: 48, justifyContent: 'center', alignItems: 'center' },
   linkText: { fontSize: 16, fontWeight: '600', color: colors.primary },
   buttonText: { fontSize: 16, fontWeight: '600', color: colors.onPrimary },
-  segmented: { flexDirection: 'row', backgroundColor: '#F1F5F9', borderRadius: 12, padding: 4, gap: 4 },
+  segmented: {
+    flexDirection: 'row',
+    backgroundColor: legacyUi.segmentTrack,
+    borderRadius: 12,
+    padding: 4,
+    gap: 4,
+  },
   segment: { flex: 1, minHeight: 40, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   segmentOn: { backgroundColor: colors.background },
   segmentText: { fontSize: 15, color: colors.muted, fontWeight: '500' },
