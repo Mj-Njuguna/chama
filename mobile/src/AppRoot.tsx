@@ -57,6 +57,7 @@ export function AppRoot({
           session={services.session}
           sessionApi={services.sessionApi}
           signedOut={services.signedOut}
+          consentRequired={services.consentRequired}
           clock={services.clock}
         >
           <StepUpProvider

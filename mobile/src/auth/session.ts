@@ -13,6 +13,8 @@ export type SessionDeps = {
   readonly newInstallationId: () => string;
   /** Called after every wipe that should show the login screen. */
   readonly onSignedOut: (reason: SignedOutReason) => void;
+  /** Any authenticated call was refused with `consent_required`. */
+  readonly onConsentRequired?: () => void;
   readonly now?: () => number;
   readonly sleep?: (ms: number) => Promise<void>;
 };
@@ -42,6 +44,7 @@ export class Session {
       callRefresh: deps.callRefresh,
       persistRefreshToken: (token) => this.persist(token),
       onTerminal: (reason) => this.wipeTerminal(reason),
+      ...(deps.onConsentRequired === undefined ? {} : { onConsentRequired: deps.onConsentRequired }),
       now: deps.now ?? Date.now,
       sleep: deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
     });

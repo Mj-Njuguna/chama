@@ -11,10 +11,12 @@ import {
 import { AppState, type AppStateStatus } from 'react-native';
 
 import type { LoginResponse } from '../features/login/loginApi';
+import { CHECKING, type Setup, setupFromMe, setupUnreadable } from '../features/onboarding/setup';
+import type { ConsentChannel } from './consentChannel';
 import { IdleTracker } from './idle';
 import type { MonotonicClock } from './monotonicClock';
 import type { LoginResult, Session } from './session';
-import type { SessionApi } from './sessionApi';
+import type { Me, SessionApi } from './sessionApi';
 import type { SignedOutReason } from './signedOut';
 import type { SignedOutChannel } from './signedOutChannel';
 
@@ -29,13 +31,14 @@ export type AuthState =
       readonly status: 'signed_in';
       readonly membershipCount: number | null;
       /**
-       * Server PIN, from GET /me. `missing`: the user must create one before using the
-       * app. `unknown`: /me could not be read (offline); nothing is blocked.
+       * First-time setup still to do, from GET /me: privacy consent, the name and the server
+       * PIN (`features/onboarding/setup.ts`). Whatever /me could not confirm (offline) is
+       * `unknown` and blocks nothing.
        */
-      readonly pin: PinState;
+      readonly setup: Setup;
     };
 
-export type PinState = 'checking' | 'set' | 'missing' | 'unknown';
+export type { PinState } from '../features/onboarding/setup';
 
 export type SessionActions = {
   completeLogin(login: LoginResponse): Promise<LoginResult>;
@@ -44,6 +47,8 @@ export type SessionActions = {
   logout(scope: 'this_device' | 'everywhere'): Promise<void>;
   /** The first server PIN was set (PUT /auth/pin answered 204 or pin_already_set). */
   pinSet(): void;
+  /** A fresh GET /me body (the consent and name calls answer with one): update the setup. */
+  applyMe(me: Me): void;
 };
 
 type SessionContextValue = SessionActions & { readonly state: AuthState; readonly session: Session };
@@ -64,6 +69,7 @@ export function SessionProvider({
   session,
   sessionApi,
   signedOut,
+  consentRequired,
   idle,
   clock,
   children,
@@ -71,6 +77,8 @@ export function SessionProvider({
   session: Session;
   sessionApi: SessionApi;
   signedOut: SignedOutChannel;
+  /** Any call refused with `consent_required` (e.g. a new policy version mid-session). */
+  consentRequired?: ConsentChannel;
   idle?: IdleTracker;
   /** Monotonic clock for idle re-lock (never the wall clock). Defaults to performance.now(). */
   clock?: MonotonicClock;
@@ -101,14 +109,32 @@ export function SessionProvider({
     // Only if still signed in (a lock or sign-out may have happened meanwhile).
     if (!result.ok) {
       setState((prev) =>
-        prev.status === 'signed_in' && prev.pin === 'checking' ? { ...prev, pin: 'unknown' } : prev,
+        prev.status === 'signed_in' ? { ...prev, setup: setupUnreadable(prev.setup) } : prev,
       );
       return;
     }
-    const membershipCount = result.data.memberships.length;
-    const pin: PinState = result.data.has_pin ? 'set' : 'missing';
-    setState((prev) => (prev.status === 'signed_in' ? { status: 'signed_in', membershipCount, pin } : prev));
+    const me = result.data;
+    setState((prev) =>
+      prev.status === 'signed_in'
+        ? { status: 'signed_in', membershipCount: me.memberships.length, setup: setupFromMe(me) }
+        : prev,
+    );
   }, [session, sessionApi]);
+
+  // The server refused a call for consent: show the consent screen (after re-reading /me).
+  useEffect(
+    () =>
+      consentRequired?.subscribe(() => {
+        if (stateRef.current.status !== 'signed_in') return;
+        setState((prev) =>
+          prev.status === 'signed_in'
+            ? { ...prev, setup: { ...prev.setup, consent: { kind: 'checking' } } }
+            : prev,
+        );
+        void loadSummary();
+      }),
+    [consentRequired, loadSummary],
+  );
 
   const lock = useCallback(async () => {
     if (stateRef.current.status !== 'signed_in') return;
@@ -137,8 +163,8 @@ export function SessionProvider({
       async completeLogin(login) {
         const result = await session.completeLogin(login, login.user.id);
         if (result.kind === 'ok') {
-          setState({ status: 'signed_in', membershipCount: login.memberships.length, pin: 'checking' });
-          // The sign-in response has no has_pin: read it from /me.
+          setState({ status: 'signed_in', membershipCount: login.memberships.length, setup: CHECKING });
+          // The sign-in response has no consent, name or PIN state: read them from /me.
           void loadSummary();
         }
         return result;
@@ -147,7 +173,7 @@ export function SessionProvider({
         const result = await session.unlock();
         switch (result.kind) {
           case 'ok':
-            setState({ status: 'signed_in', membershipCount: null, pin: 'checking' });
+            setState({ status: 'signed_in', membershipCount: null, setup: CHECKING });
             void loadSummary();
             return;
           case 'cancelled':
@@ -164,7 +190,16 @@ export function SessionProvider({
         }
       },
       pinSet() {
-        setState((prev) => (prev.status === 'signed_in' ? { ...prev, pin: 'set' } : prev));
+        setState((prev) =>
+          prev.status === 'signed_in' ? { ...prev, setup: { ...prev.setup, pin: 'set' } } : prev,
+        );
+      },
+      applyMe(me) {
+        setState((prev) =>
+          prev.status === 'signed_in'
+            ? { status: 'signed_in', membershipCount: me.memberships.length, setup: setupFromMe(me) }
+            : prev,
+        );
       },
       async logout(scope) {
         // Best effort: the local wipe happens even when offline or the server refuses.
