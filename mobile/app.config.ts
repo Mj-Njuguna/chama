@@ -16,8 +16,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // No Google Drive / device-transfer backup of app data: secure-store ciphertext and
     // preferences must never be restored onto another install.
     allowBackup: false,
+    // Placeholder mark on Graphite (brand.graphite in src/theme/colors.ts). Replace the
+    // assets with the real logo when it exists.
     adaptiveIcon: {
-      backgroundColor: '#E6F4FE',
+      backgroundColor: '#24272C',
       foregroundImage: './assets/android-icon-foreground.png',
       backgroundImage: './assets/android-icon-background.png',
       monochromeImage: './assets/android-icon-monochrome.png',
@@ -29,6 +31,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     './plugins/withCleartextPolicy',
     // Android 12+ device-to-device transfer ignores allowBackup; exclude all app data.
     './plugins/withDataExtractionRules',
+    // Launch screen on Graphite with the placeholder mark (no extra dependency).
+    './plugins/withBrandSplash',
     ['expo-local-authentication', { faceIDPermission: 'Allow Chama to use Face ID to unlock the app.' }],
   ],
   experiments: { typedRoutes: true },
