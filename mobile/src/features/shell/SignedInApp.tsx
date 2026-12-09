@@ -15,11 +15,12 @@ import { useChamaUi } from '../chamas/store';
 import { ContributionsTab } from '../contributions/ContributionsTab';
 import { GovernanceTab } from '../governance/GovernanceTab';
 import { HomeScreen } from '../home/HomeScreen';
+import type { LoansApi } from '../loans/api';
+import { LoansTab } from '../loans/LoansTab';
 import type { Deps } from '../m2/deps';
 import type { M2Api } from '../m2/m2Api';
 import { PayModal } from '../payments/PayModal';
 import { NoData, StaleNotice } from './QueryStates';
-import { TabPlaceholder } from './TabPlaceholder';
 import { type CallAuthed, useAuthedQuery } from './useAuthedQuery';
 
 export type Tab = 'home' | 'ledger' | 'loans' | 'governance';
@@ -52,12 +53,14 @@ function writeError(
 export function SignedInApp({
   api,
   m2,
+  loans,
   callAuthed,
   runWithStepUp,
   onLogout,
 }: {
   api: ChamaApi;
   m2: M2Api;
+  loans: LoansApi;
   callAuthed: CallAuthed;
   runWithStepUp: RunWithStepUp;
   onLogout: (scope: 'this_device' | 'everywhere') => Promise<void>;
@@ -167,7 +170,7 @@ export function SignedInApp({
         ) : null}
         {tab === 'ledger' ? <ContributionsTab key={current.chama_id} deps={deps} /> : null}
         {tab === 'governance' ? <GovernanceTab key={current.chama_id} deps={deps} /> : null}
-        {tab === 'loans' ? <TabPlaceholder tab={tab} role={current.role} /> : null}
+        {tab === 'loans' ? <LoansTab key={current.chama_id} deps={{ ...deps, loans }} /> : null}
         {payPrefill !== undefined ? (
           <PayModal
             visible

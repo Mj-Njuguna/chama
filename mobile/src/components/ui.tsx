@@ -1,5 +1,13 @@
-import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { ReactNode, Ref } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  type TextInputInstance,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 /** Shared, deliberately plain UI primitives. Text passed in must already be translated. */
@@ -76,6 +84,7 @@ export function TextField({
   testID,
   autoComplete,
   secure = false,
+  inputRef,
 }: {
   label: string;
   value: string;
@@ -88,11 +97,14 @@ export function TextField({
   autoComplete?: 'tel' | 'sms-otp' | 'off';
   /** Hides what is typed (the server PIN). */
   secure?: boolean;
+  /** Lets a form move focus to this field (the first invalid one after a failed submit). */
+  inputRef?: Ref<TextInputInstance>;
 }) {
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
+        ref={inputRef}
         accessibilityLabel={label}
         accessibilityHint={hint}
         value={value}

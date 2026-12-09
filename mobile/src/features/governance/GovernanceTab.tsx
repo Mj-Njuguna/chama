@@ -108,7 +108,7 @@ function PendingWaivers({ deps }: { deps: Deps }) {
   );
 }
 
-function WaiverRow({
+export function WaiverRow({
   deps,
   waiver,
   members,
