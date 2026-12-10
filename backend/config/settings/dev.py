@@ -17,6 +17,7 @@ OTP_SENDERS = {
 }
 INVITE_SENDER = "apps.notifications.invites.FakeInviteSender"
 PUSH_PROVIDER = "apps.notifications.fake.FakePushProvider"
+OUTBOUND_MESSAGES_ENABLED = True  # fakes only: nothing leaves the machine
 
 # Fake M-Pesa gateway (no network). Never in production (payments.E001).
 MPESA_GATEWAY = "apps.payments.fake.FakeMpesaGateway"

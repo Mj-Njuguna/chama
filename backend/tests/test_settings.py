@@ -18,7 +18,8 @@ _REQUIRED = {**_RINGS, "TRUSTED_PROXY_COUNT": "1"}
 
 
 def _import_prod(monkeypatch, **env: str):
-    for key in ("DJANGO_SECRET_KEY", "DJANGO_ALLOWED_HOSTS", *_REQUIRED):
+    unset = ("DJANGO_SECRET_KEY", "DJANGO_ALLOWED_HOSTS", "OUTBOUND_MESSAGES_ENABLED")
+    for key in (*unset, *_REQUIRED):
         monkeypatch.delenv(key, raising=False)
     for key, value in {**_REQUIRED, **env}.items():
         if value:
@@ -123,3 +124,13 @@ def test_prod_refuses_to_start_without_an_explicit_proxy_count(monkeypatch):
     with pytest.raises(ImproperlyConfigured, match="TRUSTED_PROXY_COUNT"):
         _import_prod(monkeypatch, **_GOOD, TRUSTED_PROXY_COUNT="")
     assert _import_prod(monkeypatch, **_GOOD, TRUSTED_PROXY_COUNT="0").TRUSTED_PROXY_COUNT == 0
+
+
+def test_prod_keeps_outbound_messages_off_by_default(monkeypatch):
+    """D-M4-16: no reminders or notifications to real users until STOP opt-out exists."""
+    assert _import_prod(monkeypatch, **_GOOD).OUTBOUND_MESSAGES_ENABLED is False
+
+
+def test_prod_turns_outbound_messages_on_only_when_explicitly_set(monkeypatch):
+    prod = _import_prod(monkeypatch, **_GOOD, OUTBOUND_MESSAGES_ENABLED="true")
+    assert prod.OUTBOUND_MESSAGES_ENABLED is True

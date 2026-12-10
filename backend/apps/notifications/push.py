@@ -16,13 +16,13 @@ whose session and device are live.
 import enum
 import re
 import uuid
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Protocol
 
 import structlog
 from django.conf import settings
-from django.utils.module_loading import import_string
+
+from apps.notifications.outbound import outbound_provider
 
 log = structlog.get_logger(__name__)
 
@@ -62,7 +62,8 @@ def send_push(
     targets: list[tuple[str, str]], kind: str, data: dict[str, uuid.UUID] | None = None
 ) -> int:
     """Send ``PushMessage(kind)`` to each ``(token_type, token)``; returns how many were accepted.
-    No provider configured (production until one is verified): nothing is sent. A failure for
+    No provider configured (production until one is verified) or outbound messages off: nothing
+    is sent. A failure for
     one token never stops the others or raises to the caller."""
     message = PushMessage(kind, data or {})
     provider = push_provider()
@@ -80,9 +81,7 @@ def send_push(
 
 
 def push_provider() -> PushProvider | None:
-    """The configured provider, or None (production configures none until one is verified)."""
-    path = settings.PUSH_PROVIDER
-    if not path:
-        return None
-    factory: Callable[[], PushProvider] = import_string(path)
-    return factory()
+    """The configured provider, or None: production configures none until one is verified, and
+    none is returned while outbound messages are off."""
+    provider: PushProvider | None = outbound_provider(settings.PUSH_PROVIDER)
+    return provider

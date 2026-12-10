@@ -5,7 +5,7 @@ from pathlib import Path
 from celery.schedules import crontab
 from django.core.exceptions import ImproperlyConfigured
 
-from core.env import env_int, env_list, env_str
+from core.env import env_bool, env_int, env_list, env_str
 from core.keys import dev_key_ring_value
 from core.logging import build_logging_config, configure_structlog
 
@@ -195,6 +195,10 @@ TRUSTED_PROXY_COUNT = env_int("TRUSTED_PROXY_COUNT", 0)
 OTP_SENDERS: dict[str, str] = {}
 # Invitation sender (dotted path). Empty: invitations are seen in the app only.
 INVITE_SENDER = ""
+# Every non-OTP outbound message (member messages, invitations, push) is held back while this is
+# off: apps.notifications.outbound is the one gate. One-time codes never depend on it. Off by
+# default, and off in production until STOP opt-out handling exists (D-M4-16).
+OUTBOUND_MESSAGES_ENABLED = env_bool("OUTBOUND_MESSAGES_ENABLED", False)
 # Member message senders per channel (dotted paths), tried WhatsApp first, SMS on undeliverable.
 # Empty: messages are recorded as skipped. WhatsApp Cloud: "apps.notifications.whatsapp.
 # WhatsAppCloudSender" plus the WHATSAPP_* values below. No SMS provider is chosen yet.

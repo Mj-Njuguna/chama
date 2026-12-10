@@ -32,6 +32,10 @@ for _ring in (
         raise ImproperlyConfigured(f"{_ring} must be set in production")
     parse_key_ring(_ring, os.environ[_ring])
 
+# Non-OTP outbound messages stay off unless explicitly enabled: there is no STOP opt-out
+# handling yet (D-M4-16). Stated here so a base default change cannot turn them on.
+OUTBOUND_MESSAGES_ENABLED = env_bool("OUTBOUND_MESSAGES_ENABLED", False)
+
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_SSL_REDIRECT = env_bool("DJANGO_SECURE_SSL_REDIRECT", True)
 SECURE_REDIRECT_EXEMPT = [r"^healthz$", r"^readyz$"]
