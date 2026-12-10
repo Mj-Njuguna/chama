@@ -169,3 +169,28 @@ class Receipt(models.Model):
 
     def __str__(self) -> str:
         return str(self.id)
+
+
+class ReceiptAllocation(models.Model):
+    """Which member a receipt recorded without one belongs to (the resolver). One per receipt,
+    append-only; the ledger posting ``alloc:receipt:<id>`` is made in the same transaction."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    chama = models.ForeignKey("organizations.Chama", on_delete=models.PROTECT, related_name="+")
+    receipt_id = models.UUIDField()
+    member_id = models.UUIDField()
+    allocated_by_member_id = models.UUIDField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.UniqueConstraint(
+                fields=["chama", "receipt_id"], name="ledger_ralloc_receipt_uniq"
+            ),
+        ]
+        indexes: ClassVar = [
+            models.Index(fields=["chama", "member_id"], name="ledger_ralloc_member_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return str(self.id)

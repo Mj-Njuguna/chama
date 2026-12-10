@@ -165,6 +165,7 @@ STATE_CONFLICTS: tuple[str, ...] = (
     "member_not_active",
     "payments_not_linked",
     "payment_already_allocated",
+    "receipt_already_allocated",
     "linking_changed",
     # fines and waivers
     "fine_not_open",

@@ -117,6 +117,7 @@ class WaiverView:
     status: str
     requested_by_member_id: uuid.UUID
     approved_by_member_id: uuid.UUID | None
+    rejected_by_member_id: uuid.UUID | None
     amount_minor: int
     created_at: datetime
     decided_at: datetime | None
@@ -131,6 +132,7 @@ def _view(w: FineWaiver) -> WaiverView:
         w.status,
         w.requested_by_member_id,
         w.approved_by_member_id,
+        w.rejected_by_member_id,
         w.amount_minor or 0,
         w.created_at,
         w.decided_at,
@@ -210,6 +212,27 @@ def approve_waiver(chama_id: uuid.UUID, waiver_id: uuid.UUID, approver: uuid.UUI
                 {"member_id": str(fine.member_id), "amount_minor": amount},
                 key=f"waiver:{waiver.id}",
             )
+    return _view(waiver)
+
+
+def reject_waiver(chama_id: uuid.UUID, waiver_id: uuid.UUID, rejecter: uuid.UUID) -> WaiverView:
+    """Reject a pending waiver. Final: the fine stays open and nothing is posted. The same
+    maker-checker rule as approval: never the requester nor the fined member."""
+    with transaction.atomic():
+        waiver = FineWaiver.objects.select_for_update().filter(id=waiver_id).first()
+        if waiver is None:
+            raise _not_found()
+        if waiver.status != WaiverStatus.PENDING:
+            raise state_conflict("waiver_decided", "This waiver was already decided.")
+        if rejecter in (waiver.requested_by_member_id, waiver.member_id):
+            raise state_conflict(
+                "same_official",
+                "A different official must decide: not the requester or the fined member.",
+            )
+        waiver.status = WaiverStatus.REJECTED
+        waiver.rejected_by_member_id = rejecter
+        waiver.decided_at = timezone.now()
+        waiver.save(update_fields=["status", "rejected_by_member_id", "decided_at"])
     return _view(waiver)
 
 

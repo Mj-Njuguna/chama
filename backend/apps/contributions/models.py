@@ -201,6 +201,7 @@ class Allocation(models.Model):
 class WaiverStatus(models.TextChoices):
     PENDING = "pending"
     APPROVED = "approved"
+    REJECTED = "rejected"  # final: the fine stays open; a new request may follow
 
 
 class FineWaiver(models.Model):
@@ -211,6 +212,7 @@ class FineWaiver(models.Model):
     reason = models.CharField(max_length=200)
     requested_by_member_id = models.UUIDField()
     approved_by_member_id = models.UUIDField(null=True, blank=True)
+    rejected_by_member_id = models.UUIDField(null=True, blank=True)
     status = models.CharField(
         max_length=8, choices=WaiverStatus.choices, default=WaiverStatus.PENDING
     )
@@ -232,6 +234,36 @@ class FineWaiver(models.Model):
                     & ~models.Q(approved_by_member_id=models.F("member_id"))
                 ),
                 name="contrib_waiver_two_people",
+            ),
+            # The same rule for a rejection: the requester cannot reject (withdraw) it alone.
+            models.CheckConstraint(
+                condition=models.Q(rejected_by_member_id__isnull=True)
+                | (
+                    ~models.Q(rejected_by_member_id=models.F("requested_by_member_id"))
+                    & ~models.Q(rejected_by_member_id=models.F("member_id"))
+                ),
+                name="contrib_waiver_two_people_reject",
+            ),
+            # Each status carries exactly its decider.
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        status="pending",
+                        approved_by_member_id__isnull=True,
+                        rejected_by_member_id__isnull=True,
+                    )
+                    | models.Q(
+                        status="approved",
+                        approved_by_member_id__isnull=False,
+                        rejected_by_member_id__isnull=True,
+                    )
+                    | models.Q(
+                        status="rejected",
+                        rejected_by_member_id__isnull=False,
+                        approved_by_member_id__isnull=True,
+                    )
+                ),
+                name="contrib_waiver_decider",
             ),
             models.UniqueConstraint(
                 fields=["chama", "obligation_id"],

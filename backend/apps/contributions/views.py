@@ -12,7 +12,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.contributions.fines import approve_waiver, request_waiver, waivers
+from apps.contributions.fines import approve_waiver, reject_waiver, request_waiver, waivers
 from apps.contributions.models import ObligationKind, ObligationStatus, WaiverStatus
 from apps.contributions.summaries import collection_rows, current_cycle, obligations_for
 from apps.ledger.services import LedgerAccount, cash_balance, cash_transactions
@@ -279,6 +279,7 @@ class WaiverSerializer(serializers.Serializer[Any]):
     status = serializers.ChoiceField(choices=WaiverStatus.choices)
     requested_by_member_id = serializers.UUIDField()
     approved_by_member_id = serializers.UUIDField(allow_null=True)
+    rejected_by_member_id = serializers.UUIDField(allow_null=True)
     amount_minor = serializers.IntegerField(help_text="The fine's open balance to waive.")
     created_at = serializers.DateTimeField()
     decided_at = serializers.DateTimeField(allow_null=True)
@@ -336,6 +337,28 @@ class WaiverApproveView(APIView):
     )
     def post(self, request: Request, waiver_id: uuid.UUID) -> Response:
         waiver = approve_waiver(_chama(request), waiver_id, _me(request))
+        return Response(WaiverSerializer(asdict(waiver)).data)
+
+
+class WaiverRejectView(APIView):
+    """Reject a pending waiver (a different official than the requester, fresh PIN). Final."""
+
+    def get_permissions(self) -> list[Any]:
+        return [RequiresAction.for_(Action.WAIVE_FINE)()]
+
+    @extend_schema(
+        operation_id="chama_waiver_reject",
+        request=None,
+        responses={
+            200: WaiverSerializer,
+            401: _UNAUTHORIZED,
+            403: _DENIED,
+            404: _NO_CHAMA,
+            409: _CONFLICT,
+        },
+    )
+    def post(self, request: Request, waiver_id: uuid.UUID) -> Response:
+        waiver = reject_waiver(_chama(request), waiver_id, _me(request))
         return Response(WaiverSerializer(asdict(waiver)).data)
 
 

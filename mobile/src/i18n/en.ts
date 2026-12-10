@@ -389,6 +389,9 @@ export const en = {
   'resolver.assign': 'Assign to {name}',
   'resolver.assigned': 'Payment assigned.',
   'resolver.reason': 'Needed to assign a payment',
+  'resolver.receipts': 'Receipts recorded without a member',
+  'resolver.receiptAssigned': 'Receipt assigned.',
+  'resolver.recordedOn': 'Recorded {date}',
 
   // Phase 2: fines and waivers
   'waiver.request': 'Ask to waive this fine',
@@ -398,8 +401,10 @@ export const en = {
   'waiver.pending': 'Fine waivers waiting',
   'waiver.none': 'No fine waivers waiting.',
   'waiver.approve': 'Approve waiver',
-  'waiver.yours': 'You asked for this one. Another official must approve it.',
+  'waiver.yours': 'You asked for this one. Another official must approve or reject it.',
   'waiver.approved': 'Waiver approved.',
+  'waiver.reject': 'Reject waiver',
+  'waiver.rejected': 'Waiver rejected. The fine stays on the member’s account.',
   'waiver.reasonStepUp': 'Needed to change a member’s fines',
   'member.obligations': '{name}: what they owe',
 

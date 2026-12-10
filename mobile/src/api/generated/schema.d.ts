@@ -1050,6 +1050,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/chama/receipts/{receipt_id}/allocate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Assign a receipt recorded without a member (officials, fresh PIN). */
+        post: operations["chama_receipt_allocate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chama/receipts/unallocated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Receipts recorded without a member, waiting for the resolver (officials), oldest first. */
+        get: operations["chama_receipts_unallocated"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/chama/security-events": {
         parameters: {
             query?: never;
@@ -1109,6 +1143,23 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["chama_waiver_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chama/waivers/{waiver_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Reject a pending waiver (a different official than the requester, fresh PIN). Final. */
+        post: operations["chama_waiver_reject"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1592,6 +1643,7 @@ export interface components {
              *     * `member_not_active` - member_not_active
              *     * `payments_not_linked` - payments_not_linked
              *     * `payment_already_allocated` - payment_already_allocated
+             *     * `receipt_already_allocated` - receipt_already_allocated
              *     * `linking_changed` - linking_changed
              *     * `fine_not_open` - fine_not_open
              *     * `waiver_pending` - waiver_pending
@@ -1644,6 +1696,7 @@ export interface components {
          *     * `member_not_active` - member_not_active
          *     * `payments_not_linked` - payments_not_linked
          *     * `payment_already_allocated` - payment_already_allocated
+         *     * `receipt_already_allocated` - receipt_already_allocated
          *     * `linking_changed` - linking_changed
          *     * `fine_not_open` - fine_not_open
          *     * `waiver_pending` - waiver_pending
@@ -1665,7 +1718,7 @@ export interface components {
          *     * `policy_version_changed` - policy_version_changed
          * @enum {string}
          */
-        ErrorReasonEnum: "invalid_format" | "invalid_number" | "country_not_allowed" | "not_mobile" | "not_six_digits" | "repeated" | "sequence" | "phone_digits" | "duplicate_receipt" | "member_not_active" | "payments_not_linked" | "payment_already_allocated" | "linking_changed" | "fine_not_open" | "waiver_pending" | "waiver_decided" | "same_official" | "illegal_transition" | "loan_changed" | "not_borrower" | "borrower_cannot_approve" | "guarantor_cannot_approve" | "already_signed_other_step" | "not_step_holder" | "no_eligible_approver" | "not_eligible" | "pledge_not_open" | "code_not_for_this_pledge" | "insufficient_free_savings" | "recheck_failed" | "policy_version_changed";
+        ErrorReasonEnum: "invalid_format" | "invalid_number" | "country_not_allowed" | "not_mobile" | "not_six_digits" | "repeated" | "sequence" | "phone_digits" | "duplicate_receipt" | "member_not_active" | "payments_not_linked" | "payment_already_allocated" | "receipt_already_allocated" | "linking_changed" | "fine_not_open" | "waiver_pending" | "waiver_decided" | "same_official" | "illegal_transition" | "loan_changed" | "not_borrower" | "borrower_cannot_approve" | "guarantor_cannot_approve" | "already_signed_other_step" | "not_step_holder" | "no_eligible_approver" | "not_eligible" | "pledge_not_open" | "code_not_for_this_pledge" | "insufficient_free_savings" | "recheck_failed" | "policy_version_changed";
         FeedEvent: {
             /** Format: uuid */
             event_id: string;
@@ -2342,6 +2395,10 @@ export interface components {
             expected_version?: number;
             reason: string;
         };
+        ReceiptAllocateInRequest: {
+            /** Format: uuid */
+            member_id: string;
+        };
         /**
          * @description * `bank` - Bank
          *     * `mpesa` - Mpesa
@@ -2384,6 +2441,12 @@ export interface components {
             recorded_by_member_id: string;
             /** Format: date-time */
             created_at: string;
+            status: components["schemas"]["PaymentStateEnum"];
+            /**
+             * Format: uuid
+             * @description The official who assigned it in the resolver, if one did.
+             */
+            allocated_by_member_id: string | null;
         };
         RefreshRequest: {
             refresh_token: string;
@@ -2609,6 +2672,8 @@ export interface components {
             requested_by_member_id: string;
             /** Format: uuid */
             approved_by_member_id: string | null;
+            /** Format: uuid */
+            rejected_by_member_id: string | null;
             /** @description The fine's open balance to waive. */
             amount_minor: number;
             /** Format: date-time */
@@ -2625,9 +2690,10 @@ export interface components {
         /**
          * @description * `pending` - Pending
          *     * `approved` - Approved
+         *     * `rejected` - Rejected
          * @enum {string}
          */
-        WaiverStatusEnum: "pending" | "approved";
+        WaiverStatusEnum: "pending" | "approved" | "rejected";
     };
     responses: never;
     parameters: never;
@@ -6137,6 +6203,122 @@ export interface operations {
             };
         };
     };
+    chama_receipt_allocate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                receipt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiptAllocateInRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptOut"];
+                };
+            };
+            /** @description validation_error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_authenticated, invalid_token, token_expired, session_revoked, session_expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description permission_denied, step_up_required, pin_not_set, chama_frozen, cooling_off */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found, chama_not_available */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description state_conflict: receipt_already_allocated, member_not_active */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_receipts_unallocated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptList"];
+                };
+            };
+            /** @description not_authenticated, invalid_token, token_expired, session_revoked, session_expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description permission_denied, step_up_required, pin_not_set, chama_frozen, cooling_off */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     chama_security_events: {
         parameters: {
             query?: never;
@@ -6226,7 +6408,7 @@ export interface operations {
     chama_waivers: {
         parameters: {
             query?: {
-                status?: "approved" | "pending";
+                status?: "approved" | "pending" | "rejected";
             };
             header?: never;
             path?: never;
@@ -6272,6 +6454,63 @@ export interface operations {
         };
     };
     chama_waiver_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                waiver_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Waiver"];
+                };
+            };
+            /** @description not_authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description permission_denied, step_up_required, pin_not_set, chama_frozen */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available, not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description state_conflict: fine_not_open, waiver_pending, waiver_decided, same_official */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_waiver_reject: {
         parameters: {
             query?: never;
             header?: never;

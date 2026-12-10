@@ -6,9 +6,10 @@ import { Button, LinkButton } from '../../components/ui';
 import { type MessageKey, t } from '../../i18n';
 import { formatKes } from '../../lib/money';
 import { formatDayMonth } from '../../lib/nairobiTime';
-import { Toggle } from '../../ui';
+import { Button as UiButton, Toggle } from '../../ui';
 import { Card, SectionLabel } from '../app/kit';
 import { c, CONTENT_BOTTOM } from '../app/theme';
+import { space } from '../../theme';
 import { isOfficial, type Member } from '../chamas/chamaApi';
 import { LineItem } from '../contributions/rows';
 import { type Deps, writeFailure } from '../m2/deps';
@@ -127,14 +128,17 @@ export function WaiverRow({
   // Maker-checker: the official who asked may not approve. The server enforces this too.
   const requestedByMe = myMembershipId !== null && waiver.requested_by_member_id === myMembershipId;
 
-  async function approve(): Promise<void> {
+  // Approve and reject both need a fresh PIN; a rejection is final and posts nothing.
+  async function decide(decision: 'approve' | 'reject'): Promise<void> {
     setBusy(true);
-    const result = await deps.runWithStepUp(deps.m2.approveWaiver(waiver.waiver_id), {
-      reason: 'waiver.reasonStepUp',
-    });
+    const call =
+      decision === 'approve'
+        ? deps.m2.approveWaiver(waiver.waiver_id)
+        : deps.m2.rejectWaiver(waiver.waiver_id);
+    const result = await deps.runWithStepUp(call, { reason: 'waiver.reasonStepUp' });
     setBusy(false);
     if (result.ok) {
-      setMessage({ text: t('waiver.approved'), ok: true });
+      setMessage({ text: t(decision === 'approve' ? 'waiver.approved' : 'waiver.rejected'), ok: true });
       void queryClient.invalidateQueries();
       return;
     }
@@ -152,7 +156,15 @@ export function WaiverRow({
       ) : requestedByMe ? (
         <Text style={styles.note}>{t('waiver.yours')}</Text>
       ) : (
-        <Button label={t('waiver.approve')} busy={busy} onPress={() => void approve()} />
+        <View style={styles.decide}>
+          <Button label={t('waiver.approve')} busy={busy} onPress={() => void decide('approve')} />
+          <UiButton
+            variant="secondary"
+            label={t('waiver.reject')}
+            disabled={busy}
+            onPress={() => void decide('reject')}
+          />
+        </View>
       )}
     </View>
   );
@@ -218,4 +230,5 @@ const styles = StyleSheet.create({
   note: { fontSize: 13, color: c.muted },
   error: { fontSize: 14, color: c.alertText },
   waiver: { gap: 8, paddingBottom: 8 },
+  decide: { gap: space.sm },
 });

@@ -30,6 +30,8 @@ const saved: ReceiptOut = {
   note: '',
   recorded_by_member_id: '55555555-5555-5555-5555-555555555555',
   created_at: '2026-11-26T09:00:00Z',
+  status: 'allocated',
+  allocated_by_member_id: null,
 };
 
 /** The server asks for a fresh PIN on the first try, then accepts. */

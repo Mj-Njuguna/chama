@@ -8,6 +8,7 @@ export type StkRequest = M2Schemas['StkRequest'];
 export type StkStatus = M2Schemas['StkStatusEnum'];
 export type Payment = M2Schemas['Payment'];
 export type UnallocatedPayment = M2Schemas['UnallocatedPayment'];
+export type Receipt = M2Schemas['ReceiptOut'];
 export type Cycle = M2Schemas['Cycle'];
 export type Obligation = M2Schemas['Obligation'];
 export type Collection = M2Schemas['Collection'];
@@ -29,6 +30,8 @@ export type M2Api = {
   readonly payments: (mine: boolean) => AuthedCall<{ payments: Payment[] }>;
   readonly unallocated: AuthedCall<{ payments: UnallocatedPayment[] }>;
   readonly allocate: (paymentId: string, memberId: string) => AuthedCall<Payment>;
+  readonly unallocatedReceipts: AuthedCall<{ receipts: Receipt[] }>;
+  readonly allocateReceipt: (receiptId: string, memberId: string) => AuthedCall<Receipt>;
   readonly currentCycle: AuthedCall<Cycle>;
   readonly obligations: (member: string) => AuthedCall<{ obligations: Obligation[] }>;
   readonly collection: AuthedCall<Collection>;
@@ -37,6 +40,7 @@ export type M2Api = {
   readonly requestWaiver: (obligationId: string, reason: string) => AuthedCall<Waiver>;
   readonly pendingWaivers: AuthedCall<{ waivers: Waiver[] }>;
   readonly approveWaiver: (waiverId: string) => AuthedCall<Waiver>;
+  readonly rejectWaiver: (waiverId: string) => AuthedCall<Waiver>;
   readonly feed: (cursor: string | null) => AuthedCall<FeedPage>;
   readonly membership: AuthedCall<MembershipPreferences>;
   readonly setScheduledStk: (optIn: boolean) => AuthedCall<MembershipPreferences>;
@@ -76,6 +80,16 @@ export function createM2Api(client: M2Client): M2Api {
           body: { member_id: memberId },
         }),
       ),
+    unallocatedReceipts: (token) =>
+      runCall(() => client.GET('/api/v1/chama/receipts/unallocated', { headers: bearer(token) })),
+    allocateReceipt: (receiptId, memberId) => (token) =>
+      runCall(() =>
+        client.POST('/api/v1/chama/receipts/{receipt_id}/allocate', {
+          headers: bearer(token),
+          params: { path: { receipt_id: receiptId } },
+          body: { member_id: memberId },
+        }),
+      ),
     currentCycle: (token) =>
       runCall(() => client.GET('/api/v1/chama/cycles/current', { headers: bearer(token) })),
     obligations: (member) => (token) =>
@@ -103,6 +117,13 @@ export function createM2Api(client: M2Client): M2Api {
     approveWaiver: (waiverId) => (token) =>
       runCall(() =>
         client.POST('/api/v1/chama/waivers/{waiver_id}/approve', {
+          headers: bearer(token),
+          params: { path: { waiver_id: waiverId } },
+        }),
+      ),
+    rejectWaiver: (waiverId) => (token) =>
+      runCall(() =>
+        client.POST('/api/v1/chama/waivers/{waiver_id}/reject', {
           headers: bearer(token),
           params: { path: { waiver_id: waiverId } },
         }),
