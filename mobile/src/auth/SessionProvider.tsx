@@ -15,7 +15,14 @@ import { CHECKING, type Setup, setupFromMe, setupUnreadable } from '../features/
 import type { ConsentChannel } from './consentChannel';
 import { IdleTracker } from './idle';
 import type { MonotonicClock } from './monotonicClock';
-import type { LoginResult, OfflineUnlockOutcome, PinUnlockOutcome, Session } from './session';
+import { t } from '../i18n';
+import type {
+  BiometricUnlockOutcome,
+  LoginResult,
+  OfflineUnlockOutcome,
+  PinUnlockOutcome,
+  Session,
+} from './session';
 import type { Me, SessionApi } from './sessionApi';
 import type { SignedOutReason } from './signedOut';
 import type { SignedOutChannel } from './signedOutChannel';
@@ -55,6 +62,10 @@ export type SessionActions = {
   signInWithCode(): Promise<void>;
   /** "Set a screen lock" screen: check again. */
   retryScreenLock(): Promise<void>;
+  /** Biometric unlock (opted in): reading the hardware-bound key is the check. */
+  unlockWithBiometric(): Promise<BiometricUnlockOutcome>;
+  /** The one-time biometric offer after the PIN is set is done (either answer). */
+  finishBiometricOffer(): Promise<void>;
   lock(): Promise<void>;
   logout(scope: 'this_device' | 'everywhere'): Promise<void>;
   /** The first server PIN was set (PUT /auth/pin answered 204 or pin_already_set). */
@@ -68,6 +79,8 @@ type SessionContextValue = SessionActions & {
   readonly session: Session;
   /** Signed in with the device passcode while offline: sensitive actions need a connection and the PIN. */
   readonly offlineUnlocked: boolean;
+  /** Show the one-time "unlock with fingerprint?" offer (after the PIN was set). */
+  readonly offerBiometric: boolean;
 };
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -104,6 +117,7 @@ export function SessionProvider({
   children: ReactNode;
 }) {
   const [state, setState] = useState<AuthState>({ status: 'starting' });
+  const [offerBiometric, setOfferBiometric] = useState(false);
   const [tracker] = useState(() => idle ?? new IdleTracker());
   const stateRef = useRef(state);
   useEffect(() => {
@@ -191,6 +205,7 @@ export function SessionProvider({
       state,
       session,
       offlineUnlocked: state.status === 'signed_in' && session.isOfflineUnlocked(),
+      offerBiometric: state.status === 'signed_in' && offerBiometric,
       lock,
       async completeLogin(login) {
         const result = await session.completeLogin(login, login.user.id);
@@ -229,10 +244,25 @@ export function SessionProvider({
       async retryScreenLock() {
         if (await session.hasScreenLock()) setState({ status: 'locked', notice: null });
       },
+      async unlockWithBiometric() {
+        const result = await session.unlockWithBiometric(t('unlock.biometric.prompt'));
+        if (result.kind === 'ok') signedIn();
+        if (result.kind === 'no_screen_lock') setState({ status: 'no_screen_lock' });
+        if (result.kind === 'signed_out') {
+          setState((prev) => (prev.status === 'signed_out' ? prev : { status: 'signed_out', reason: null }));
+        }
+        return result;
+      },
+      async finishBiometricOffer() {
+        await session.markBiometricOffered();
+        setOfferBiometric(false);
+      },
       pinSet() {
         setState((prev) =>
           prev.status === 'signed_in' ? { ...prev, setup: { ...prev.setup, pin: 'set' } } : prev,
         );
+        // Offered once, only where strong biometrics are enrolled.
+        void session.shouldOfferBiometric().then(setOfferBiometric);
       },
       applyMe(me) {
         setState((prev) =>
@@ -247,7 +277,7 @@ export function SessionProvider({
         await session.logout();
       },
     }),
-    [state, session, sessionApi, lock, loadSummary, signedIn],
+    [state, session, sessionApi, lock, loadSummary, signedIn, offerBiometric],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

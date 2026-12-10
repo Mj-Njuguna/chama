@@ -1,5 +1,6 @@
 import type { Schemas } from '../api/client';
 import type { ApiError } from '../api/errors';
+import type { BiometricUnlock } from './biometricKey';
 import { type DeviceIdentityStore, ensureInstallationId } from './deviceIdentity';
 import type { InstallMarker } from './firstRun';
 import type { SignedOutReason } from './signedOut';
@@ -21,6 +22,8 @@ export type SessionDeps = {
   readonly requests?: { abort(): void };
   /** First launch after a (re)install: stale credentials are wiped (see firstRun.ts). */
   readonly installMarker?: InstallMarker;
+  /** Opt-in biometric unlock key (biometricKey.ts). */
+  readonly biometric?: BiometricUnlock;
   readonly newInstallationId: () => string;
   /** Called after every wipe that should show the login screen. */
   readonly onSignedOut: (reason: SignedOutReason) => void;
@@ -50,6 +53,16 @@ export type PinUnlockOutcome =
 
 /** Offline-only unlock with the device screen lock. */
 export type OfflineUnlockOutcome = UnlockOutcome | { readonly kind: 'online' };
+
+/** Biometric unlock (opted in). */
+export type BiometricUnlockOutcome =
+  | { readonly kind: 'ok' }
+  | { readonly kind: 'signed_out' }
+  | { readonly kind: 'no_screen_lock' }
+  /** Cancelled or not matched: counts toward the 3 tries (on the phone only). */
+  | { readonly kind: 'failed' }
+  /** The key is gone (biometrics changed or removed): the setting was turned off. */
+  | { readonly kind: 'invalidated' };
 
 const TERMINAL_ON_UNLOCK = new Set<string>([
   'refresh_reused',
@@ -121,6 +134,7 @@ export class Session {
     if (marker !== undefined && !(await marker.isSet())) {
       await this.deps.vault.wipe();
       await this.deps.identity.clear('all');
+      await this.deps.biometric?.disable();
       await marker.set();
     }
     return this.hasStoredSession();
@@ -160,7 +174,7 @@ export class Session {
       await this.deps.vault.wipe();
       return { kind: 'signed_out' };
     }
-    if (!(await this.deps.vault.hasScreenLock())) return { kind: 'no_screen_lock' };
+    if (!(await this.deps.vault.hasScreenLock())) return this.screenLockRemoved();
     const peeked = await this.deps.vault.peek(binding);
     if (peeked.kind === 'empty') {
       await this.deps.identity.clear('user');
@@ -206,7 +220,79 @@ export class Session {
     this.offlineMode = true; // before startSession, so no refresh can slip out
     const outcome = await this.unlockWithDevicePrompt();
     if (outcome.kind !== 'ok') this.offlineMode = false;
+    if (outcome.kind === 'no_screen_lock') return this.screenLockRemoved();
     return outcome;
+  }
+
+  /** Opted in to biometric unlock on this device? */
+  async biometricEnabled(): Promise<boolean> {
+    return (await this.deps.biometric?.isEnabled()) ?? false;
+  }
+
+  /** Strong biometrics usable here (otherwise the opt-in is never shown). */
+  async biometricAvailable(): Promise<boolean> {
+    return (await this.deps.biometric?.available()) ?? false;
+  }
+
+  /** The one-time offer after the PIN is set: only with strong biometrics, never twice. */
+  async shouldOfferBiometric(): Promise<boolean> {
+    const bio = this.deps.biometric;
+    if (bio === undefined || (await bio.wasOffered()) || (await bio.isEnabled())) return false;
+    return bio.available();
+  }
+
+  async markBiometricOffered(): Promise<void> {
+    await this.deps.biometric?.markOffered();
+  }
+
+  /**
+   * Turn biometric unlock on. The caller has just had the PIN checked by the server
+   * (POST /auth/step-up/pin); this stores the key and reads it once.
+   */
+  async enableBiometric(prompt: string): Promise<'ok' | 'failed' | 'unavailable'> {
+    return this.deps.biometric?.enable(prompt) ?? 'unavailable';
+  }
+
+  /** Turn biometric unlock off: the key is deleted. */
+  async disableBiometric(): Promise<void> {
+    await this.deps.biometric?.disable();
+  }
+
+  /**
+   * Biometric unlock: reading the key IS the biometric check (hardware-enforced on the app's
+   * unlock path). Then the stored token is loaded without another prompt; the first API call
+   * refreshes as usual. Failures are counted by the caller, on the phone only.
+   */
+  async unlockWithBiometric(prompt: string): Promise<BiometricUnlockOutcome> {
+    const bio = this.deps.biometric;
+    if (bio === undefined || !(await bio.isEnabled())) return { kind: 'invalidated' };
+    if (this.locking !== null) await this.locking;
+    const binding = await this.storedBinding();
+    if (binding === null) {
+      await this.deps.vault.wipe();
+      return { kind: 'signed_out' };
+    }
+    if (!(await this.deps.vault.hasScreenLock())) return this.screenLockRemoved();
+    const read = await bio.read(prompt);
+    if (read.kind === 'invalidated') {
+      await bio.disable();
+      return { kind: 'invalidated' };
+    }
+    if (read.kind === 'failed') return { kind: 'failed' };
+    const opened = await this.deps.vault.open(binding);
+    if (opened === 'empty') {
+      await this.deps.identity.clear('user');
+      return { kind: 'signed_out' };
+    }
+    const loaded = opened === 'ok' ? await this.deps.vault.load() : null;
+    if (loaded?.kind !== 'ok') {
+      await this.wipeTerminal('unreadable_credentials');
+      return { kind: 'signed_out' };
+    }
+    this.binding = binding;
+    this.offlineMode = false;
+    this.tokens.startSession({ refreshToken: loaded.refreshToken, accessToken: null });
+    return { kind: 'ok' };
   }
 
   /** Is there a stored session to unlock (cold start: unlock screen vs login)? */
@@ -277,8 +363,15 @@ export class Session {
     this.binding = null;
     this.offlineMode = false;
     await this.deps.vault.wipe();
+    await this.deps.biometric?.disable();
     await this.deps.identity.clear('user');
     this.deps.onSignedOut('user_logout');
+  }
+
+  /** The phone's screen lock is gone: biometrics off and the key deleted; ask for a lock again. */
+  private async screenLockRemoved(): Promise<{ readonly kind: 'no_screen_lock' }> {
+    await this.deps.biometric?.disable();
+    return { kind: 'no_screen_lock' };
   }
 
   private async storedBinding(): Promise<VaultBinding | null> {
@@ -311,6 +404,7 @@ export class Session {
     this.binding = null;
     this.offlineMode = false;
     await this.deps.vault.wipe();
+    await this.deps.biometric?.disable(); // any session end, the 90-day cap included
     await this.deps.identity.clear('all');
     this.deps.onSignedOut(reason);
   }

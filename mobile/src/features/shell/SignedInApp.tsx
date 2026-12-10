@@ -24,6 +24,7 @@ import type { M2Api } from '../m2/m2Api';
 import { NameScreen } from '../onboarding/NameScreen';
 import type { Me } from '../onboarding/onboardingApi';
 import { PayModal } from '../payments/PayModal';
+import { useBiometricSetting } from '../profile/useBiometricSetting';
 import { ProfileScreen } from '../profile/ProfileScreen';
 import { NoData, StaleNotice } from './QueryStates';
 import { type Overlay, shellRoute } from './shellRoute';
@@ -102,6 +103,7 @@ export function SignedInApp({
 }) {
   const offlineNotice = offlineUnlocked ? t('offlineUnlocked.notice') : undefined;
   const queryClient = useQueryClient();
+  const biometric = useBiometricSetting();
   const me = useAuthedQuery(['me'], api.me, callAuthed);
   const activeChamaId = useChamaUi((s) => s.activeChamaId);
   const setActiveChama = useChamaUi((s) => s.setActiveChama);
@@ -221,6 +223,7 @@ export function SignedInApp({
         onChangeName={() => setOverlay('changeName')}
         onSignOut={() => void onLogout('this_device')}
         onClose={() => setOverlay('none')}
+        biometric={biometric}
       />
     );
   }

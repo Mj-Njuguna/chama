@@ -1,5 +1,9 @@
+import { StyleSheet, View } from 'react-native';
+
 import { t } from '../../i18n';
-import { Button, Heading, ListGroup, ListRow, Pill, Screen } from '../../ui';
+import { space } from '../../theme';
+import { Banner, Button, Card, Heading, ListGroup, ListRow, Pill, Screen, Text, Toggle } from '../../ui';
+import type { BiometricSetting } from './useBiometricSetting';
 
 /**
  * The signed-in person: name and phone, pending invitations and sign out. Reached from the
@@ -13,6 +17,7 @@ export function ProfileScreen({
   onChangeName,
   onSignOut,
   onClose,
+  biometric = null,
 }: {
   name: string | null;
   phone: string;
@@ -21,6 +26,8 @@ export function ProfileScreen({
   onChangeName: () => void;
   onSignOut: () => void;
   onClose: () => void;
+  /** Fingerprint and face unlock; `null` hides it (no strong biometrics on this phone). */
+  biometric?: BiometricSetting | null;
 }) {
   return (
     <Screen testID="profile" footer={<Button variant="quiet" label={t('common.back')} onPress={onClose} />}>
@@ -51,7 +58,32 @@ export function ProfileScreen({
           last
         />
       </ListGroup>
+      {biometric === null ? null : (
+        <Card testID="profile-biometric">
+          <View style={styles.row}>
+            <View style={styles.flex}>
+              <Text variant="bodyStrong">{t('profile.biometric')}</Text>
+              <Text variant="small" tone="secondary">
+                {t('profile.biometric.hint')}
+              </Text>
+            </View>
+            <Toggle
+              label={t('profile.biometric')}
+              value={biometric.enabled}
+              onValueChange={biometric.onChange}
+              disabled={biometric.busy}
+              testID="profile-biometric-switch"
+            />
+          </View>
+          {biometric.error === null ? null : <Banner tone="error" message={biometric.error} />}
+        </Card>
+      )}
       <Button variant="destructive" icon="logout" label={t('auth.logout')} onPress={onSignOut} />
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  flex: { flex: 1 },
+});

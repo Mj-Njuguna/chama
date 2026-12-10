@@ -50,7 +50,7 @@ export function createAppServices(
   const client = createApiClient(apiBaseUrl, fetchImpl);
   const signedOut = createSignedOutChannel();
   const consentRequired = createConsentChannel();
-  const { vault, identity, clock, installMarker } = storage;
+  const { vault, identity, clock, installMarker, biometric } = storage;
   const session = new Session({
     vault,
     identity,
@@ -59,6 +59,7 @@ export function createAppServices(
     probe: makeReachabilityProbe(apiBaseUrl),
     requests,
     installMarker,
+    biometric,
     newInstallationId: () => newInstallationId(),
     onSignedOut: signedOut.emit,
     onConsentRequired: consentRequired.emit,

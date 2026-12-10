@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import type { ApiError } from '../../../api/errors';
-import type { OfflineUnlockOutcome, PinUnlockOutcome } from '../../../auth/session';
+import type { BiometricUnlockOutcome, OfflineUnlockOutcome, PinUnlockOutcome } from '../../../auth/session';
 import { UnlockScreen } from '../UnlockScreen';
 
 const metrics = {
@@ -105,5 +105,64 @@ describe('UnlockScreen', () => {
   it('after an offline unlock, coming back online explains why the PIN is needed', async () => {
     await renderScreen({ backOnline: true });
     expect(await screen.findByText('You are back online. Enter your PIN to continue.')).toBeTruthy();
+  });
+});
+
+describe('UnlockScreen with biometrics on', () => {
+  async function renderBio(answers: BiometricUnlockOutcome['kind'][], online = true) {
+    const unlockWithBiometric = jest.fn(async (): Promise<BiometricUnlockOutcome> => ({
+      kind: answers.shift() ?? 'ok',
+    }));
+    const props = {
+      backOnline: false,
+      reachable: jest.fn(async () => online),
+      unlockWithPin: jest.fn(async (): Promise<PinUnlockOutcome> => ({ kind: 'ok' })),
+      unlockOffline: jest.fn(async (): Promise<OfflineUnlockOutcome> => ({ kind: 'ok' })),
+      signInWithCode: jest.fn(async () => undefined),
+      biometricEnabled: async () => true,
+      unlockWithBiometric,
+    };
+    await render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <UnlockScreen {...props} />
+      </SafeAreaProvider>,
+    );
+    return props;
+  }
+
+  it('tries biometrics first, once, on arrival', async () => {
+    const props = await renderBio(['failed']);
+    expect(await screen.findByTestId('unlock-biometric')).toBeTruthy();
+    expect(props.unlockWithBiometric).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Not recognised. Tries left: 2.')).toBeTruthy();
+    expect(props.reachable).not.toHaveBeenCalled();
+  });
+
+  it('after 3 failures or cancels, online: the PIN', async () => {
+    const props = await renderBio(['failed', 'failed', 'failed']);
+    await screen.findByTestId('unlock-biometric');
+    await fireEvent.press(screen.getByTestId('unlock-use-biometric'));
+    await fireEvent.press(screen.getByTestId('unlock-use-biometric'));
+    expect(await screen.findByTestId('unlock')).toBeTruthy();
+    expect(screen.getByText('Fingerprint or face did not work. Enter your PIN instead.')).toBeTruthy();
+    expect(props.unlockWithBiometric).toHaveBeenCalledTimes(3);
+    expect(screen.queryByTestId('unlock-use-screen-lock')).toBeNull();
+  });
+
+  it('after 3 failures, offline: the phone screen lock (offline only)', async () => {
+    await renderBio(['failed', 'failed', 'failed'], false);
+    await screen.findByTestId('unlock-biometric');
+    await fireEvent.press(screen.getByTestId('unlock-use-biometric'));
+    await fireEvent.press(screen.getByTestId('unlock-use-biometric'));
+    expect(await screen.findByTestId('unlock-offline')).toBeTruthy();
+    expect(screen.getByTestId('unlock-use-screen-lock')).toBeTruthy();
+  });
+
+  it('an invalidated key says the setting was turned off and goes to the PIN', async () => {
+    await renderBio(['invalidated']);
+    expect(await screen.findByTestId('unlock')).toBeTruthy();
+    expect(
+      screen.getByText(/was turned off because the fingerprints or faces on this phone changed/),
+    ).toBeTruthy();
   });
 });
