@@ -33,6 +33,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     './plugins/withDataExtractionRules',
     // Launch screen on Graphite with the placeholder mark (no extra dependency).
     './plugins/withBrandSplash',
+    // Blank app-switcher preview (Android 13+ API; FLAG_SECURE while paused before that).
+    './plugins/withSecureRecents',
     ['expo-local-authentication', { faceIDPermission: 'Allow Chama to use Face ID to unlock the app.' }],
   ],
   experiments: { typedRoutes: true },

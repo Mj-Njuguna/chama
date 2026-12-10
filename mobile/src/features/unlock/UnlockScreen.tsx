@@ -1,41 +1,199 @@
 import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
+import type { OfflineUnlockOutcome, PinUnlockOutcome } from '../../auth/session';
+import { PIN_LENGTH } from '../../auth/StepUpPrompt';
 import { t } from '../../i18n';
-import { Button, Heading, HeroIcon, Screen, Text } from '../../ui';
+import { useCountdown } from '../../lib/useCountdown';
+import { space } from '../../theme';
+import { Banner, Button, Heading, HeroIcon, Keypad, Loading, PinDots, Screen, Text } from '../../ui';
+import { formatWait } from '../login/messages';
+import { unlockErrorView } from './unlockMessages';
+
+type Mode = 'checking' | 'pin' | 'offline';
+type Notice = { readonly tone: 'error' | 'info' | 'offline'; readonly message: string };
 
 /**
- * S2 Unlock. Shows the system prompt (biometrics or screen lock) once on arrival; after a cancel
- * the app stays here, locked, with a button to try again. Never renders signed-in content.
+ * S2 Unlock.
+ *
+ * - Online: the server PIN (POST /auth/unlock). The app never checks the PIN itself. After a
+ *   lockout, or when the server wants a code, it offers "Sign in with a code".
+ * - Offline (a failed or timed-out request, never a server error): "You're offline" and the
+ *   phone's screen lock as an offline-only unlock. Never offered while the server answers.
+ *
+ * Never renders signed-in content. The PIN is never shown, stored or logged.
  */
-export function UnlockScreen({ cancelled, onUnlock }: { cancelled: boolean; onUnlock: () => Promise<void> }) {
+export function UnlockScreen({
+  backOnline,
+  reachable,
+  unlockWithPin,
+  unlockOffline,
+  signInWithCode,
+}: {
+  /** Locked because the server is reachable again after an offline passcode unlock. */
+  backOnline: boolean;
+  reachable: () => Promise<boolean>;
+  unlockWithPin: (pin: string) => Promise<PinUnlockOutcome>;
+  unlockOffline: () => Promise<OfflineUnlockOutcome>;
+  signInWithCode: () => Promise<void>;
+}) {
+  const [mode, setMode] = useState<Mode>('checking');
+  const [pin, setPin] = useState('');
   const [busy, setBusy] = useState(false);
-  const prompted = useRef(false);
+  const [notice, setNotice] = useState<Notice | null>(
+    backOnline ? { tone: 'info', message: t('unlock.backOnline') } : null,
+  );
+  const [needsCode, setNeedsCode] = useState(false);
+  const [lockedWait, setLockedWait] = useState(false);
+  const wait = useCountdown();
+  const live = useRef(true);
 
-  async function unlock(): Promise<void> {
-    setBusy(true);
-    try {
-      await onUnlock();
-    } finally {
-      setBusy(false);
-    }
+  async function probe(): Promise<void> {
+    const online = await reachable();
+    if (live.current) setMode(online ? 'pin' : 'offline');
+  }
+
+  function check(): void {
+    setMode('checking');
+    void probe();
   }
 
   useEffect(() => {
-    if (prompted.current || cancelled) return;
-    prompted.current = true;
-    void unlock();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- prompt once on arrival only
+    live.current = true;
+    void probe(); // starts in 'checking'
+    return () => {
+      live.current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- check once on arrival
   }, []);
 
+  async function submit(full: string): Promise<void> {
+    setBusy(true);
+    try {
+      const outcome = await unlockWithPin(full);
+      if (!live.current) return;
+      if (outcome.kind === 'offline') {
+        setNotice(null);
+        setMode('offline');
+      } else if (outcome.kind === 'refused') {
+        const view = unlockErrorView(outcome.error);
+        setNotice({ tone: 'error', message: view.message });
+        setNeedsCode(view.needsCode === true);
+        setLockedWait(view.waitSeconds !== undefined && view.needsCode === true);
+        if (view.waitSeconds !== undefined) wait.start(view.waitSeconds);
+      }
+    } finally {
+      if (live.current) {
+        setPin('');
+        setBusy(false);
+      }
+    }
+  }
+
+  function press(key: string): void {
+    if (busy || wait.secondsLeft > 0 || needsCode) return;
+    if (key === 'del') {
+      setPin((p) => p.slice(0, -1));
+      return;
+    }
+    const next = (pin + key).slice(0, PIN_LENGTH);
+    setPin(next);
+    if (next.length === PIN_LENGTH) void submit(next);
+  }
+
+  async function openWithScreenLock(): Promise<void> {
+    setBusy(true);
+    try {
+      const outcome = await unlockOffline();
+      if (!live.current) return;
+      if (outcome.kind === 'online') {
+        setNotice({ tone: 'info', message: t('unlock.offline.nowOnline') });
+        setMode('pin');
+      } else if (outcome.kind === 'cancelled') {
+        setNotice({ tone: 'error', message: t('unlock.cancelled') });
+      }
+    } finally {
+      if (live.current) setBusy(false);
+    }
+  }
+
+  if (mode === 'checking') return <Loading label={t('common.checking')} />;
+
+  if (mode === 'offline') {
+    return (
+      <Screen
+        testID="unlock-offline"
+        centered
+        footer={
+          <>
+            <Button
+              label={t('unlock.offline.useScreenLock')}
+              icon="lock-open"
+              busy={busy}
+              onPress={() => void openWithScreenLock()}
+              testID="unlock-use-screen-lock"
+            />
+            <Button variant="quiet" label={t('common.retry')} onPress={check} />
+          </>
+        }
+      >
+        <HeroIcon name="cloud-off" />
+        <Heading level="display">{t('unlock.offline.title')}</Heading>
+        <Text tone="secondary">{t('unlock.offline.explain')}</Text>
+        {notice !== null ? <Banner tone={notice.tone} message={notice.message} /> : null}
+      </Screen>
+    );
+  }
+
+  const waiting = wait.secondsLeft > 0;
+  // A running lockout keeps its countdown in the message.
+  const message =
+    lockedWait && waiting ? t('unlock.pin.locked', { time: formatWait(wait.secondsLeft) }) : notice?.message;
+  const codeButton = (
+    <Button
+      variant={needsCode ? 'primary' : 'quiet'}
+      label={t('unlock.signInWithCode')}
+      onPress={() => void signInWithCode()}
+      testID="unlock-sign-in-with-code"
+    />
+  );
   return (
     <Screen
       testID="unlock"
-      centered
-      footer={<Button label={t('unlock.button')} busy={busy} onPress={() => void unlock()} />}
+      footer={
+        needsCode ? (
+          codeButton
+        ) : (
+          <View style={styles.footer}>
+            <Keypad onKey={press} disabled={busy || waiting} />
+            {codeButton}
+          </View>
+        )
+      }
     >
-      <HeroIcon name="lock-outline" />
-      <Heading level="display">{t('unlock.title')}</Heading>
-      <Text tone="secondary">{t(cancelled ? 'unlock.cancelled' : 'unlock.explain')}</Text>
+      <View style={styles.center}>
+        <HeroIcon name="lock-outline" />
+        <Heading level="title" align="center">
+          {t('unlock.title')}
+        </Heading>
+        <Text tone="secondary" align="center">
+          {t('unlock.pin.explain')}
+        </Text>
+      </View>
+      {needsCode ? null : (
+        <PinDots
+          count={pin.length}
+          total={PIN_LENGTH}
+          label={t('stepUp.pinProgress', { count: pin.length, total: PIN_LENGTH })}
+          testID="unlock-pin"
+        />
+      )}
+      {notice !== null && message !== undefined ? <Banner tone={notice.tone} message={message} /> : null}
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  center: { alignItems: 'center', gap: space.sm },
+  footer: { gap: space.xs },
+});

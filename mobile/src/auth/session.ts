@@ -1,7 +1,10 @@
 import type { Schemas } from '../api/client';
+import type { ApiError } from '../api/errors';
 import { type DeviceIdentityStore, ensureInstallationId } from './deviceIdentity';
+import type { InstallMarker } from './firstRun';
 import type { SignedOutReason } from './signedOut';
 import { type RefreshCallResult, type TerminalReason, TokenManager } from './tokenManager';
+import type { UnlockCallResult } from './unlockApi';
 import type { SecureVault, VaultBinding } from './vault';
 
 type TokenPair = Schemas['TokenPair'];
@@ -10,6 +13,14 @@ export type SessionDeps = {
   readonly vault: SecureVault;
   readonly identity: DeviceIdentityStore;
   readonly callRefresh: (refreshToken: string) => Promise<RefreshCallResult>;
+  /** POST /auth/unlock (server PIN, then refresh). Never retried. */
+  readonly callUnlock: (refreshToken: string, pin: string) => Promise<UnlockCallResult>;
+  /** Any HTTP answer from the server = reachable; a failed or timed-out request = offline. */
+  readonly probe: () => Promise<boolean>;
+  /** Cancels in-flight authenticated requests (lock, sign-out, session end). */
+  readonly requests?: { abort(): void };
+  /** First launch after a (re)install: stale credentials are wiped (see firstRun.ts). */
+  readonly installMarker?: InstallMarker;
   readonly newInstallationId: () => string;
   /** Called after every wipe that should show the login screen. */
   readonly onSignedOut: (reason: SignedOutReason) => void;
@@ -27,6 +38,26 @@ export type UnlockOutcome =
   | { readonly kind: 'cancelled' }
   | { readonly kind: 'no_screen_lock' };
 
+/** Online unlock with the server PIN. */
+export type PinUnlockOutcome =
+  | { readonly kind: 'ok' }
+  | { readonly kind: 'signed_out' }
+  | { readonly kind: 'no_screen_lock' }
+  /** No HTTP answer (failed or timed out): the device passcode may be offered. */
+  | { readonly kind: 'offline' }
+  /** The server answered but did not unlock (wrong or locked PIN, a code needed, 5xx...). */
+  | { readonly kind: 'refused'; readonly error: ApiError };
+
+/** Offline-only unlock with the device screen lock. */
+export type OfflineUnlockOutcome = UnlockOutcome | { readonly kind: 'online' };
+
+const TERMINAL_ON_UNLOCK = new Set<string>([
+  'refresh_reused',
+  'session_revoked',
+  'session_expired',
+  'invalid_token',
+]);
+
 /** Raised inside the token manager when a rotated refresh token could not be stored. */
 class VaultWriteError extends Error {}
 
@@ -38,12 +69,22 @@ export class Session {
   private binding: VaultBinding | null = null;
   /** A lock in progress: an unlock that arrives meanwhile waits for it to finish. */
   private locking: Promise<void> | null = null;
+  /**
+   * Opened with the device passcode while offline. No refresh reaches the server in this mode;
+   * as soon as the server answers again the app locks and asks for the PIN.
+   */
+  private offlineMode = false;
+  private probing = false;
+  private readonly backOnline = new Set<() => void>();
 
   constructor(private readonly deps: SessionDeps) {
     this.tokens = new TokenManager({
       callRefresh: deps.callRefresh,
       persistRefreshToken: (token) => this.persist(token),
       onTerminal: (reason) => this.wipeTerminal(reason),
+      abortAuthedRequests: () => deps.requests?.abort(),
+      refreshBlocked: () => this.offlineMode,
+      onRefreshBlocked: () => void this.checkBackOnline(),
       ...(deps.onConsentRequired === undefined ? {} : { onConsentRequired: deps.onConsentRequired }),
       now: deps.now ?? Date.now,
       sleep: deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
@@ -71,6 +112,103 @@ export class Session {
     return { kind: 'ok' };
   }
 
+  /**
+   * App start: on the first launch after a (re)install, wipe whatever outlived the app (the iOS
+   * Keychain survives an uninstall), then report whether a stored session exists.
+   */
+  async start(): Promise<boolean> {
+    const marker = this.deps.installMarker;
+    if (marker !== undefined && !(await marker.isSet())) {
+      await this.deps.vault.wipe();
+      await this.deps.identity.clear('all');
+      await marker.set();
+    }
+    return this.hasStoredSession();
+  }
+
+  /** Any HTTP answer from the server (errors included); false when the request fails or times out. */
+  reachable(): Promise<boolean> {
+    return this.deps.probe();
+  }
+
+  hasScreenLock(): Promise<boolean> {
+    return this.deps.vault.hasScreenLock();
+  }
+
+  /** Opened with the device passcode offline: sensitive actions need a connection and the PIN. */
+  isOfflineUnlocked(): boolean {
+    return this.offlineMode;
+  }
+
+  /** Called when the server answers again after an offline passcode unlock. Returns unsubscribe. */
+  onBackOnline(listener: () => void): () => void {
+    this.backOnline.add(listener);
+    return () => {
+      this.backOnline.delete(listener);
+    };
+  }
+
+  /**
+   * Online unlock: the stored token (read without a prompt) and the PIN go to POST /auth/unlock;
+   * the server checks the PIN and only then rotates the token. Never retried: a retry would
+   * spend another PIN attempt.
+   */
+  async unlockWithPin(pin: string): Promise<PinUnlockOutcome> {
+    if (this.locking !== null) await this.locking;
+    const binding = await this.storedBinding();
+    if (binding === null) {
+      await this.deps.vault.wipe();
+      return { kind: 'signed_out' };
+    }
+    if (!(await this.deps.vault.hasScreenLock())) return { kind: 'no_screen_lock' };
+    const peeked = await this.deps.vault.peek(binding);
+    if (peeked.kind === 'empty') {
+      await this.deps.identity.clear('user');
+      return { kind: 'signed_out' };
+    }
+    if (peeked.kind === 'unreadable') {
+      await this.wipeTerminal('unreadable_credentials');
+      return { kind: 'signed_out' };
+    }
+    const result = await this.deps.callUnlock(peeked.refreshToken, pin);
+    if (result.kind === 'network') return { kind: 'offline' };
+    if (result.kind === 'api') {
+      const { code, status } = result.error;
+      if (status === 401 && TERMINAL_ON_UNLOCK.has(code)) {
+        await this.wipeTerminal(code as TerminalReason);
+        return { kind: 'signed_out' };
+      }
+      return { kind: 'refused', error: result.error };
+    }
+    // Store the rotated token BEFORE using the new access token (as a refresh does).
+    const opened = await this.deps.vault.open(binding);
+    const stored = opened === 'ok' ? await this.deps.vault.store(result.pair.refresh_token, binding) : null;
+    if (stored?.kind !== 'ok') {
+      await this.wipeTerminal('unreadable_credentials');
+      return { kind: 'signed_out' };
+    }
+    this.binding = binding;
+    this.offlineMode = false;
+    this.tokens.startSession({
+      refreshToken: result.pair.refresh_token,
+      accessToken: result.pair.access_token,
+    });
+    return { kind: 'ok' };
+  }
+
+  /**
+   * Offline-only unlock with the device screen lock. Refused (`online`) whenever the server
+   * answers: then the PIN is the way in. The session stays in offline mode until the server is
+   * back, when the app locks and asks for the PIN.
+   */
+  async unlockOffline(): Promise<OfflineUnlockOutcome> {
+    if (await this.deps.probe()) return { kind: 'online' };
+    this.offlineMode = true; // before startSession, so no refresh can slip out
+    const outcome = await this.unlockWithDevicePrompt();
+    if (outcome.kind !== 'ok') this.offlineMode = false;
+    return outcome;
+  }
+
   /** Is there a stored session to unlock (cold start: unlock screen vs login)? */
   async hasStoredSession(): Promise<boolean> {
     const [userId, installationId] = await Promise.all([
@@ -80,21 +218,17 @@ export class Session {
     return userId !== null && installationId !== null;
   }
 
-  /** Cold start or after idle re-lock: one system prompt, then the refresh token is in memory. */
-  async unlock(): Promise<UnlockOutcome> {
+  /** The device screen-lock prompt, then the refresh token is in memory (offline path only). */
+  private async unlockWithDevicePrompt(): Promise<UnlockOutcome> {
     // The unlock screen can appear (and prompt) before an idle re-lock has finished waiting for a
     // refresh. Unlocking then would load the OLD stored token and start a new session, so the
     // in-flight rotation would be thrown away and the next refresh would get refresh_reused.
     if (this.locking !== null) await this.locking;
-    const [userId, installationId] = await Promise.all([
-      this.deps.identity.getUserId(),
-      this.deps.identity.getInstallationId(),
-    ]);
-    if (userId === null || installationId === null) {
+    const binding = await this.storedBinding();
+    if (binding === null) {
       await this.deps.vault.wipe();
       return { kind: 'signed_out' };
     }
-    const binding: VaultBinding = { userId, installationId };
     const unlocked = await this.deps.vault.unlock(binding);
     switch (unlocked.kind) {
       case 'cancelled':
@@ -129,6 +263,7 @@ export class Session {
     this.locking ??= (async () => {
       await this.tokens.closeForLock();
       this.binding = null;
+      this.offlineMode = false;
       await this.deps.vault.lock();
     })().finally(() => {
       this.locking = null;
@@ -140,9 +275,29 @@ export class Session {
   async logout(): Promise<void> {
     this.tokens.clear();
     this.binding = null;
+    this.offlineMode = false;
     await this.deps.vault.wipe();
     await this.deps.identity.clear('user');
     this.deps.onSignedOut('user_logout');
+  }
+
+  private async storedBinding(): Promise<VaultBinding | null> {
+    const [userId, installationId] = await Promise.all([
+      this.deps.identity.getUserId(),
+      this.deps.identity.getInstallationId(),
+    ]);
+    return userId === null || installationId === null ? null : { userId, installationId };
+  }
+
+  /** After an offline passcode unlock: is the server back? Then the app must ask for the PIN. */
+  private async checkBackOnline(): Promise<void> {
+    if (this.probing || !this.offlineMode) return;
+    this.probing = true;
+    try {
+      if ((await this.deps.probe()) && this.offlineMode) this.backOnline.forEach((listener) => listener());
+    } finally {
+      this.probing = false;
+    }
   }
 
   private async persist(refreshToken: string): Promise<void> {
@@ -154,6 +309,7 @@ export class Session {
   private async wipeTerminal(reason: TerminalReason | 'unreadable_credentials'): Promise<void> {
     this.tokens.clear();
     this.binding = null;
+    this.offlineMode = false;
     await this.deps.vault.wipe();
     await this.deps.identity.clear('all');
     this.deps.onSignedOut(reason);

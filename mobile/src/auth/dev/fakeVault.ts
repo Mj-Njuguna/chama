@@ -1,4 +1,4 @@
-import type { LoadResult, SecureVault, StoreResult, UnlockResult, VaultBinding } from '../vault';
+import type { LoadResult, PeekResult, SecureVault, StoreResult, UnlockResult, VaultBinding } from '../vault';
 
 /** The simulated system prompt's answer. */
 export type FakePrompt = 'approve' | 'cancel' | 'no_screen_lock';
@@ -14,6 +14,26 @@ export class FakeVault implements SecureVault {
   private unlocked = false;
   /** Simulates the screen lock being removed: stored data becomes unreadable. */
   invalidated = false;
+
+  /** Number of token reads without a prompt (server PIN unlock). */
+  peeks = 0;
+
+  async hasScreenLock(): Promise<boolean> {
+    return this.prompt !== 'no_screen_lock';
+  }
+
+  async peek(binding: VaultBinding): Promise<PeekResult> {
+    this.peeks += 1;
+    if (this.stored === null) return { kind: 'empty' };
+    if (this.invalidated || !sameBinding(this.stored.binding, binding)) return { kind: 'unreadable' };
+    return { kind: 'ok', refreshToken: this.stored.token };
+  }
+
+  async open(binding: VaultBinding): Promise<PeekResult['kind']> {
+    const peeked = await this.peek(binding);
+    if (peeked.kind === 'ok') this.unlocked = true;
+    return peeked.kind;
+  }
 
   async unlock(binding: VaultBinding): Promise<UnlockResult> {
     if (this.stored === null) return { kind: 'empty' };

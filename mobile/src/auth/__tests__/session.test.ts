@@ -4,6 +4,7 @@ import { ensureInstallationId, MemoryDeviceIdentityStore } from '../deviceIdenti
 import { Session } from '../session';
 import { type SignedOutReason, signedOutMessageKey } from '../signedOut';
 import type { RefreshCallResult } from '../tokenManager';
+import type { UnlockCallResult } from '../unlockApi';
 
 const USER = '66af8a0f-1830-42fc-90c3-b5864ac56033';
 const OTHER_USER = '90bd5ef0-5c87-4608-8334-019471d40913';
@@ -17,22 +18,34 @@ const pair = (n: number) => ({
   refresh_expires_in: 2592000,
 });
 
+const GOOD_PIN = '275931';
+
 function setup(callRefresh?: (token: string) => Promise<RefreshCallResult>) {
   const vault = new FakeVault();
   const identity = new MemoryDeviceIdentityStore();
   const signedOut: SignedOutReason[] = [];
+  const unlockSent: string[] = [];
+  const net = { online: true };
   let i = 0;
   let n = 0;
   const session = new Session({
     vault,
     identity,
     callRefresh: callRefresh ?? (async () => ({ kind: 'ok', pair: pair(++n) })),
+    callUnlock: async (token, pin): Promise<UnlockCallResult> => {
+      unlockSent.push(token);
+      if (!net.online) return { kind: 'network' };
+      return pin === GOOD_PIN
+        ? { kind: 'ok', pair: pair(100 + unlockSent.length) }
+        : { kind: 'api', error: { kind: 'api', status: 400, code: 'invalid_pin', attemptsLeft: 4 } };
+    },
+    probe: async () => net.online,
     newInstallationId: () => IDS[i++] ?? 'unexpected',
     onSignedOut: (reason) => signedOut.push(reason),
     now: () => 0,
     sleep: async () => undefined,
   });
-  return { vault, identity, session, signedOut };
+  return { vault, identity, session, signedOut, unlockSent, net };
 }
 
 async function loggedIn() {
@@ -49,9 +62,12 @@ describe('FakeVault contract', () => {
     for (let k = 0; k < 3; k++) await session.tokens.refresh();
     expect(vault.prompts).toBe(1);
     await session.lock();
-    await session.unlock();
-    expect(vault.prompts).toBe(2);
-    await expect(vault.load()).resolves.toEqual({ kind: 'ok', refreshToken: 'chm_rt_refresh3' });
+    await session.unlockOffline(); // still online: refused, no prompt
+    expect(vault.prompts).toBe(1);
+    await expect(vault.peek({ userId: USER, installationId: IDS[0]! })).resolves.toEqual({
+      kind: 'ok',
+      refreshToken: 'chm_rt_refresh3',
+    });
   });
 
   it('refuses to load while locked', async () => {
@@ -134,31 +150,34 @@ describe('Session', () => {
     expect(session.tokens.hasSession()).toBe(false);
   });
 
-  it('unlock puts only the refresh token in memory; the access token comes from a refresh', async () => {
-    const { session } = await loggedIn();
+  it('an offline unlock puts only the refresh token in memory; no access token', async () => {
+    const { session, net } = await loggedIn();
     await session.lock();
     expect(session.tokens.getAccessToken()).toBeNull();
-    await expect(session.unlock()).resolves.toEqual({ kind: 'ok' });
+    net.online = false;
+    await expect(session.unlockOffline()).resolves.toEqual({ kind: 'ok' });
     expect(session.tokens.hasSession()).toBe(true);
     expect(session.tokens.getAccessToken()).toBeNull();
   });
 
-  it('a cancelled unlock stays locked and keeps the stored token', async () => {
-    const { session, vault } = await loggedIn();
+  it('a cancelled offline unlock stays locked and keeps the stored token', async () => {
+    const { session, vault, net } = await loggedIn();
     await session.lock();
+    net.online = false;
     vault.prompt = 'cancel';
-    await expect(session.unlock()).resolves.toEqual({ kind: 'cancelled' });
+    await expect(session.unlockOffline()).resolves.toEqual({ kind: 'cancelled' });
     expect(session.tokens.hasSession()).toBe(false);
+    expect(session.isOfflineUnlocked()).toBe(false);
     await expect(session.hasStoredSession()).resolves.toBe(true);
     vault.prompt = 'approve';
-    await expect(session.unlock()).resolves.toEqual({ kind: 'ok' });
+    await expect(session.unlockOffline()).resolves.toEqual({ kind: 'ok' });
   });
 
-  it('an unreadable vault (screen lock removed) wipes everything and signs out', async () => {
+  it('an unreadable vault wipes everything and signs out', async () => {
     const { session, vault, signedOut } = await loggedIn();
     await session.lock();
     vault.invalidated = true;
-    await expect(session.unlock()).resolves.toEqual({ kind: 'signed_out' });
+    await expect(session.unlockWithPin(GOOD_PIN)).resolves.toEqual({ kind: 'signed_out' });
     expect(signedOut).toEqual(['unreadable_credentials']);
     await expect(session.hasStoredSession()).resolves.toBe(false);
     await expect(session.installationId()).resolves.toBe(IDS[1]);
@@ -177,8 +196,8 @@ describe('Session', () => {
     release();
     await refreshing;
     await locking;
-    await s.session.unlock();
-    await expect(s.vault.load()).resolves.toEqual({ kind: 'ok', refreshToken: 'chm_rt_refresh1' });
+    await s.session.unlockWithPin(GOOD_PIN);
+    expect(s.unlockSent).toEqual(['chm_rt_refresh1']); // the rotated token, stored before the lock
   });
 
   it('an unlock that starts while a lock is still waiting for a refresh waits too', async () => {
@@ -195,15 +214,15 @@ describe('Session', () => {
     await s.session.completeLogin(pair(0), USER);
     const refreshing = s.session.tokens.refresh();
     const locking = s.session.lock();
-    // The unlock screen prompts at once, before the lock has finished.
-    const unlocking = s.session.unlock();
+    // The PIN is entered at once, before the lock has finished.
+    const unlocking = s.session.unlockWithPin(GOOD_PIN);
     release();
     await refreshing;
     await locking;
     await expect(unlocking).resolves.toEqual({ kind: 'ok' });
-    // The unlock loaded the ROTATED token, and the next refresh sends it.
-    await s.session.tokens.refresh();
-    expect(sent).toEqual(['chm_rt_refresh0', 'chm_rt_refresh1']);
+    // The unlock sent the ROTATED token, never the retired one.
+    expect(sent).toEqual(['chm_rt_refresh0']);
+    expect(s.unlockSent).toEqual(['chm_rt_refresh1']);
     expect(s.signedOut).toEqual([]);
   });
 

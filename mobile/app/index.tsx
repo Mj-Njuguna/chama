@@ -18,7 +18,20 @@ import { Loading } from '../src/ui';
 
 /** Renders exactly one screen per auth state; signed-in content only in `signed_in`. */
 export default function Index() {
-  const { state, session, completeLogin, unlock, logout, pinSet, applyMe } = useSession();
+  const {
+    state,
+    session,
+    offlineUnlocked,
+    completeLogin,
+    unlockWithPin,
+    unlockOffline,
+    reachable,
+    signInWithCode,
+    retryScreenLock,
+    logout,
+    pinSet,
+    applyMe,
+  } = useSession();
   const { loginApi, devReadCode, chamaApi, m2Api, loansApi, stepUpApi, sessionApi, onboardingApi } =
     useAppServices();
   const runWithStepUp = useStepUp();
@@ -28,9 +41,17 @@ export default function Index() {
     case 'starting':
       return <Loading label={t('common.checking')} />;
     case 'locked':
-      return <UnlockScreen cancelled={state.cancelled} onUnlock={unlock} />;
+      return (
+        <UnlockScreen
+          backOnline={state.notice === 'back_online'}
+          reachable={reachable}
+          unlockWithPin={unlockWithPin}
+          unlockOffline={unlockOffline}
+          signInWithCode={signInWithCode}
+        />
+      );
     case 'no_screen_lock':
-      return <NoScreenLockScreen onRetry={unlock} />;
+      return <NoScreenLockScreen onRetry={retryScreenLock} />;
     case 'signed_in': {
       // First-time setup, in order: privacy consent, name, server PIN (features/onboarding/setup).
       const { setup } = state;
@@ -70,6 +91,7 @@ export default function Index() {
           runWithStepUp={runWithStepUp}
           onLogout={logout}
           setName={(name) => callAuthed(onboardingApi.setName(name))}
+          offlineUnlocked={offlineUnlocked}
         />
       );
     }

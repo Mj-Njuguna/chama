@@ -215,6 +215,23 @@ export const en = {
   'common.staleFailed': 'Could not refresh. Showing what was last loaded.',
   'auth.logout': 'Sign out',
   'unlock.prompt.cancel': 'Cancel',
+  'unlock.pin.explain': 'Enter your PIN to open your chama records.',
+  'unlock.backOnline': 'You are back online. Enter your PIN to continue.',
+  'unlock.pin.locked':
+    'Too many wrong PINs. Approvals, payments, exports and pledges are locked too. PIN checks start again in {time}. You can sign in with a code now.',
+  'unlock.pin.lockedUnknown':
+    'Too many wrong PINs. Approvals, payments, exports and pledges are locked too. You can sign in with a code now.',
+  'unlock.needsCode': 'For your safety, sign in with a code to continue.',
+  'unlock.noPin': 'You have not set a PIN yet. Sign in with a code to continue.',
+  'unlock.failed': 'Something went wrong. Please try again.',
+  'unlock.signInWithCode': 'Sign in with a code',
+  'unlock.offline.title': 'You are offline',
+  'unlock.offline.explain':
+    "Until you are back online, you can open the app with your phone's screen lock. Approvals, payments, exports and pledges need a connection and your PIN.",
+  'unlock.offline.useScreenLock': 'Use phone screen lock',
+  'unlock.offline.nowOnline': 'You are online. Enter your PIN to unlock.',
+  'offlineUnlocked.notice':
+    "Opened offline with your phone's screen lock. Approvals, payments, exports and pledges need a connection and your PIN.",
 
   'role.chair': 'Chair',
   'role.treasurer': 'Treasurer',

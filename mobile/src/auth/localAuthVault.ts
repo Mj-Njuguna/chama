@@ -1,5 +1,5 @@
 import type { KeyValueStore } from './keyValue';
-import type { LoadResult, SecureVault, StoreResult, UnlockResult, VaultBinding } from './vault';
+import type { LoadResult, PeekResult, SecureVault, StoreResult, UnlockResult, VaultBinding } from './vault';
 
 /** The system prompt (biometrics or the device screen lock), injectable for tests. */
 export interface UserPresence {
@@ -14,15 +14,19 @@ const TOKEN_KEY = 'chm.vault.refresh';
 type Stored = { readonly token: string; readonly userId: string; readonly installationId: string };
 
 /**
- * LOCAL UNLOCK vault. The refresh token is kept in expo-secure-store (encrypted at rest with a
- * Keystore key on Android, the Keychain on iOS, this device only). Reading it into memory needs
- * the user to pass the system prompt (biometrics or screen lock) once per unlock.
+ * The refresh-token vault over expo-secure-store (encrypted at rest with a Keystore key on
+ * Android, the Keychain on iOS, this device only).
  *
- * This is the local-unlock concept only. It has nothing to do with the server step-up PIN, which
- * the backend verifies; the app never checks a PIN.
+ * The system prompt here is an app-enforced gate on the app's unlock path, NOT a hardware
+ * binding of the token: a rooted device or a tampered app that extracts the stored token can use
+ * it. What it adds is that the app itself never opens without the device screen lock (offline)
+ * or the server-checked PIN (online, through `peek` and `open`).
+ *
+ * This is unrelated to the server step-up PIN for sensitive actions; the app never checks a PIN.
  *
  * Contract (same as every SecureVault):
- * - `unlock` shows at most one prompt; after `ok`, `load` and `store` never prompt until `lock`.
+ * - `unlock` shows at most one prompt; after `ok` (or `open`), `load` and `store` never prompt
+ *   until `lock`.
  * - The first `store` after a login shows one prompt (proves a screen lock exists).
  * - Data stored for one binding never loads for another: `unreadable`.
  */
@@ -34,6 +38,23 @@ export class LocalAuthVault implements SecureVault {
     private readonly presence: UserPresence,
     private readonly promptText: () => { title: string; cancel: string },
   ) {}
+
+  hasScreenLock(): Promise<boolean> {
+    return this.presence.hasScreenLock();
+  }
+
+  async peek(binding: VaultBinding): Promise<PeekResult> {
+    const stored = await this.read();
+    if (stored === 'empty') return { kind: 'empty' };
+    if (stored === 'unreadable' || !sameBinding(stored, binding)) return { kind: 'unreadable' };
+    return { kind: 'ok', refreshToken: stored.token };
+  }
+
+  async open(binding: VaultBinding): Promise<PeekResult['kind']> {
+    const peeked = await this.peek(binding);
+    if (peeked.kind === 'ok') this.unlocked = true;
+    return peeked.kind;
+  }
 
   async unlock(binding: VaultBinding): Promise<UnlockResult> {
     const stored = await this.read();

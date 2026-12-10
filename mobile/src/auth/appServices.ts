@@ -1,5 +1,6 @@
 import { createApiClient } from '../api/client';
 import { createM2Client } from '../api/m2Client';
+import { AuthedRequestScope, scopedFetch } from '../api/requestScope';
 import { type ChamaApi, createChamaApi } from '../features/chamas/chamaApi';
 import { createLoansApi, type LoansApi } from '../features/loans/api';
 import { createLoginApi, type LoginApi } from '../features/login/loginApi';
@@ -14,6 +15,7 @@ import { Session } from './session';
 import { createSessionApi, type SessionApi } from './sessionApi';
 import { createSignedOutChannel, type SignedOutChannel } from './signedOutChannel';
 import { createStepUpApi, type StepUpApi } from './stepUpApi';
+import { makeReachabilityProbe, makeUnlockCall } from './unlockApi';
 
 export type AppServices = {
   readonly session: Session;
@@ -42,14 +44,21 @@ export function createAppServices(
   apiBaseUrl: string,
   storage: DeviceStorage = createDeviceStorage(),
 ): AppServices {
-  const client = createApiClient(apiBaseUrl);
+  // Every authenticated request is cancelled when the app locks or the session ends.
+  const requests = new AuthedRequestScope();
+  const fetchImpl = scopedFetch(requests, (input, init) => fetch(input, init));
+  const client = createApiClient(apiBaseUrl, fetchImpl);
   const signedOut = createSignedOutChannel();
   const consentRequired = createConsentChannel();
-  const { vault, identity, clock } = storage;
+  const { vault, identity, clock, installMarker } = storage;
   const session = new Session({
     vault,
     identity,
     callRefresh: makeRefreshCall(client),
+    callUnlock: makeUnlockCall(client),
+    probe: makeReachabilityProbe(apiBaseUrl),
+    requests,
+    installMarker,
     newInstallationId: () => newInstallationId(),
     onSignedOut: signedOut.emit,
     onConsentRequired: consentRequired.emit,
@@ -64,8 +73,8 @@ export function createAppServices(
     sessionApi,
     stepUpApi: createStepUpApi(client),
     chamaApi: createChamaApi(client),
-    m2Api: createM2Api(createM2Client(apiBaseUrl)),
-    loansApi: createLoansApi(createM2Client(apiBaseUrl)),
+    m2Api: createM2Api(createM2Client(apiBaseUrl, fetchImpl)),
+    loansApi: createLoansApi(createM2Client(apiBaseUrl, fetchImpl)),
     clock,
   };
   if (__DEV__) {
