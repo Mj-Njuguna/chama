@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button, LinkButton } from '../../components/ui';
 import { type MessageKey, t } from '../../i18n';
 import { formatKes } from '../../lib/money';
 import { formatDayMonth } from '../../lib/nairobiTime';
+import { Toggle } from '../../ui';
 import { Card, SectionLabel } from '../app/kit';
 import { c, CONTENT_BOTTOM } from '../app/theme';
 import { isOfficial, type Member } from '../chamas/chamaApi';
@@ -74,8 +75,8 @@ function Settings({ deps }: { deps: Deps }) {
               <Text style={styles.label}>{t('settings.scheduledStk')}</Text>
               <Text style={styles.note}>{t('settings.scheduledStkHint')}</Text>
             </View>
-            <Switch
-              accessibilityLabel={t('settings.scheduledStk')}
+            <Toggle
+              label={t('settings.scheduledStk')}
               value={prefs.scheduled_stk_opt_in}
               disabled={busy}
               onValueChange={(v) => void toggle(v)}

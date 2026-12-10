@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { colors } from '../../theme';
+
 import {
   AppHeader,
   Banner,
@@ -15,6 +17,7 @@ import {
   Screen,
   Skeleton,
   TextField,
+  Toggle,
 } from '..';
 
 const metrics = {
@@ -221,5 +224,24 @@ describe('AppHeader', () => {
     await fireEvent.press(screen.getByTestId('open-profile'));
     expect(props.onTitlePress).toHaveBeenCalled();
     expect(props.onAvatarPress).toHaveBeenCalled();
+  });
+});
+
+describe('Toggle', () => {
+  it('is named by its label, reports changes and uses the theme colours', async () => {
+    const onValueChange = jest.fn();
+    await render(<Toggle label="Remind me" value={false} onValueChange={onValueChange} testID="t" />);
+    const toggle = screen.getByLabelText('Remind me');
+    await fireEvent(toggle, 'valueChange', true);
+    expect(onValueChange).toHaveBeenCalledWith(true);
+    const { props } = screen.getByTestId('t');
+    expect(props.thumbTintColor).toBe(colors.textPrimary);
+    expect(props.onTintColor).toBe(colors.primary);
+  });
+
+  it('can be disabled', async () => {
+    await render(<Toggle label="Remind me" value onValueChange={jest.fn()} disabled />);
+    // The native switch takes `disabled` directly (no accessibilityState in the test renderer).
+    expect(screen.getByLabelText('Remind me').props.disabled).toBe(true);
   });
 });
