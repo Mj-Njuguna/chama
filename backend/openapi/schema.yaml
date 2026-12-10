@@ -607,6 +607,64 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: rate_limited (per IP)
+  /api/v1/auth/unlock:
+    post:
+      operationId: auth_unlock
+      description: |-
+        Unlock the app with the server PIN: check the PIN, then do the normal refresh.
+
+        Order: the refresh token is validated first (an invalid token never counts a PIN attempt),
+        then the PIN is checked with the same counters and lockouts as sensitive actions, and only a
+        correct PIN rotates the token. A wrong PIN leaves the token untouched and usable. Unlocking
+        never makes the PIN step-up fresh. Neither the token nor the PIN is logged.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnlockRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPair'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: invalid_pin
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: invalid_token, token_expired, session_revoked, session_expired,
+            refresh_reused
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: 'step_up_required (locked earlier: sign in with a code), pin_not_set'
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: pin_locked, rate_limited
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: service_unavailable
   /api/v1/chama/cashbook:
     get:
       operationId: chama_cashbook
@@ -6033,6 +6091,20 @@ components:
       - source
       - status
       - suggestions
+    UnlockRequest:
+      type: object
+      properties:
+        refresh_token:
+          type: string
+          minLength: 1
+          maxLength: 128
+        pin:
+          type: string
+          minLength: 1
+          maxLength: 12
+      required:
+      - pin
+      - refresh_token
     VersionRequest:
       type: object
       properties:

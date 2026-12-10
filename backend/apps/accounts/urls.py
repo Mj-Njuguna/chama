@@ -19,12 +19,14 @@ from apps.accounts.views import (
     StepUpOtpVerifyView,
     StepUpPinView,
     TokenRefreshView,
+    UnlockView,
 )
 
 urlpatterns = [
     path("otp/request", OtpRequestView.as_view(), name="otp-request"),
     path("otp/verify", OtpVerifyView.as_view(), name="otp-verify"),
     path("token/refresh", TokenRefreshView.as_view(), name="token-refresh"),
+    path("unlock", UnlockView.as_view(), name="unlock"),
     path("logout", LogoutView.as_view(), name="logout"),
     path("logout-all", LogoutAllView.as_view(), name="logout-all"),
     path("devices", DevicesView.as_view(), name="devices"),

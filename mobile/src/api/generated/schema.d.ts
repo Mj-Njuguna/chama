@@ -297,6 +297,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Unlock the app with the server PIN: check the PIN, then do the normal refresh.
+         *
+         *     Order: the refresh token is validated first (an invalid token never counts a PIN attempt),
+         *     then the PIN is checked with the same counters and lockouts as sensitive actions, and only a
+         *     correct PIN rotates the token. A wrong PIN leaves the token untouched and usable. Unlocking
+         *     never makes the PIN step-up fresh. Neither the token nor the PIN is logged.
+         */
+        post: operations["auth_unlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/chama/cashbook": {
         parameters: {
             query?: never;
@@ -2559,6 +2583,10 @@ export interface components {
             suggestions: components["schemas"]["Suggestion"][];
             source: components["schemas"]["SourceEnum"];
         };
+        UnlockRequest: {
+            refresh_token: string;
+            pin: string;
+        };
         VersionRequest: {
             expected_version?: number;
         };
@@ -3389,6 +3417,74 @@ export interface operations {
             };
             /** @description rate_limited (per IP) */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    auth_unlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnlockRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenPair"];
+                };
+            };
+            /** @description invalid_pin */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description invalid_token, token_expired, session_revoked, session_expired, refresh_reused */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description step_up_required (locked earlier: sign in with a code), pin_not_set */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description pin_locked, rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description service_unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

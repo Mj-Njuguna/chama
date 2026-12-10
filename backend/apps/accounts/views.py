@@ -32,7 +32,14 @@ from apps.accounts.pin import (
     verify_pin,
 )
 from apps.accounts.services import user_phone
-from apps.accounts.sessions import DeviceInfo, SessionIdentity, login, mark_step_up, refresh
+from apps.accounts.sessions import (
+    DeviceInfo,
+    SessionIdentity,
+    login,
+    mark_step_up,
+    refresh,
+    unlock_identity,
+)
 from apps.organizations.services import memberships_for_user, official_of_frozen_chama
 from core.api_errors import ErrorSerializer
 from core.client_ip import client_ip
@@ -218,6 +225,48 @@ class TokenRefreshView(ConsentExempt, APIView):
         return Response(
             TokenPairSerializer(asdict(refresh(body.validated_data["refresh_token"]))).data
         )
+
+
+class UnlockSerializer(serializers.Serializer[Any]):
+    refresh_token = serializers.CharField(max_length=128)
+    pin = serializers.CharField(max_length=12)
+
+
+class UnlockView(ConsentExempt, APIView):
+    """Unlock the app with the server PIN: check the PIN, then do the normal refresh.
+
+    Order: the refresh token is validated first (an invalid token never counts a PIN attempt),
+    then the PIN is checked with the same counters and lockouts as sensitive actions, and only a
+    correct PIN rotates the token. A wrong PIN leaves the token untouched and usable. Unlocking
+    never makes the PIN step-up fresh. Neither the token nor the PIN is logged.
+    """
+
+    authentication_classes = ()
+    permission_classes = (AllowAny,)
+
+    @extend_schema(
+        operation_id="auth_unlock",
+        request=UnlockSerializer,
+        responses={
+            200: TokenPairSerializer,
+            400: OpenApiResponse(ErrorSerializer, description="invalid_pin"),
+            401: _UNAUTHORIZED,
+            403: OpenApiResponse(
+                ErrorSerializer,
+                description="step_up_required (locked earlier: sign in with a code), pin_not_set",
+            ),
+            429: OpenApiResponse(ErrorSerializer, description="pin_locked, rate_limited"),
+            503: OpenApiResponse(ErrorSerializer, description="service_unavailable"),
+        },
+    )
+    def post(self, request: Request) -> Response:
+        _throttle_refresh(request)
+        body = UnlockSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        token = body.validated_data["refresh_token"]
+        identity = unlock_identity(token)
+        verify_pin(identity, body.validated_data["pin"], step_up=False)
+        return Response(TokenPairSerializer(asdict(refresh(token))).data)
 
 
 class LogoutView(ConsentExempt, APIView):

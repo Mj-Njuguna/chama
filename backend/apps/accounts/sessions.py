@@ -315,6 +315,62 @@ def _rotate(
     return _pair(session, access, refresh_, now)
 
 
+# ---------------------------------------------------------------- unlock (PIN, then refresh)
+
+
+def unlock_identity(refresh_token: object) -> SessionIdentity:
+    """The session behind a refresh token presented to ``POST /auth/unlock``, WITHOUT rotating.
+
+    Accepts the session's current refresh token, or its predecessor inside the grace window (a
+    lost answer to an earlier unlock; ``refresh`` then returns the same successor pair). Rotates
+    nothing, so the caller can check the PIN first and only then call ``refresh``.
+
+    Errors match ``refresh``: unknown or malformed ``invalid_token``; ended ``session_revoked``;
+    past its expiry ``session_expired``. A retired token outside the grace window is a reuse: the
+    family is revoked exactly as ``refresh`` does it (``refresh_reused``). The step-up times are
+    deliberately left out: an unlock never counts as a fresh PIN or OTP.
+    """
+    if not _well_formed(refresh_token, REFRESH_PREFIX):
+        raise invalid_token()
+    result = _unlock_identity(refresh_token, timezone.now())
+    if isinstance(result, ApiError):
+        raise result  # after the transaction committed any revocation
+    return result
+
+
+def _unlock_identity(token: str, now: datetime) -> SessionIdentity | ApiError:
+    presented = _hash(token)
+    with transaction.atomic():
+        session = AuthSession.objects.select_for_update().filter(refresh_hash=presented).first()
+        if session is None:
+            retired = AuthToken.objects.filter(token_hash=presented).first()
+            if retired is None:
+                return invalid_token()
+            session = AuthSession.objects.select_for_update().get(id=retired.session_id)
+            in_grace = (
+                retired.generation == session.refresh_generation - 1
+                and now - retired.retired_at <= timedelta(seconds=settings.REFRESH_GRACE_SECONDS)
+            )
+            if session.revoked_at is None and not in_grace:
+                _revoke(session, SessionRevokedReason.REFRESH_REUSED, now)
+                return refresh_reused()
+        if session.revoked_at is not None:
+            return session_revoked()
+        holder = _holder_revocation(session)
+        if holder is not None:
+            _revoke(session, holder, now)
+            return session_revoked()
+        if now >= session.absolute_expires_at or now >= session.refresh_expires_at:
+            return session_expired()
+        return SessionIdentity(
+            session_id=session.id,
+            user_id=session.user_id,
+            device_id=session.device_id,
+            active_chama_id=session.active_chama_id,
+            started_at=session.created_at,
+        )
+
+
 # ---------------------------------------------------------------- access tokens
 
 
