@@ -8,12 +8,12 @@ import {
   useRef,
   useState,
 } from 'react';
-import { AppState, type AppStateStatus } from 'react-native';
+import { AppState, type AppStateStatus, StyleSheet, View } from 'react-native';
 
 import type { LoginResponse } from '../features/login/loginApi';
 import { CHECKING, type Setup, setupFromMe, setupUnreadable } from '../features/onboarding/setup';
 import type { ConsentChannel } from './consentChannel';
-import { IdleTracker } from './idle';
+import { IdleTracker, TOUCH_IDLE_CHECK_MS, TouchIdleTracker } from './idle';
 import type { MonotonicClock } from './monotonicClock';
 import { t } from '../i18n';
 import type {
@@ -92,7 +92,8 @@ const SessionContext = createContext<SessionContextValue | null>(null);
  *   signed_out -> signed_in (login)
  *   locked -> signed_in (server PIN online, or the device passcode offline only)
  *           | no_screen_lock | signed_out (unreadable, session ended, "sign in with a code")
- *   signed_in -> locked (5 min in background; back online after an offline passcode unlock)
+ *   signed_in -> locked (5 min in background; 5 min without a touch while open; back online
+ *                after an offline passcode unlock)
  *              | signed_out (logout, terminal error)
  *
  * Signed-in content is only rendered in `signed_in`; a cancelled unlock never shows content.
@@ -103,6 +104,7 @@ export function SessionProvider({
   signedOut,
   consentRequired,
   idle,
+  touchIdle,
   clock,
   children,
 }: {
@@ -112,6 +114,8 @@ export function SessionProvider({
   /** Any call refused with `consent_required` (e.g. a new policy version mid-session). */
   consentRequired?: ConsentChannel;
   idle?: IdleTracker;
+  /** No touch for 5 minutes while the app is open (injectable for tests). */
+  touchIdle?: TouchIdleTracker;
   /** Monotonic clock for idle re-lock (never the wall clock). Defaults to performance.now(). */
   clock?: MonotonicClock;
   children: ReactNode;
@@ -119,6 +123,7 @@ export function SessionProvider({
   const [state, setState] = useState<AuthState>({ status: 'starting' });
   const [offerBiometric, setOfferBiometric] = useState(false);
   const [tracker] = useState(() => idle ?? new IdleTracker());
+  const [touchTracker] = useState(() => touchIdle ?? new TouchIdleTracker());
   const stateRef = useRef(state);
   useEffect(() => {
     stateRef.current = state;
@@ -182,18 +187,40 @@ export function SessionProvider({
   // After an offline passcode unlock, the server answering again means the PIN is needed.
   useEffect(() => session.onBackOnline(() => void lockWith('back_online')), [session, lockWith]);
 
+  // No touch for 5 minutes while open and signed in: lock. Any touch resets the timer; the time in
+  // the background is the other tracker's job, so coming back to the foreground restarts this one.
+  const signedInNow = state.status === 'signed_in';
+  useEffect(() => {
+    if (!signedInNow) {
+      touchTracker.stop();
+      return;
+    }
+    const now = clock ?? defaultClock;
+    touchTracker.touch(now());
+    const id = setInterval(() => {
+      if (!inBackground(AppState.currentState) && touchTracker.expired(now())) void lock();
+    }, TOUCH_IDLE_CHECK_MS);
+    return () => clearInterval(id);
+  }, [signedInNow, touchTracker, clock, lock]);
+
+  const onTouchCapture = useCallback(() => {
+    touchTracker.touch((clock ?? defaultClock)());
+    return false; // observe only: the touch still goes to whatever was pressed
+  }, [touchTracker, clock]);
+
   useEffect(() => {
     const onChange = (next: AppStateStatus) => {
       const now = (clock ?? defaultClock)();
       if (next === 'active') {
         if (tracker.onForeground(now)) void lock();
+        else if (stateRef.current.status === 'signed_in') touchTracker.touch(now);
       } else {
         tracker.onBackground(now);
       }
     };
     const subscription = AppState.addEventListener('change', onChange);
     return () => subscription.remove();
-  }, [tracker, lock, clock]);
+  }, [tracker, touchTracker, lock, clock]);
 
   const signedIn = useCallback(() => {
     setState({ status: 'signed_in', membershipCount: null, setup: CHECKING });
@@ -280,10 +307,28 @@ export function SessionProvider({
     [state, session, sessionApi, lock, loadSummary, signedIn, offerBiometric],
   );
 
-  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+  return (
+    <SessionContext.Provider value={value}>
+      <View
+        style={styles.root}
+        onStartShouldSetResponderCapture={onTouchCapture}
+        onMoveShouldSetResponderCapture={onTouchCapture}
+        testID="session-root"
+      >
+        {children}
+      </View>
+    </SessionContext.Provider>
+  );
 }
 
 const defaultClock: MonotonicClock = () => performance.now();
+
+const styles = StyleSheet.create({ root: { flex: 1 } });
+
+/** In the background (or inactive) the background lock applies, not the touch timer. */
+function inBackground(state: string | null | undefined): boolean {
+  return state === 'background' || state === 'inactive';
+}
 
 export function useSession(): SessionContextValue {
   const value = useContext(SessionContext);

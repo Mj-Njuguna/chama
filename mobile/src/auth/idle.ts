@@ -21,3 +21,33 @@ export class IdleTracker {
     return since !== null && now - since >= this.relockAfterMs;
   }
 }
+
+/** Time without a touch, while the app is open, after which it locks. */
+export const TOUCH_IDLE_MS = 5 * 60 * 1000;
+/** How often the open app checks for touch idleness. */
+export const TOUCH_IDLE_CHECK_MS = 15 * 1000;
+
+/**
+ * Tracks the last touch while the app is in the foreground and signed in. Any touch resets it
+ * (the root view sees every touch start in its capture phase without taking it).
+ */
+export class TouchIdleTracker {
+  private lastTouch: number | null = null;
+
+  constructor(private readonly idleAfterMs: number = TOUCH_IDLE_MS) {}
+
+  /** A touch, or the start of a signed-in period (unlock, sign-in, back to the foreground). */
+  touch(now: number): void {
+    this.lastTouch = now;
+  }
+
+  /** Not tracking (locked or signed out). */
+  stop(): void {
+    this.lastTouch = null;
+  }
+
+  /** True when the app must lock now. */
+  expired(now: number): boolean {
+    return this.lastTouch !== null && now - this.lastTouch >= this.idleAfterMs;
+  }
+}
