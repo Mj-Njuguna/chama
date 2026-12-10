@@ -290,8 +290,14 @@ def has_pin(user_id: uuid.UUID) -> bool:
     return key_id is not None and _pepper_ring().key(key_id) is not None
 
 
-def verify_pin(identity: SessionIdentity, pin: object, *, rehash: bool = True) -> None:
-    """Check the caller's PIN; on success the session's PIN step-up is fresh. Raises ApiError."""
+def verify_pin(
+    identity: SessionIdentity, pin: object, *, rehash: bool = True, step_up: bool = True
+) -> None:
+    """Check the caller's PIN; on success the session's PIN step-up is fresh. Raises ApiError.
+
+    ``step_up=False`` (``POST /auth/unlock``): the same row, counters, lockouts and session limit,
+    so unlock and sensitive actions share one lockout, but a correct PIN does NOT make the PIN
+    step-up fresh: approvals, payments, exports and pledges still ask for it."""
     _check_session_limit(identity)
     now = timezone.now()
     with transaction.atomic(), _as_user(identity.user_id):
@@ -302,7 +308,8 @@ def verify_pin(identity: SessionIdentity, pin: object, *, rehash: bool = True) -
         error = _attempt(row, identity, str(pin), now)
     if error is not None:
         raise error  # the attempt is already committed
-    mark_step_up(identity, "pin", now)
+    if step_up:
+        mark_step_up(identity, "pin", now)
     if rehash:
         _rehash_if_needed(identity.user_id, str(pin))
 

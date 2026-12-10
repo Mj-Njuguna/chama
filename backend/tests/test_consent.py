@@ -165,7 +165,7 @@ def test_only_sign_in_and_account_views_are_exempt():
         "apps.organizations.views.MeView",
         "apps.organizations.views.MeConsentView",
     }
-    assert len(accounts) == 16  # every view under /api/v1/auth/ except switch-chama
+    assert len(accounts) == 17  # every view under /api/v1/auth/ except switch-chama
     assert not {name for name in exempt if "Invitation" in name}
 
 
