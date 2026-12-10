@@ -7,8 +7,8 @@ import type { ApiError } from '../../api/errors';
 import type { RunWithStepUp } from '../../auth/StepUpProvider';
 import type { AuthedResult } from '../../auth/tokenManager';
 import { type MessageKey, t } from '../../i18n';
-import { borderWidth, colors, size, space } from '../../theme';
-import { AppHeader, Text } from '../../ui';
+import { borderWidth, colors, iconSize, radius, size, space } from '../../theme';
+import { AppHeader, Icon, type IconName, Text } from '../../ui';
 import type { ChamaApi } from '../chamas/chamaApi';
 import { ChamaSwitcher } from '../chamas/ChamaSwitcher';
 import { CreateChamaScreen } from '../chamas/CreateChamaScreen';
@@ -31,11 +31,11 @@ import { type CallAuthed, useAuthedQuery } from './useAuthedQuery';
 
 export type Tab = 'home' | 'ledger' | 'loans' | 'governance';
 
-const TABS: readonly { key: Tab; label: MessageKey }[] = [
-  { key: 'home', label: 'tabs.home' },
-  { key: 'ledger', label: 'tabs.ledger' },
-  { key: 'loans', label: 'tabs.loans' },
-  { key: 'governance', label: 'tabs.governance' },
+const TABS: readonly { key: Tab; label: MessageKey; icon: IconName }[] = [
+  { key: 'home', label: 'tabs.home', icon: 'home' },
+  { key: 'ledger', label: 'tabs.ledger', icon: 'savings' },
+  { key: 'loans', label: 'tabs.loans', icon: 'handshake' },
+  { key: 'governance', label: 'tabs.governance', icon: 'gavel' },
 ];
 
 /** Plain message for a failed write; `null` means it worked. */
@@ -318,11 +318,22 @@ export function SignedInApp({
                 testID={`tab-${item.key}`}
               >
                 <View style={[styles.tabBar, on && styles.tabBarOn]} />
+                <View style={[styles.tabIcon, on && styles.tabIconOn]}>
+                  <Icon
+                    name={item.icon}
+                    size={iconSize.md}
+                    color={on ? colors.textPrimary : colors.textSecondary}
+                    testID={`tab-icon-${item.key}`}
+                  />
+                </View>
                 <Text
                   variant="small"
                   tone={on ? 'primary' : 'secondary'}
                   align="center"
-                  numberOfLines={2}
+                  // One line, shrunk to fit at large font sizes: never split a word.
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.5}
                   style={on ? styles.tabTextOn : styles.tabText}
                 >
                   {t(item.label)}
@@ -359,11 +370,21 @@ const styles = StyleSheet.create({
   tab: {
     flex: 1,
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
     paddingHorizontal: space.xxs,
     paddingVertical: space.xs,
   },
   tabPressed: { backgroundColor: colors.surface },
+  // Material-style indicator: 64 x 32 with fully rounded ends behind the active icon.
+  tabIcon: {
+    minWidth: space.xxl + space.md,
+    alignItems: 'center',
+    paddingVertical: space.xxs,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    marginBottom: space.xxs / 2,
+  },
+  tabIconOn: { backgroundColor: colors.surfaceRaised },
   tabText: { fontWeight: '500' },
   tabTextOn: { fontWeight: '700' },
 });
