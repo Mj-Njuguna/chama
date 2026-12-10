@@ -19,14 +19,18 @@ export function NoData({
   loading,
   error,
   onRetry,
+  notice,
 }: {
   loading: boolean;
   error: ReadError | null;
   onRetry: () => void;
+  /** Shown above the error (e.g. opened offline with the phone's screen lock). */
+  notice?: string;
 }) {
   if (loading || error === null) return <Loading label={t('common.loading')} />;
   return (
     <Screen testID="no-data" centered footer={<Button label={t('common.retry')} onPress={onRetry} />}>
+      {notice === undefined ? null : <Banner tone="info" message={notice} />}
       <Banner
         tone={error.failure === 'offline' ? 'offline' : 'error'}
         message={t(error.failure === 'offline' ? 'common.offlineEmpty' : 'common.failed')}

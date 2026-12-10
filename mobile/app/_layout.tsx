@@ -6,6 +6,7 @@ import { AppRoot, ConfigError } from '../src/AppRoot';
 import { loadConfig } from '../src/config';
 import { t } from '../src/i18n';
 import { ThemeProvider } from '../src/theme';
+import { PrivacyCover } from '../src/ui/PrivacyCover';
 
 type GateProps = { apiBaseUrl: string; children: ReactNode };
 
@@ -37,6 +38,7 @@ export default function RootLayout() {
         ) : (
           <DevHealthGate apiBaseUrl={result.config.apiBaseUrl}>{app}</DevHealthGate>
         )}
+        <PrivacyCover />
       </ThemeProvider>
     </SafeAreaProvider>
   );

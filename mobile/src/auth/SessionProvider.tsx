@@ -15,7 +15,7 @@ import { CHECKING, type Setup, setupFromMe, setupUnreadable } from '../features/
 import type { ConsentChannel } from './consentChannel';
 import { IdleTracker } from './idle';
 import type { MonotonicClock } from './monotonicClock';
-import type { LoginResult, Session } from './session';
+import type { LoginResult, OfflineUnlockOutcome, PinUnlockOutcome, Session } from './session';
 import type { Me, SessionApi } from './sessionApi';
 import type { SignedOutReason } from './signedOut';
 import type { SignedOutChannel } from './signedOutChannel';
@@ -24,8 +24,11 @@ import type { SignedOutChannel } from './signedOutChannel';
 export type AuthState =
   | { readonly status: 'starting' }
   | { readonly status: 'signed_out'; readonly reason: SignedOutReason | null }
-  /** Stored session, not unlocked. `cancelled`: the last prompt was cancelled or failed. */
-  | { readonly status: 'locked'; readonly cancelled: boolean }
+  /**
+   * Stored session, not unlocked. `notice`: why it locked when that needs saying (the server is
+   * reachable again after an offline passcode unlock, so the PIN is needed).
+   */
+  | { readonly status: 'locked'; readonly notice: 'back_online' | null }
   | { readonly status: 'no_screen_lock' }
   | {
       readonly status: 'signed_in';
@@ -42,7 +45,16 @@ export type { PinState } from '../features/onboarding/setup';
 
 export type SessionActions = {
   completeLogin(login: LoginResponse): Promise<LoginResult>;
-  unlock(): Promise<void>;
+  /** Online unlock: the server checks the PIN (POST /auth/unlock). */
+  unlockWithPin(pin: string): Promise<PinUnlockOutcome>;
+  /** Offline-only unlock with the device screen lock (refused while the server answers). */
+  unlockOffline(): Promise<OfflineUnlockOutcome>;
+  /** Does the server answer? (A failed or timed-out request is offline; any HTTP status is not.) */
+  reachable(): Promise<boolean>;
+  /** From the unlock screen: drop the stored session on this device and sign in with a code. */
+  signInWithCode(): Promise<void>;
+  /** "Set a screen lock" screen: check again. */
+  retryScreenLock(): Promise<void>;
   lock(): Promise<void>;
   logout(scope: 'this_device' | 'everywhere'): Promise<void>;
   /** The first server PIN was set (PUT /auth/pin answered 204 or pin_already_set). */
@@ -51,7 +63,12 @@ export type SessionActions = {
   applyMe(me: Me): void;
 };
 
-type SessionContextValue = SessionActions & { readonly state: AuthState; readonly session: Session };
+type SessionContextValue = SessionActions & {
+  readonly state: AuthState;
+  readonly session: Session;
+  /** Signed in with the device passcode while offline: sensitive actions need a connection and the PIN. */
+  readonly offlineUnlocked: boolean;
+};
 
 const SessionContext = createContext<SessionContextValue | null>(null);
 
@@ -60,8 +77,10 @@ const SessionContext = createContext<SessionContextValue | null>(null);
  *
  *   starting -> locked (stored session; always unlock on cold start) | signed_out
  *   signed_out -> signed_in (login)
- *   locked -> signed_in (unlock ok) | locked (cancelled) | no_screen_lock | signed_out (unreadable)
- *   signed_in -> locked (5 min in background) | signed_out (logout, terminal error)
+ *   locked -> signed_in (server PIN online, or the device passcode offline only)
+ *           | no_screen_lock | signed_out (unreadable, session ended, "sign in with a code")
+ *   signed_in -> locked (5 min in background; back online after an offline passcode unlock)
+ *              | signed_out (logout, terminal error)
  *
  * Signed-in content is only rendered in `signed_in`; a cancelled unlock never shows content.
  */
@@ -95,9 +114,9 @@ export function SessionProvider({
 
   useEffect(() => {
     let live = true;
-    void session.hasStoredSession().then((stored) => {
+    void session.start().then((stored) => {
       if (!live) return;
-      setState(stored ? { status: 'locked', cancelled: false } : { status: 'signed_out', reason: null });
+      setState(stored ? { status: 'locked', notice: null } : { status: 'signed_out', reason: null });
     });
     return () => {
       live = false;
@@ -136,11 +155,18 @@ export function SessionProvider({
     [consentRequired, loadSummary],
   );
 
-  const lock = useCallback(async () => {
-    if (stateRef.current.status !== 'signed_in') return;
-    setState({ status: 'locked', cancelled: false }); // hide content first
-    await session.lock();
-  }, [session]);
+  const lockWith = useCallback(
+    async (notice: 'back_online' | null) => {
+      if (stateRef.current.status !== 'signed_in') return;
+      setState({ status: 'locked', notice }); // hide content first
+      await session.lock();
+    },
+    [session],
+  );
+  const lock = useCallback(() => lockWith(null), [lockWith]);
+
+  // After an offline passcode unlock, the server answering again means the PIN is needed.
+  useEffect(() => session.onBackOnline(() => void lockWith('back_online')), [session, lockWith]);
 
   useEffect(() => {
     const onChange = (next: AppStateStatus) => {
@@ -155,10 +181,16 @@ export function SessionProvider({
     return () => subscription.remove();
   }, [tracker, lock, clock]);
 
+  const signedIn = useCallback(() => {
+    setState({ status: 'signed_in', membershipCount: null, setup: CHECKING });
+    void loadSummary();
+  }, [loadSummary]);
+
   const value = useMemo<SessionContextValue>(
     () => ({
       state,
       session,
+      offlineUnlocked: state.status === 'signed_in' && session.isOfflineUnlocked(),
       lock,
       async completeLogin(login) {
         const result = await session.completeLogin(login, login.user.id);
@@ -169,25 +201,33 @@ export function SessionProvider({
         }
         return result;
       },
-      async unlock() {
-        const result = await session.unlock();
-        switch (result.kind) {
-          case 'ok':
-            setState({ status: 'signed_in', membershipCount: null, setup: CHECKING });
-            void loadSummary();
-            return;
-          case 'cancelled':
-            setState({ status: 'locked', cancelled: true });
-            return;
-          case 'no_screen_lock':
-            setState({ status: 'no_screen_lock' });
-            return;
-          case 'signed_out':
-            // Unreadable data was reported through `signedOut`; an empty vault needs no message.
-            setState((prev) =>
-              prev.status === 'signed_out' ? prev : { status: 'signed_out', reason: null },
-            );
+      async unlockWithPin(pin) {
+        const result = await session.unlockWithPin(pin);
+        if (result.kind === 'ok') signedIn();
+        if (result.kind === 'no_screen_lock') setState({ status: 'no_screen_lock' });
+        if (result.kind === 'signed_out') {
+          // Unreadable data or an ended session was reported through `signedOut`.
+          setState((prev) => (prev.status === 'signed_out' ? prev : { status: 'signed_out', reason: null }));
         }
+        return result;
+      },
+      async unlockOffline() {
+        const result = await session.unlockOffline();
+        if (result.kind === 'ok') signedIn();
+        if (result.kind === 'no_screen_lock') setState({ status: 'no_screen_lock' });
+        if (result.kind === 'signed_out') {
+          setState((prev) => (prev.status === 'signed_out' ? prev : { status: 'signed_out', reason: null }));
+        }
+        return result;
+      },
+      reachable: () => session.reachable(),
+      async signInWithCode() {
+        // The server session cannot be ended without an access token; the stored token is deleted
+        // here, and the old session expires on the server.
+        await session.logout();
+      },
+      async retryScreenLock() {
+        if (await session.hasScreenLock()) setState({ status: 'locked', notice: null });
       },
       pinSet() {
         setState((prev) =>
@@ -207,7 +247,7 @@ export function SessionProvider({
         await session.logout();
       },
     }),
-    [state, session, sessionApi, lock, loadSummary],
+    [state, session, sessionApi, lock, loadSummary, signedIn],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
