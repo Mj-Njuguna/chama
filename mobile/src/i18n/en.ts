@@ -230,6 +230,24 @@ export const en = {
     "Until you are back online, you can open the app with your phone's screen lock. Approvals, payments, exports and pledges need a connection and your PIN.",
   'unlock.offline.useScreenLock': 'Use phone screen lock',
   'unlock.offline.nowOnline': 'You are online. Enter your PIN to unlock.',
+  'unlock.biometric.explain': 'Use your fingerprint or face to open your chama records.',
+  'unlock.biometric.button': 'Use fingerprint or face',
+  'unlock.biometric.prompt': 'Unlock Chama',
+  'unlock.biometric.failedLeft': 'Not recognised. Tries left: {count}.',
+  'unlock.biometric.fallbackPin': 'Fingerprint or face did not work. Enter your PIN instead.',
+  'unlock.biometric.fallbackOffline':
+    "Fingerprint or face did not work. You can use your phone's screen lock while offline.",
+  'unlock.biometric.invalidated':
+    'Fingerprint and face unlock was turned off because the fingerprints or faces on this phone changed. Unlock another way, then turn it on again in Profile.',
+  'biometric.offer.title': 'Unlock with your fingerprint?',
+  'biometric.offer.body':
+    'Open the app with your fingerprint or face instead of your PIN. Approvals, payments, exports and pledges still ask for your PIN.',
+  'biometric.offer.turnOn': 'Turn on',
+  'biometric.offer.notNow': 'Not now',
+  'biometric.failed': 'Fingerprint and face unlock was not turned on. You can try again in Profile.',
+  'biometric.confirmPin': 'Needed to turn on fingerprint and face unlock',
+  'profile.biometric': 'Unlock with fingerprint or face',
+  'profile.biometric.hint': 'Approvals, payments, exports and pledges still ask for your PIN.',
   'offlineUnlocked.notice':
     "Opened offline with your phone's screen lock. Approvals, payments, exports and pledges need a connection and your PIN.",
 

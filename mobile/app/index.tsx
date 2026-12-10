@@ -11,6 +11,7 @@ import { NameScreen } from '../src/features/onboarding/NameScreen';
 import { setupStep } from '../src/features/onboarding/setup';
 import { SetPinScreen } from '../src/features/pin/SetPinScreen';
 import { SignedInApp } from '../src/features/shell/SignedInApp';
+import { BiometricOffer } from '../src/features/unlock/BiometricOfferScreen';
 import { NoScreenLockScreen } from '../src/features/unlock/NoScreenLockScreen';
 import { UnlockScreen } from '../src/features/unlock/UnlockScreen';
 import { t } from '../src/i18n';
@@ -28,6 +29,9 @@ export default function Index() {
     reachable,
     signInWithCode,
     retryScreenLock,
+    unlockWithBiometric,
+    offerBiometric,
+    finishBiometricOffer,
     logout,
     pinSet,
     applyMe,
@@ -48,6 +52,8 @@ export default function Index() {
           unlockWithPin={unlockWithPin}
           unlockOffline={unlockOffline}
           signInWithCode={signInWithCode}
+          biometricEnabled={() => session.biometricEnabled()}
+          unlockWithBiometric={unlockWithBiometric}
         />
       );
     case 'no_screen_lock':
@@ -82,6 +88,8 @@ export default function Index() {
         case 'app':
           break;
       }
+      // Once, right after the PIN is set, where strong biometrics are enrolled.
+      if (offerBiometric) return <BiometricOffer onDone={() => void finishBiometricOffer()} />;
       return (
         <SignedInApp
           api={chamaApi}

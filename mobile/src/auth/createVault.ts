@@ -1,6 +1,7 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 
 import { t } from '../i18n';
+import { type BiometricUnlock, createBiometricUnlock } from './biometricKey';
 import { type DeviceIdentityStore, KeyValueDeviceIdentityStore } from './deviceIdentity';
 import { type InstallMarker, platformInstallMarker } from './firstRun';
 import { LocalAuthVault, type UserPresence } from './localAuthVault';
@@ -15,6 +16,8 @@ export type DeviceStorage = {
   readonly clock: MonotonicClock;
   /** First launch after a (re)install (firstRun.ts). */
   readonly installMarker?: InstallMarker;
+  /** Opt-in biometric unlock key (biometricKey.ts). */
+  readonly biometric?: BiometricUnlock;
 };
 
 /**
@@ -47,5 +50,6 @@ export function createDeviceStorage(presence: UserPresence = systemPresence): De
     identity: new KeyValueDeviceIdentityStore(secureStoreKV),
     clock: createMonotonicClock(),
     installMarker: platformInstallMarker(secureStoreKV),
+    biometric: createBiometricUnlock(secureStoreKV),
   };
 }

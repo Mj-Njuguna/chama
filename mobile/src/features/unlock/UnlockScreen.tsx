@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { OfflineUnlockOutcome, PinUnlockOutcome } from '../../auth/session';
+import type { BiometricUnlockOutcome, OfflineUnlockOutcome, PinUnlockOutcome } from '../../auth/session';
 import { PIN_LENGTH } from '../../auth/StepUpPrompt';
 import { t } from '../../i18n';
 import { useCountdown } from '../../lib/useCountdown';
@@ -10,7 +10,10 @@ import { Banner, Button, Heading, HeroIcon, Keypad, Loading, PinDots, Screen, Te
 import { formatWait } from '../login/messages';
 import { unlockErrorView } from './unlockMessages';
 
-type Mode = 'checking' | 'pin' | 'offline';
+type Mode = 'checking' | 'biometric' | 'pin' | 'offline';
+
+/** Biometric failures or cancels before switching to the PIN (online) or passcode (offline). */
+export const BIOMETRIC_TRIES = 3;
 type Notice = { readonly tone: 'error' | 'info' | 'offline'; readonly message: string };
 
 /**
@@ -21,6 +24,10 @@ type Notice = { readonly tone: 'error' | 'info' | 'offline'; readonly message: s
  * - Offline (a failed or timed-out request, never a server error): "You're offline" and the
  *   phone's screen lock as an offline-only unlock. Never offered while the server answers.
  *
+ * - Opted in to biometrics: tried first (online or offline). After BIOMETRIC_TRIES failures or
+ *   cancels, counted on the phone only, it falls back as above. A key that no longer reads
+ *   (biometrics changed or removed) turns the setting off and says why.
+ *
  * Never renders signed-in content. The PIN is never shown, stored or logged.
  */
 export function UnlockScreen({
@@ -29,6 +36,8 @@ export function UnlockScreen({
   unlockWithPin,
   unlockOffline,
   signInWithCode,
+  biometricEnabled = async () => false,
+  unlockWithBiometric = async () => ({ kind: 'invalidated' }),
 }: {
   /** Locked because the server is reachable again after an offline passcode unlock. */
   backOnline: boolean;
@@ -36,6 +45,8 @@ export function UnlockScreen({
   unlockWithPin: (pin: string) => Promise<PinUnlockOutcome>;
   unlockOffline: () => Promise<OfflineUnlockOutcome>;
   signInWithCode: () => Promise<void>;
+  biometricEnabled?: () => Promise<boolean>;
+  unlockWithBiometric?: () => Promise<BiometricUnlockOutcome>;
 }) {
   const [mode, setMode] = useState<Mode>('checking');
   const [pin, setPin] = useState('');
@@ -47,10 +58,50 @@ export function UnlockScreen({
   const [lockedWait, setLockedWait] = useState(false);
   const wait = useCountdown();
   const live = useRef(true);
+  const biometricFailures = useRef(0);
 
-  async function probe(): Promise<void> {
+  async function probe(): Promise<boolean> {
     const online = await reachable();
     if (live.current) setMode(online ? 'pin' : 'offline');
+    return online;
+  }
+
+  async function start(): Promise<void> {
+    if (await biometricEnabled()) {
+      if (!live.current) return;
+      setMode('biometric');
+      await tryBiometric();
+      return;
+    }
+    await probe();
+  }
+
+  async function tryBiometric(): Promise<void> {
+    setBusy(true);
+    try {
+      const outcome = await unlockWithBiometric();
+      if (!live.current) return;
+      if (outcome.kind === 'invalidated') {
+        setMode('checking');
+        await probe();
+        setNotice({ tone: 'info', message: t('unlock.biometric.invalidated') });
+      } else if (outcome.kind === 'failed') {
+        biometricFailures.current += 1;
+        const left = BIOMETRIC_TRIES - biometricFailures.current;
+        if (left > 0) {
+          setNotice({ tone: 'error', message: t('unlock.biometric.failedLeft', { count: left }) });
+        } else {
+          setMode('checking');
+          const online = await probe();
+          setNotice({
+            tone: 'error',
+            message: t(online ? 'unlock.biometric.fallbackPin' : 'unlock.biometric.fallbackOffline'),
+          });
+        }
+      }
+    } finally {
+      if (live.current) setBusy(false);
+    }
   }
 
   function check(): void {
@@ -60,7 +111,7 @@ export function UnlockScreen({
 
   useEffect(() => {
     live.current = true;
-    void probe(); // starts in 'checking'
+    void start(); // starts in 'checking'
     return () => {
       live.current = false;
     };
@@ -118,6 +169,29 @@ export function UnlockScreen({
   }
 
   if (mode === 'checking') return <Loading label={t('common.checking')} />;
+
+  if (mode === 'biometric') {
+    return (
+      <Screen
+        testID="unlock-biometric"
+        centered
+        footer={
+          <Button
+            label={t('unlock.biometric.button')}
+            icon="fingerprint"
+            busy={busy}
+            onPress={() => void tryBiometric()}
+            testID="unlock-use-biometric"
+          />
+        }
+      >
+        <HeroIcon name="fingerprint" />
+        <Heading level="display">{t('unlock.title')}</Heading>
+        <Text tone="secondary">{t('unlock.biometric.explain')}</Text>
+        {notice !== null ? <Banner tone={notice.tone} message={notice.message} /> : null}
+      </Screen>
+    );
+  }
 
   if (mode === 'offline') {
     return (

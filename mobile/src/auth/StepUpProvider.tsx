@@ -21,6 +21,10 @@ export type RunWithStepUp = <T>(
 
 const StepUpContext = createContext<RunWithStepUp | null>(null);
 
+/** Ask for the PIN now and have the server check it (POST /auth/step-up/pin). */
+export type ConfirmPin = (reason?: MessageKey) => Promise<'verified' | 'cancelled'>;
+const ConfirmPinContext = createContext<ConfirmPin | null>(null);
+
 type Pending = {
   readonly id: number;
   readonly factor: StepUpFactor;
@@ -70,6 +74,14 @@ export function StepUpProvider({
       return result;
     },
     [tokens, prompt],
+  );
+
+  const confirmPin = useCallback<ConfirmPin>(
+    (reason) => {
+      reasonRef.current = reason;
+      return prompt('pin');
+    },
+    [prompt],
   );
 
   function finish(result: 'verified' | 'cancelled'): void {
@@ -123,7 +135,7 @@ export function StepUpProvider({
 
   return (
     <StepUpContext.Provider value={run}>
-      {children}
+      <ConfirmPinContext.Provider value={confirmPin}>{children}</ConfirmPinContext.Provider>
       <Modal
         visible={content !== null}
         animationType="none"
@@ -194,6 +206,12 @@ function PinFactor({
       {...(view === null ? {} : { error: view.message })}
     />
   );
+}
+
+export function useConfirmPin(): ConfirmPin {
+  const confirm = useContext(ConfirmPinContext);
+  if (confirm === null) throw new Error('useConfirmPin outside StepUpProvider');
+  return confirm;
 }
 
 export function useStepUp(): RunWithStepUp {
