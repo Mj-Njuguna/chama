@@ -6,7 +6,7 @@ from celery.schedules import crontab
 from django.core.exceptions import ImproperlyConfigured
 
 from core.env import env_int, env_list, env_str
-from core.keys import dev_key_ring_value
+from core.keys import dev_key_ring_value, parse_key_ring, refuse_shared_keys
 from core.logging import build_logging_config, configure_structlog
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -110,6 +110,11 @@ FIELD_ENCRYPTION_KEYS = env_str("FIELD_ENCRYPTION_KEYS", dev_key_ring_value("fie
 # Phone numbers (accounts_user.phone): their own encryption ring and a separate lookup-hash ring.
 PHONE_ENCRYPTION_KEYS = env_str("PHONE_ENCRYPTION_KEYS", dev_key_ring_value("phone encryption"))
 PHONE_LOOKUP_KEYS = env_str("PHONE_LOOKUP_KEYS", dev_key_ring_value("phone lookup"))
+# The number and its lookup hash never share a key: refuse to start otherwise (every env).
+refuse_shared_keys(
+    parse_key_ring("PHONE_ENCRYPTION_KEYS", PHONE_ENCRYPTION_KEYS),
+    parse_key_ring("PHONE_LOOKUP_KEYS", PHONE_LOOKUP_KEYS),
+)
 
 # ---------------------------------------------------------------- Lists
 # Every list endpoint: cursor pagination with these page sizes; larger requests are capped.

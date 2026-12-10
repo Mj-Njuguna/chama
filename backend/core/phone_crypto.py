@@ -26,7 +26,7 @@ from django.db.models.expressions import Col
 from django.db.models.lookups import Lookup
 
 from core.crypto import decrypt, encrypt
-from core.keys import KeyRing, parse_key_ring
+from core.keys import KeyRing, parse_key_ring, refuse_shared_keys
 
 LOOKUP_PURPOSE = "phone lookup"
 #: ``<key id (1-16)>:<64 hex>``
@@ -35,16 +35,21 @@ LOOKUP_REGEX = r"^[a-z0-9]{1,16}:[0-9a-f]{64}$"
 
 
 @cache
-def _ring(name: str, raw: str) -> KeyRing:
-    return parse_key_ring(name, raw)
+def _rings(encryption_raw: str, lookup_raw: str) -> tuple[KeyRing, KeyRing]:
+    """Both rings, parsed once per value; refused if they share a key (settings also refuse
+    to start then; this covers values changed at runtime)."""
+    encryption = parse_key_ring("PHONE_ENCRYPTION_KEYS", encryption_raw)
+    lookup = parse_key_ring("PHONE_LOOKUP_KEYS", lookup_raw)
+    refuse_shared_keys(encryption, lookup)
+    return encryption, lookup
 
 
 def encryption_ring() -> KeyRing:
-    return _ring("PHONE_ENCRYPTION_KEYS", settings.PHONE_ENCRYPTION_KEYS)
+    return _rings(settings.PHONE_ENCRYPTION_KEYS, settings.PHONE_LOOKUP_KEYS)[0]
 
 
 def lookup_ring() -> KeyRing:
-    return _ring("PHONE_LOOKUP_KEYS", settings.PHONE_LOOKUP_KEYS)
+    return _rings(settings.PHONE_ENCRYPTION_KEYS, settings.PHONE_LOOKUP_KEYS)[1]
 
 
 def phone_lookup(phone_e164: str) -> str:

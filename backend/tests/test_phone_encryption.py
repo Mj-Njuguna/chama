@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from django.core.exceptions import FieldError
+from django.core.exceptions import FieldError, ImproperlyConfigured
 from django.core.management import call_command
 from django.db import IntegrityError, connection, connections, transaction
 
@@ -23,7 +23,10 @@ pytestmark = pytest.mark.django_db
 PHONE = "+254712345678"
 LABEL = "accounts_user.phone"
 NEW_KEY = "k2:" + "P" * 43
+NEW_LOOKUP_KEY = "k2:" + "R" * 43
 OTHER_KEY = "k2:" + "Q" * 43
+OTHER_ENCRYPTION_KEY = "k3:" + "S" * 43
+CURRENT_KEY = "k5:" + "P" * 43
 
 migration = importlib.import_module("apps.accounts.migrations.0006_phone_encryption")
 
@@ -106,9 +109,20 @@ def test_the_two_rings_are_separate(settings):
     settings.PHONE_LOOKUP_KEYS = OTHER_KEY
     assert phone_crypto.phone_lookup(PHONE).startswith("k2:")
     assert phone_crypto.decrypt_phone(stored, LABEL) == PHONE
-    settings.PHONE_ENCRYPTION_KEYS = OTHER_KEY
+    settings.PHONE_ENCRYPTION_KEYS = OTHER_ENCRYPTION_KEY
     with pytest.raises(DecryptionFailed):
         phone_crypto.decrypt_phone(stored, LABEL)
+
+
+@pytest.mark.parametrize("shared", [OTHER_KEY, "k9:" + "Q" * 43])
+def test_rings_that_share_a_key_are_refused(settings, shared):
+    """Same key bytes on both rings, under the same or a different key id: refused."""
+    settings.PHONE_LOOKUP_KEYS = OTHER_KEY
+    settings.PHONE_ENCRYPTION_KEYS = f"{CURRENT_KEY},{shared}"
+    with pytest.raises(ImproperlyConfigured, match="must not share a key"):
+        phone_crypto.encrypt_phone(PHONE, LABEL)
+    with pytest.raises(ImproperlyConfigured, match="must not share a key"):
+        phone_crypto.phone_lookup(PHONE)
 
 
 def test_phone_ciphertext_does_not_open_with_the_field_ring():
@@ -124,7 +138,7 @@ def test_rotation_keeps_lookups_working_then_the_old_keys_can_go(settings):
     user = User.objects.create_user(PHONE)
     old_lookup = settings.PHONE_LOOKUP_KEYS
     old_enc = settings.PHONE_ENCRYPTION_KEYS
-    settings.PHONE_LOOKUP_KEYS = f"{NEW_KEY},{old_lookup}"
+    settings.PHONE_LOOKUP_KEYS = f"{NEW_LOOKUP_KEY},{old_lookup}"
     settings.PHONE_ENCRYPTION_KEYS = f"{NEW_KEY},{old_enc}"
 
     # Before the command runs: still found and readable under the old keys.
@@ -141,7 +155,7 @@ def test_rotation_keeps_lookups_working_then_the_old_keys_can_go(settings):
     assert "0 rows on an older key" in out.getvalue()
     assert PHONE not in out.getvalue()
 
-    settings.PHONE_LOOKUP_KEYS = NEW_KEY
+    settings.PHONE_LOOKUP_KEYS = NEW_LOOKUP_KEY
     settings.PHONE_ENCRYPTION_KEYS = NEW_KEY
     assert User.objects.get(phone=PHONE).phone == PHONE
 

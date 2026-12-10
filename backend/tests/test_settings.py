@@ -125,3 +125,23 @@ def test_prod_refuses_to_start_without_an_explicit_proxy_count(monkeypatch):
     with pytest.raises(ImproperlyConfigured, match="TRUSTED_PROXY_COUNT"):
         _import_prod(monkeypatch, **_GOOD, TRUSTED_PROXY_COUNT="")
     assert _import_prod(monkeypatch, **_GOOD, TRUSTED_PROXY_COUNT="0").TRUSTED_PROXY_COUNT == 0
+
+
+@pytest.mark.parametrize("lookup_id", ["t1", "t2"])
+def test_prod_refuses_identical_phone_encryption_and_lookup_keys(monkeypatch, lookup_id):
+    """The same key on both phone rings (whatever its id) stops the server at start."""
+    with pytest.raises(ImproperlyConfigured, match="must not share a key"):
+        _import_prod(
+            monkeypatch,
+            **_GOOD,
+            PHONE_LOOKUP_KEYS=f"{lookup_id}:" + "F" * 43,
+        )
+
+
+def test_dev_default_phone_rings_are_distinct():
+    from core.keys import parse_key_ring, rings_share_a_key
+
+    assert not rings_share_a_key(
+        parse_key_ring("a", settings.PHONE_ENCRYPTION_KEYS),
+        parse_key_ring("b", settings.PHONE_LOOKUP_KEYS),
+    )

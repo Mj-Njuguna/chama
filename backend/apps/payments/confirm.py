@@ -68,6 +68,20 @@ def _constraint(error: IntegrityError) -> str | None:
     return getattr(diag, "constraint_name", None)
 
 
+_FULL_NUMBER = re.compile(r"\+?[\d -]{9,20}")
+
+
+def mask_payer_number(value: str) -> str:
+    """M-Pesa sends the payer number masked (``"2547 *** 126"``). If a full number ever arrives,
+    keep only that masked form, so no payer number is stored in clear."""
+    if not _FULL_NUMBER.fullmatch(value.strip()):
+        return value
+    digits = re.sub(r"\D", "", value)
+    if digits.startswith("0"):
+        digits = "254" + digits[1:]  # same shape as M-Pesa's masked form, for the suggestions
+    return f"{digits[:4]} *** {digits[-3:]}"
+
+
 def record_payment(
     chama_id: uuid.UUID,
     *,
@@ -91,7 +105,7 @@ def record_payment(
                     amount_minor=amount_minor,
                     received_at=received_at,
                     bill_ref=bill_ref[:40],
-                    payer_masked=payer_masked[:40],
+                    payer_masked=mask_payer_number(payer_masked)[:40],
                     payer_name=payer_name[:100],
                     stk_request_id=stk_request_id,
                 )
