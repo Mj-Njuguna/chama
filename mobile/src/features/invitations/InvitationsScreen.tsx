@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { type MessageKey, t } from '../../i18n';
 import { colors, space } from '../../theme';
@@ -14,6 +14,7 @@ import {
   Screen,
   Skeleton,
   Text,
+  Toggle,
   toneFor,
 } from '../../ui';
 import type { MeMembership } from '../chamas/chamaApi';
@@ -127,13 +128,11 @@ export function InvitationsScreen({
                 {t('settings.scheduledStkHint')}
               </Text>
             </View>
-            <Switch
-              accessibilityLabel={t('settings.scheduledStk')}
+            <Toggle
+              label={t('settings.scheduledStk')}
               value={stk}
               onValueChange={setStk}
               disabled={busy}
-              trackColor={{ false: colors.borderStrong, true: colors.primary }}
-              thumbColor={colors.textPrimary}
               testID="invitation-stk"
             />
           </View>

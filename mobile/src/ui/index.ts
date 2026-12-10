@@ -9,3 +9,4 @@ export { AppHeader, HeroIcon, ListGroup, ListRow, Pill, Screen, Wordmark } from 
 export { Keypad, PinDots } from './Pin';
 export { toneFor } from './messageTone';
 export { Heading, Icon, type IconName, MAX_FONT_SCALE, Text } from './Text';
+export { Toggle } from './Toggle';
