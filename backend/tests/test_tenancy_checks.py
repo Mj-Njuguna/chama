@@ -50,6 +50,8 @@ def test_every_environment_lists_both_middlewares_in_order(module_name, monkeypa
     monkeypatch.setenv("AUTH_TOKEN_KEYS", "t1:" + "C" * 43)
     monkeypatch.setenv("PIN_PEPPER_KEYS", "t1:" + "D" * 43)
     monkeypatch.setenv("FIELD_ENCRYPTION_KEYS", "t1:" + "E" * 43)
+    monkeypatch.setenv("PHONE_ENCRYPTION_KEYS", "t1:" + "F" * 43)
+    monkeypatch.setenv("PHONE_LOOKUP_KEYS", "t1:" + "G" * 43)
     names = (module_name, "config.settings.base")
     saved = {name: sys.modules.pop(name) for name in names if name in sys.modules}
     try:

@@ -13,6 +13,8 @@ _RINGS = {
     "AUTH_TOKEN_KEYS": "t1:" + "C" * 43,
     "PIN_PEPPER_KEYS": "t1:" + "D" * 43,
     "FIELD_ENCRYPTION_KEYS": "t1:" + "E" * 43,
+    "PHONE_ENCRYPTION_KEYS": "t1:" + "F" * 43,
+    "PHONE_LOOKUP_KEYS": "t1:" + "G" * 43,
 }
 _REQUIRED = {**_RINGS, "TRUSTED_PROXY_COUNT": "1"}
 

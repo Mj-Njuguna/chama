@@ -10,6 +10,7 @@ from django.db import IntegrityError, connection, transaction
 
 from apps.accounts.models import User
 from apps.organizations.models import Chama
+from core.phone_crypto import encrypt_phone, phone_lookup
 from core.phones import InvalidPhone
 
 pytestmark = pytest.mark.django_db
@@ -41,13 +42,15 @@ def test_phone_is_globally_unique() -> None:
         User.objects.create_user("+254 712 345 678")
 
 
-def test_database_refuses_non_e164_phone() -> None:
+def test_database_refuses_a_plaintext_phone() -> None:
     # The model layer is bypassed on purpose: the CHECK constraint is the last line of defense.
-    with pytest.raises(IntegrityError), transaction.atomic(), connection.cursor() as cursor:
+    # E.164 itself is checked in save(); the column only ever holds ciphertext (M4 10a).
+    refused = pytest.raises(IntegrityError, match="accounts_user_phone_encrypted")
+    with refused, transaction.atomic(), connection.cursor() as cursor:
         cursor.execute(
-            "INSERT INTO accounts_user (id, phone, password, display_name, is_active, created_at)"
-            " VALUES (%s, %s, '!', '', true, now())",
-            [uuid.uuid4(), "0712345678"],
+            "INSERT INTO accounts_user (id, phone, phone_lookup, password, display_name,"
+            " is_active, created_at) VALUES (%s, %s, %s, '!', '', true, now())",
+            [uuid.uuid4(), "0712345678", phone_lookup("+254712345678")],
         )
 
 
@@ -111,11 +114,24 @@ def test_database_refuses_a_usable_password(password: str) -> None:
     # bulk_create skips save(); the CHECK constraint is what stops it.
     refused = pytest.raises(IntegrityError, match="accounts_user_password_unusable")
     with refused, transaction.atomic():
-        User.objects.bulk_create([User(phone="+254712000005", password=password)])
+        User.objects.bulk_create(
+            [
+                User(
+                    phone="+254712000005",
+                    phone_lookup=phone_lookup("+254712000005"),
+                    password=password,
+                )
+            ]
+        )
     refused = pytest.raises(IntegrityError, match="accounts_user_password_unusable")
     with refused, transaction.atomic(), connection.cursor() as cursor:
         cursor.execute(
-            "INSERT INTO accounts_user (id, phone, password, display_name, is_active, created_at)"
-            " VALUES (%s, '+254712000006', %s, '', true, now())",
-            [uuid.uuid4(), password],
+            "INSERT INTO accounts_user (id, phone, phone_lookup, password, display_name,"
+            " is_active, created_at) VALUES (%s, %s, %s, %s, '', true, now())",
+            [
+                uuid.uuid4(),
+                encrypt_phone("+254712000006", "accounts_user.phone"),
+                phone_lookup("+254712000006"),
+                password,
+            ],
         )
