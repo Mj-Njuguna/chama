@@ -19,6 +19,7 @@ OTP_SENDERS = {
 }
 INVITE_SENDER = "apps.notifications.invites.FakeInviteSender"
 PUSH_PROVIDER = "apps.notifications.fake.FakePushProvider"
+OUTBOUND_MESSAGES_ENABLED = True  # fakes only; tests of the switch turn it off
 CONTRIBUTIONS_JOB_JITTER_SECONDS = 0
 WHATSAPP_APP_SECRET = "test-app-secret"  # noqa: S105
 WHATSAPP_VERIFY_TOKEN = "test-verify-token"  # noqa: S105
