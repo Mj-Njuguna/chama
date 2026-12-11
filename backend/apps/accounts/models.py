@@ -1,15 +1,20 @@
 """Account models (internal to this module; other modules use ``apps.accounts.services``)."""
 
+import re
 import uuid
 from typing import Any, ClassVar
 
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.contrib.auth.hashers import UNUSABLE_PASSWORD_PREFIX
 from django.db import models
+from django.db.models.functions import Cast
+from django.db.models.lookups import StartsWith
 
+from core.phone_crypto import LOOKUP_MAX_LENGTH, LOOKUP_REGEX, EncryptedPhoneField, phone_lookup
 from core.phones import normalize_phone
 
-# Stored phone numbers are always E.164 (invariant 3); the database refuses anything else.
+# Phone numbers are always E.164 (invariant 3): User.save refuses anything else, and the column
+# holds only their ciphertext (core.phone_crypto).
 E164_REGEX = r"^\+[1-9][0-9]{6,14}$"
 
 
@@ -34,8 +39,10 @@ class User(AbstractBaseUser):
     """
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    # Plaintext E.164 with a global unique index (: no HMAC column).
-    phone = models.CharField(max_length=16, unique=True)
+    # E.164, encrypted at rest (core.phone_crypto). Uniqueness and ``filter(phone=...)`` go
+    # through ``phone_lookup``, a keyed hash that ``save`` keeps in step with the number.
+    phone = EncryptedPhoneField(lookup_field="phone_lookup")
+    phone_lookup = models.CharField(max_length=LOOKUP_MAX_LENGTH, unique=True, editable=False)
     display_name = models.CharField(max_length=100, blank=True, default="")
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -47,8 +54,16 @@ class User(AbstractBaseUser):
 
     class Meta:
         constraints: ClassVar = [
+            # The number is checked as E.164 in save() (the column holds ciphertext); the database
+            # still refuses anything that is not the stored shapes.
             models.CheckConstraint(
-                condition=models.Q(phone__regex=E164_REGEX), name="accounts_user_phone_e164"
+                # Cast: the encrypted field itself refuses every lookup but equality.
+                condition=StartsWith(Cast("phone", models.TextField()), "fe1:"),
+                name="accounts_user_phone_encrypted",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(phone_lookup__regex=LOOKUP_REGEX),
+                name="accounts_user_phone_lookup_shape",
             ),
             # No passwords: only Django's unusable marker may be stored.
             models.CheckConstraint(
@@ -61,6 +76,12 @@ class User(AbstractBaseUser):
         return str(self.id)  # never the phone number
 
     def save(self, *args: Any, **kwargs: Any) -> None:
+        if not isinstance(self.phone, str) or not re.fullmatch(E164_REGEX, self.phone):
+            raise ValueError("phone must be E.164")  # never echo the value
+        self.phone_lookup = phone_lookup(self.phone)
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None and "phone" in update_fields:
+            kwargs["update_fields"] = {*update_fields, "phone_lookup"}
         # Every creation path ends unusable, not only create_user(); the CHECK backs this up for
         # paths that skip save() (bulk_create, raw SQL).
         if self.has_usable_password():
