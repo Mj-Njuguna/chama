@@ -58,6 +58,7 @@ function waiver(id: string, requestedBy: string): Waiver {
     status: 'pending',
     requested_by_member_id: requestedBy,
     approved_by_member_id: null,
+    rejected_by_member_id: null,
     amount_minor: 50_000,
     created_at: '2026-12-05T08:00:00Z',
     decided_at: null,
@@ -240,7 +241,9 @@ describe('sign-off queue (treasurer)', () => {
     expect(within(other).getByRole('button', { name: 'Approve waiver' })).toBeTruthy();
     const mine = screen.getByTestId('queue-waiver-w-mine');
     expect(within(mine).queryByRole('button', { name: 'Approve waiver' })).toBeNull();
-    expect(within(mine).getByText('You asked for this one. Another official must approve it.')).toBeTruthy();
+    expect(
+      within(mine).getByText('You asked for this one. Another official must approve or reject it.'),
+    ).toBeTruthy();
   });
 
   it('a plain member gets no queue at all', async () => {

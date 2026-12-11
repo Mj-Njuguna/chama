@@ -2780,6 +2780,102 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: 'state_conflict: duplicate_receipt, member_not_active'
+  /api/v1/chama/receipts/{receipt_id}/allocate:
+    post:
+      operationId: chama_receipt_allocate
+      description: Assign a receipt recorded without a member (officials, fresh PIN).
+      parameters:
+      - in: path
+        name: receipt_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - chama
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReceiptAllocateInRequest'
+        required: true
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceiptOut'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: validation_error
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated, invalid_token, token_expired, session_revoked,
+            session_expired
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: permission_denied, step_up_required, pin_not_set, chama_frozen,
+            cooling_off
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_found, chama_not_available
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: 'state_conflict: receipt_already_allocated, member_not_active'
+  /api/v1/chama/receipts/unallocated:
+    get:
+      operationId: chama_receipts_unallocated
+      description: Receipts recorded without a member, waiting for the resolver (officials),
+        oldest first.
+      tags:
+      - chama
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceiptList'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated, invalid_token, token_expired, session_revoked,
+            session_expired
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: permission_denied, step_up_required, pin_not_set, chama_frozen,
+            cooling_off
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available
   /api/v1/chama/security-events:
     get:
       operationId: chama_security_events
@@ -2858,6 +2954,7 @@ paths:
           enum:
           - approved
           - pending
+          - rejected
       tags:
       - chama
       security:
@@ -2890,6 +2987,54 @@ paths:
   /api/v1/chama/waivers/{waiver_id}/approve:
     post:
       operationId: chama_waiver_approve
+      parameters:
+      - in: path
+        name: waiver_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - chama
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Waiver'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: permission_denied, step_up_required, pin_not_set, chama_frozen
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available, not_found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: 'state_conflict: fine_not_open, waiver_pending, waiver_decided,
+            same_official'
+  /api/v1/chama/waivers/{waiver_id}/reject:
+    post:
+      operationId: chama_waiver_reject
+      description: Reject a pending waiver (a different official than the requester,
+        fresh PIN). Final.
       parameters:
       - in: path
         name: waiver_id
@@ -3963,6 +4108,7 @@ components:
             * `member_not_active` - member_not_active
             * `payments_not_linked` - payments_not_linked
             * `payment_already_allocated` - payment_already_allocated
+            * `receipt_already_allocated` - receipt_already_allocated
             * `linking_changed` - linking_changed
             * `fine_not_open` - fine_not_open
             * `waiver_pending` - waiver_pending
@@ -4025,6 +4171,7 @@ components:
       - member_not_active
       - payments_not_linked
       - payment_already_allocated
+      - receipt_already_allocated
       - linking_changed
       - fine_not_open
       - waiver_pending
@@ -4058,6 +4205,7 @@ components:
         * `member_not_active` - member_not_active
         * `payments_not_linked` - payments_not_linked
         * `payment_already_allocated` - payment_already_allocated
+        * `receipt_already_allocated` - receipt_already_allocated
         * `linking_changed` - linking_changed
         * `fine_not_open` - fine_not_open
         * `waiver_pending` - waiver_pending
@@ -5584,6 +5732,14 @@ components:
           maxLength: 200
       required:
       - reason
+    ReceiptAllocateInRequest:
+      type: object
+      properties:
+        member_id:
+          type: string
+          format: uuid
+      required:
+      - member_id
     ReceiptChannelEnum:
       enum:
       - bank
@@ -5660,7 +5816,15 @@ components:
         created_at:
           type: string
           format: date-time
+        status:
+          $ref: '#/components/schemas/PaymentStateEnum'
+        allocated_by_member_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The official who assigned it in the resolver, if one did.
       required:
+      - allocated_by_member_id
       - amount_minor
       - channel
       - created_at
@@ -5670,6 +5834,7 @@ components:
       - received_on
       - recorded_by_member_id
       - reference
+      - status
     RefreshRequest:
       type: object
       properties:
@@ -6151,6 +6316,10 @@ components:
           type: string
           format: uuid
           nullable: true
+        rejected_by_member_id:
+          type: string
+          format: uuid
+          nullable: true
         amount_minor:
           type: integer
           description: The fine's open balance to waive.
@@ -6169,6 +6338,7 @@ components:
       - member_id
       - obligation_id
       - reason
+      - rejected_by_member_id
       - requested_by_member_id
       - status
       - waiver_id
@@ -6194,10 +6364,12 @@ components:
       enum:
       - pending
       - approved
+      - rejected
       type: string
       description: |-
         * `pending` - Pending
         * `approved` - Approved
+        * `rejected` - Rejected
   securitySchemes:
     bearerSession:
       type: http

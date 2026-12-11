@@ -10,6 +10,7 @@ from apps.contributions.views import (
     ObligationsView,
     StatementView,
     WaiverApproveView,
+    WaiverRejectView,
     WaiversView,
 )
 
@@ -29,5 +30,10 @@ urlpatterns = [
         "chama/waivers/<uuid:waiver_id>/approve",
         WaiverApproveView.as_view(),
         name="chama-waiver-approve",
+    ),
+    path(
+        "chama/waivers/<uuid:waiver_id>/reject",
+        WaiverRejectView.as_view(),
+        name="chama-waiver-reject",
     ),
 ]

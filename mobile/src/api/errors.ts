@@ -59,6 +59,7 @@ const ERROR_REASONS = [
   'member_not_active',
   'payments_not_linked',
   'payment_already_allocated',
+  'receipt_already_allocated',
   'linking_changed',
   'fine_not_open',
   'waiver_pending',

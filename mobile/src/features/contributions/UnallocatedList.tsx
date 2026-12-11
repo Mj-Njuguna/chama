@@ -6,33 +6,86 @@ import { Button } from '../../components/ui';
 import { t } from '../../i18n';
 import { formatKes } from '../../lib/money';
 import { formatDayMonth } from '../../lib/nairobiTime';
-import { Card } from '../app/kit';
+import { Card, SectionLabel } from '../app/kit';
 import { c } from '../app/theme';
 import type { Member } from '../chamas/chamaApi';
+import type { StepUpResult } from '../../auth/stepUp';
 import { type Deps, writeFailure } from '../m2/deps';
-import type { UnallocatedPayment } from '../m2/m2Api';
+import type { Receipt, UnallocatedPayment } from '../m2/m2Api';
 import { QueryBlock } from '../m2/QueryBlock';
 import { useAuthedQuery } from '../shell/useAuthedQuery';
 import { OptionList } from './MemberPicker';
 
 /**
  * The unmatched payment resolver: payments the server could not link to a member (till payments,
- * mistyped account numbers). The server's suggestions come first; assigning needs a fresh PIN.
+ * mistyped account numbers), then receipts an official recorded without a member. The server's
+ * suggestions come first; assigning needs a fresh PIN.
  */
 export function UnallocatedList({ deps, members }: { deps: Deps; members: readonly Member[] }) {
   const query = useAuthedQuery(['unallocated', deps.chamaId], deps.m2.unallocated, deps.callAuthed);
+  const receipts = useAuthedQuery(
+    ['unallocated-receipts', deps.chamaId],
+    deps.m2.unallocatedReceipts,
+    deps.callAuthed,
+  );
   return (
-    <QueryBlock
-      query={query}
-      isEmpty={(d) => d.payments.length === 0}
-      emptyText={t('ledger.empty.unallocated')}
-    >
-      {(data) =>
-        data.payments.map((p) => (
-          <UnallocatedCard key={p.payment_id} deps={deps} payment={p} members={members} />
-        ))
+    <>
+      <QueryBlock
+        query={query}
+        isEmpty={(d) => d.payments.length === 0}
+        emptyText={t('ledger.empty.unallocated')}
+      >
+        {(data) =>
+          data.payments.map((p) => (
+            <UnallocatedCard key={p.payment_id} deps={deps} payment={p} members={members} />
+          ))
+        }
+      </QueryBlock>
+      <QueryBlock query={receipts}>
+        {(data) =>
+          data.receipts.length === 0 ? null : (
+            <>
+              <SectionLabel>{t('resolver.receipts')}</SectionLabel>
+              {data.receipts.map((r) => (
+                <ReceiptCard key={r.receipt_id} deps={deps} receipt={r} members={members} />
+              ))}
+            </>
+          )
+        }
+      </QueryBlock>
+    </>
+  );
+}
+
+/** A receipt recorded without a member: no payer details or suggestions, just the slip. */
+function ReceiptCard({
+  deps,
+  receipt,
+  members,
+}: {
+  deps: Deps;
+  receipt: Receipt;
+  members: readonly Member[];
+}) {
+  const active = members.filter((m) => m.status === 'active');
+  return (
+    <AssignCard
+      testID={`unallocated-receipt-${receipt.receipt_id}`}
+      amountMinor={receipt.amount_minor}
+      lines={[
+        `${formatDayMonth(receipt.received_on)} · ${t(`receipt.channel.${receipt.channel}`)} · ${receipt.reference}`,
+        ...(receipt.note === '' ? [] : [receipt.note]),
+      ]}
+      options={active.map((m) => ({ key: m.membership_id, label: m.name, note: m.member_code }))}
+      initial={null}
+      assign={(memberId) =>
+        deps.runWithStepUp(deps.m2.allocateReceipt(receipt.receipt_id, memberId), {
+          reason: 'resolver.reason',
+        })
       }
-    </QueryBlock>
+      doneText={t('resolver.receiptAssigned')}
+      nameOf={(memberId) => active.find((m) => m.membership_id === memberId)?.name ?? ''}
+    />
   );
 }
 
@@ -45,28 +98,71 @@ function UnallocatedCard({
   payment: UnallocatedPayment;
   members: readonly Member[];
 }) {
-  const queryClient = useQueryClient();
-  const [choice, setChoice] = useState<string | null>(payment.suggestions[0]?.member_id ?? null);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
-
   const suggested = new Set(payment.suggestions.map((s) => s.member_id));
   const active = members.filter((m) => m.status === 'active');
   const ordered = [
     ...active.filter((m) => suggested.has(m.membership_id)),
     ...active.filter((m) => !suggested.has(m.membership_id)),
   ];
-  const chosen = active.find((m) => m.membership_id === choice);
+  return (
+    <AssignCard
+      testID={`unallocated-${payment.payment_id}`}
+      amountMinor={payment.amount_minor}
+      lines={[
+        `${formatDayMonth(payment.received_at)} · ${payment.mpesa_receipt}`,
+        ...(payment.payer_masked !== null ? [t('resolver.payer', { payer: payment.payer_masked })] : []),
+        ...(payment.bill_ref !== null && payment.bill_ref !== ''
+          ? [t('resolver.billRef', { ref: payment.bill_ref })]
+          : []),
+      ]}
+      options={ordered.map((m) => ({
+        key: m.membership_id,
+        label: m.name,
+        note: suggested.has(m.membership_id) ? t('resolver.suggested') : m.member_code,
+      }))}
+      initial={payment.suggestions[0]?.member_id ?? null}
+      assign={(memberId) =>
+        deps.runWithStepUp(deps.m2.allocate(payment.payment_id, memberId), { reason: 'resolver.reason' })
+      }
+      doneText={t('resolver.assigned')}
+      nameOf={(memberId) => active.find((m) => m.membership_id === memberId)?.name ?? ''}
+    />
+  );
+}
 
-  async function assign(): Promise<void> {
+/** One unmatched item: its details, a member picker and the assign button (fresh PIN). */
+function AssignCard({
+  testID,
+  amountMinor,
+  lines,
+  options,
+  initial,
+  assign,
+  doneText,
+  nameOf,
+}: {
+  testID: string;
+  amountMinor: number;
+  lines: readonly string[];
+  options: readonly { key: string; label: string; note: string }[];
+  initial: string | null;
+  assign: (memberId: string) => Promise<StepUpResult<unknown>>;
+  doneText: string;
+  nameOf: (memberId: string) => string;
+}) {
+  const queryClient = useQueryClient();
+  const [choice, setChoice] = useState<string | null>(initial);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
+  const chosen = options.find((o) => o.key === choice);
+
+  async function onAssign(): Promise<void> {
     if (chosen === undefined) return;
     setBusy(true);
-    const result = await deps.runWithStepUp(deps.m2.allocate(payment.payment_id, chosen.membership_id), {
-      reason: 'resolver.reason',
-    });
+    const result = await assign(chosen.key);
     setBusy(false);
     if (result.ok) {
-      setMessage({ text: t('resolver.assigned'), ok: true });
+      setMessage({ text: doneText, ok: true });
       void queryClient.invalidateQueries();
       return;
     }
@@ -75,28 +171,15 @@ function UnallocatedCard({
   }
 
   return (
-    <Card testID={`unallocated-${payment.payment_id}`}>
-      <Text style={styles.amount}>{formatKes(payment.amount_minor)}</Text>
-      <Text style={styles.detail}>
-        {formatDayMonth(payment.received_at)} · {payment.mpesa_receipt}
-      </Text>
-      {payment.payer_masked !== null ? (
-        <Text style={styles.detail}>{t('resolver.payer', { payer: payment.payer_masked })}</Text>
-      ) : null}
-      {payment.bill_ref !== null && payment.bill_ref !== '' ? (
-        <Text style={styles.detail}>{t('resolver.billRef', { ref: payment.bill_ref })}</Text>
-      ) : null}
+    <Card testID={testID}>
+      <Text style={styles.amount}>{formatKes(amountMinor)}</Text>
+      {lines.map((line) => (
+        <Text key={line} style={styles.detail}>
+          {line}
+        </Text>
+      ))}
       <View style={styles.pick}>
-        <OptionList
-          label={t('receipt.member')}
-          value={choice}
-          onChange={setChoice}
-          options={ordered.map((m) => ({
-            key: m.membership_id,
-            label: m.name,
-            ...(suggested.has(m.membership_id) ? { note: t('resolver.suggested') } : { note: m.member_code }),
-          }))}
-        />
+        <OptionList label={t('receipt.member')} value={choice} onChange={setChoice} options={options} />
       </View>
       {message !== null ? (
         <Text
@@ -108,9 +191,9 @@ function UnallocatedCard({
       ) : null}
       {chosen !== undefined ? (
         <Button
-          label={t('resolver.assign', { name: chosen.name })}
+          label={t('resolver.assign', { name: nameOf(chosen.key) })}
           busy={busy}
-          onPress={() => void assign()}
+          onPress={() => void onAssign()}
         />
       ) : null}
     </Card>
