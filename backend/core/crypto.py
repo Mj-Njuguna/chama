@@ -66,13 +66,15 @@ def _aad(label: str) -> bytes:
     return VERSION.encode() + b"\x00" + label.encode()
 
 
-def encrypt(plaintext: str, label: str) -> str:
-    """Encrypt ``plaintext`` for the column ``label`` (``<table>.<column>``), current key."""
-    ring = key_ring()
+def encrypt(plaintext: str, label: str, ring: KeyRing | None = None) -> str:
+    """Encrypt ``plaintext`` for the column ``label`` (``<table>.<column>``), current key.
+
+    ``ring`` defaults to ``FIELD_ENCRYPTION_KEYS``; a column with its own ring passes it."""
+    ring = ring or key_ring()
     key_id = ring.current_id
     key = ring.key(key_id)
     if key is None:  # cannot happen: the current id always has a key
-        raise RuntimeError("FIELD_ENCRYPTION_KEYS has no current key")
+        raise RuntimeError(f"{ring.name} has no current key")
     nonce = os.urandom(NONCE_BYTES)
     sealed = _aead(key).encrypt(nonce, plaintext.encode(), _aad(label))
     body = base64.urlsafe_b64encode(nonce + sealed).decode().rstrip("=")
@@ -88,9 +90,9 @@ def key_id_of(stored: str) -> str:
     return key_id
 
 
-def decrypt(stored: str, label: str) -> str:
+def decrypt(stored: str, label: str, ring: KeyRing | None = None) -> str:
     key_id = key_id_of(stored)
-    key = key_ring().key(key_id)
+    key = (ring or key_ring()).key(key_id)
     if key is None:
         raise DecryptionFailed(f"unknown key id {key_id!r}")
     body = stored.split(":", 2)[2]
@@ -107,8 +109,8 @@ def decrypt(stored: str, label: str) -> str:
     return plain.decode()
 
 
-def needs_reencryption(stored: str) -> bool:
-    return key_id_of(stored) != key_ring().current_id
+def needs_reencryption(stored: str, ring: KeyRing | None = None) -> bool:
+    return key_id_of(stored) != (ring or key_ring()).current_id
 
 
 class EncryptedTextField(models.TextField):  # type: ignore[type-arg]

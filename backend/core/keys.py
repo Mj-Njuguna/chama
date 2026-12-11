@@ -87,6 +87,17 @@ def parse_key_ring(name: str, raw: str) -> KeyRing:
     return KeyRing(name, tuple(entries))
 
 
+def rings_share_a_key(first: KeyRing, second: KeyRing) -> bool:
+    """True when any key (by its bytes, whatever its id) is on both rings."""
+    return bool({key for _, key in first._keys} & {key for _, key in second._keys})
+
+
+def refuse_shared_keys(first: KeyRing, second: KeyRing) -> None:
+    """Two rings that must stay independent (e.g. phone encryption and phone lookup)."""
+    if rings_share_a_key(first, second):
+        raise ImproperlyConfigured(f"{first.name} and {second.name} must not share a key")
+
+
 def dev_key_ring_value(purpose: str) -> str:
     """A fixed, obviously non-secret ring for dev and tests. Prod settings refuse to start
     without the real environment variable, so this can never be used there."""
