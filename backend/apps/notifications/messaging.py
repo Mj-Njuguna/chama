@@ -10,7 +10,9 @@ idempotency key) and hands delivery to Celery after commit. Delivery:
 3. record the outcome. A later WhatsApp status webhook that reports an undeliverable failure
    sends the SMS fallback the same way.
 
-Consent: a member who has not accepted the chama's terms gets nothing (``skipped``). Messages
+Consent: a member who has not accepted the chama's terms gets nothing (``skipped``). While
+outbound messages are switched off (:mod:`apps.notifications.outbound`), every message is recorded
+as ``skipped`` with ``outbound_off`` and never reaches a provider. Messages
 carry only what the member may see about themselves; never other members' data.
 """
 
@@ -21,9 +23,9 @@ from typing import Protocol
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
-from django.utils.module_loading import import_string
 
 from apps.notifications.models import Message, MessageStatus, ProviderMessageRef
+from apps.notifications.outbound import OUTBOUND_OFF, outbound_enabled, outbound_provider
 from core.logging import get_logger
 from core.tenancy import chama_context
 
@@ -81,10 +83,8 @@ class MessageProvider(Protocol):
 
 
 def provider_for(channel: str) -> MessageProvider | None:
-    path = settings.MESSAGE_SENDERS.get(channel, "")
-    if not path:
-        return None
-    provider: MessageProvider = import_string(path)()
+    """None when the channel has no sender or outbound messages are off."""
+    provider: MessageProvider | None = outbound_provider(settings.MESSAGE_SENDERS.get(channel, ""))
     return provider
 
 
@@ -144,7 +144,8 @@ def deliver(chama_id: uuid.UUID, message_id: uuid.UUID, first_channel: str = "wh
         message.save(update_fields=["status", "attempts", "updated_at"])
         template, params = message.template, list(message.params)
 
-    status, channel, provider_id, error = MessageStatus.SKIPPED, "", "", "no_channel"
+    status, channel, provider_id = MessageStatus.SKIPPED, "", ""
+    error = "no_channel" if outbound_enabled() else OUTBOUND_OFF
     if contact is not None and contact.consented:
         channels = CHANNEL_ORDER[CHANNEL_ORDER.index(first_channel) :]
         for channel_name in channels:
