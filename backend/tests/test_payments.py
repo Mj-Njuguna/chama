@@ -460,6 +460,39 @@ def test_stk_status_is_private_to_the_requester(client, world, django_capture_on
     )
 
 
+@pytest.mark.parametrize(
+    ("sent", "stored"),
+    [
+        ("2547 *** 302", "2547 *** 302"),  # as M-Pesa masks it: kept
+        ("254712000302", "2547 *** 302"),  # a full number is never stored in clear
+        ("+254712000302", "2547 *** 302"),
+        ("0712000302", "2547 *** 302"),
+        ("0712 000 302", "2547 *** 302"),
+        ("ab12cd34ef5678901234", "ab12cd34ef5678901234"),  # not a number: kept as is
+        ("", ""),
+    ],
+)
+def test_payer_number_is_stored_masked(sent, stored):
+    from apps.payments.confirm import mask_payer_number
+
+    assert mask_payer_number(sent) == stored
+
+
+def test_a_full_payer_number_from_a_callback_is_masked_and_still_suggests(
+    client, world, django_capture_on_commit_callbacks
+):
+    _confirm(
+        client, django_capture_on_commit_callbacks, world["token"], _c2b(MSISDN=MEMBER_PHONE[1:])
+    )
+    [row] = _call(client, "get", "/api/v1/chama/payments/unallocated", world["pair"]).json()[
+        "payments"
+    ]
+    assert row["payer_masked"] == "2547 *** 302"
+    assert (str(world["member"].id), "phone_pattern") in {
+        (s["member_id"], s["reason"]) for s in row["suggestions"]
+    }
+
+
 # ---------------------------------------------------------------- resolver and lists
 
 

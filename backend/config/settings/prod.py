@@ -5,7 +5,7 @@ import os
 from django.core.exceptions import ImproperlyConfigured
 
 from config.settings.base import *  # noqa: F403
-from config.settings.base import ALLOWED_HOSTS, SECRET_KEY
+from config.settings.base import ALLOWED_HOSTS, SECRET_KEY, SILENCED_SYSTEM_CHECKS
 from core.env import env_bool, env_int
 from core.keys import parse_key_ring
 
@@ -27,6 +27,8 @@ for _ring in (
     "AUTH_TOKEN_KEYS",
     "PIN_PEPPER_KEYS",
     "FIELD_ENCRYPTION_KEYS",
+    "PHONE_ENCRYPTION_KEYS",
+    "PHONE_LOOKUP_KEYS",
 ):
     if not os.environ.get(_ring):
         raise ImproperlyConfigured(f"{_ring} must be set in production")
@@ -47,6 +49,7 @@ CSRF_COOKIE_SECURE = True
 X_FRAME_OPTIONS = "DENY"
 
 SILENCED_SYSTEM_CHECKS = [
+    *SILENCED_SYSTEM_CHECKS,
     # The API authenticates with bearer tokens, never cookies, so there is no CSRF surface.
     # Revisit if a cookie-based web dashboard is added (post-MVP).
     "security.W003",
