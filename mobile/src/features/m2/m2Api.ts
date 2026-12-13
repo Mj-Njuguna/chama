@@ -27,6 +27,10 @@ export type SecurityEvent = M2Schemas['SecurityEventOut'];
 export type Device = M2Schemas['DeviceOut'];
 export type PendingChange = M2Schemas['PendingChange'];
 export type ConstitutionUpdate = M2Schemas['PatchedConstitutionRequest'];
+export type RosterResult = M2Schemas['RosterResult'];
+export type InviteRequest = M2Schemas['InviteRequest'];
+export type Invitation = M2Schemas['Invitation'];
+export type ChamaRole = M2Schemas['RoleEnum'];
 export type DocumentPeriod = M2Schemas['StatementRequestRequest']['period'];
 export type FeedPage = M2Schemas['FeedPage'];
 export type FeedEvent = M2Schemas['FeedEvent'];
@@ -71,6 +75,10 @@ export type M2Api = {
   readonly updateConstitution: (body: ConstitutionUpdate) => AuthedCall<Constitution>;
   readonly cancelChange: (changeId: string) => AuthedCall<PendingChange>;
   readonly freezeChama: AuthedCall<M2Schemas['Frozen']>;
+  readonly importRoster: (csv: string, commit: boolean) => AuthedCall<RosterResult>;
+  readonly invite: (body: InviteRequest) => AuthedCall<Invitation>;
+  readonly changeRole: (membershipId: string, role: ChamaRole) => AuthedCall<M2Schemas['Member']>;
+  readonly removeMember: (membershipId: string) => AuthedCall<unknown>;
   readonly feed: (cursor: string | null) => AuthedCall<FeedPage>;
   readonly membership: AuthedCall<MembershipPreferences>;
   readonly setScheduledStk: (optIn: boolean) => AuthedCall<MembershipPreferences>;
@@ -215,6 +223,27 @@ export function createM2Api(client: M2Client): M2Api {
         }),
       ),
     freezeChama: (token) => runCall(() => client.POST('/api/v1/chama/freeze', { headers: bearer(token) })),
+    importRoster: (csv, commit) => (token) =>
+      runCall(() =>
+        client.POST('/api/v1/chama/members/import', { headers: bearer(token), body: { csv, commit } }),
+      ),
+    invite: (body) => (token) =>
+      runCall(() => client.POST('/api/v1/chama/invitations', { headers: bearer(token), body })),
+    changeRole: (membershipId, role) => (token) =>
+      runCall(() =>
+        client.PATCH('/api/v1/chama/members/{membership_id}', {
+          headers: bearer(token),
+          params: { path: { membership_id: membershipId } },
+          body: { role },
+        }),
+      ),
+    removeMember: (membershipId) => (token) =>
+      runCall(() =>
+        client.DELETE('/api/v1/chama/members/{membership_id}', {
+          headers: bearer(token),
+          params: { path: { membership_id: membershipId } },
+        }),
+      ),
     feed: (cursor) => (token) =>
       runCall(() =>
         client.GET('/api/v1/chama/feed', {

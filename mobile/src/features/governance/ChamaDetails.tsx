@@ -16,6 +16,7 @@ import { type Deps, writeFailure } from '../m2/deps';
 import type { Constitution, Device, PendingChange, SecurityEvent } from '../m2/m2Api';
 import { QueryBlock } from '../m2/QueryBlock';
 import { useAuthedQuery } from '../shell/useAuthedQuery';
+import { InviteForm, MemberActions, RosterImport } from './MemberAdmin';
 import { RulesEditor } from './RulesEditor';
 
 type DetailsView = 'rules' | 'members' | 'devices' | 'security' | 'changes' | 'freeze';
@@ -145,27 +146,49 @@ function Rules({ deps }: { deps: Deps }) {
 
 function Members({ deps }: { deps: Deps }) {
   const query = useAuthedQuery(['members', deps.chamaId], deps.chamaApi.members, deps.callAuthed);
+  const official = isOfficial(deps.role);
+  const [managing, setManaging] = useState<string | null>(null);
   return (
-    <QueryBlock query={query} isEmpty={(d) => d.members.length === 0} emptyText={t('details.none')}>
-      {(data) =>
-        [...data.members]
-          .sort((a: Member, b: Member) => a.name.localeCompare(b.name))
-          .map((m: Member) => (
-            <LineItem
-              key={m.membership_id}
-              title={m.name}
-              detail={[
-                t(ROLE_LABEL[m.role] ?? 'details.role.member'),
-                m.member_code,
-                m.status === 'active' ? '' : m.status,
-              ]
-                .filter((part) => part !== '')
-                .join(' · ')}
-              amount=""
-            />
-          ))
-      }
-    </QueryBlock>
+    <>
+      <QueryBlock query={query} isEmpty={(d) => d.members.length === 0} emptyText={t('details.none')}>
+        {(data) =>
+          [...data.members]
+            .sort((a: Member, b: Member) => a.name.localeCompare(b.name))
+            .map((m: Member) => (
+              <View key={m.membership_id}>
+                <LineItem
+                  title={m.name}
+                  detail={[
+                    t(ROLE_LABEL[m.role] ?? 'details.role.member'),
+                    m.member_code,
+                    m.status === 'active' ? '' : m.status,
+                  ]
+                    .filter((part) => part !== '')
+                    .join(' · ')}
+                  amount=""
+                />
+                {official && m.user_id !== deps.myUserId ? (
+                  managing === m.membership_id ? (
+                    <MemberActions deps={deps} member={m} />
+                  ) : (
+                    <UiButton
+                      variant="quiet"
+                      label={t('members.manage')}
+                      onPress={() => setManaging(m.membership_id)}
+                    />
+                  )
+                ) : null}
+              </View>
+            ))
+        }
+      </QueryBlock>
+      {official ? (
+        <>
+          <InviteForm deps={deps} />
+          <RosterImport deps={deps} />
+        </>
+      ) : null}
+    </>
   );
 }
 
