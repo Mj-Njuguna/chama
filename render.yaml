@@ -1,0 +1,159 @@
+# Render Blueprint for a TEST server. Fake data only: never real members, phones or money.
+#
+# Before the first deploy (in this order):
+#   1. python backend/scripts/gen_staging_keys.py   (prints every secret once; saves nothing)
+#   2. Create the Blueprint from this file. Render prompts for every "sync: false" value; fill
+#      them from step 1. POSTGRES_HOST does not exist yet: type "pending". The first deploy then
+#      fails; that is expected.
+#   3. Once the database is up, set POSTGRES_HOST on both services to its internal hostname
+#      (database page > Connections > Internal Database URL: the part after "@", before ":"/"/").
+#      Then create the two database roles with the EXTERNAL URL, before migrations run:
+#        psql "<external URL>" --no-psqlrc --set dbname=<database> \
+#          --set owner_password=<POSTGRES_OWNER_PASSWORD> --set rw_password=<POSTGRES_PASSWORD> \
+#          --file backend/db/roles-managed.sql
+#      Render gives no superuser, so backend/db/roles.sql (which sets role attributes) is refused
+#      there; roles-managed.sql relies on the safe defaults and verifies them instead. If even
+#      CREATE ROLE is refused, stop: host Postgres where roles can be created (another managed
+#      provider, or a VPS with backend/db/roles.sql). The app cannot run as a single database
+#      user: migrations refuse anyone but app_owner, and the app must connect as app_rw so
+#      row-level security applies.
+#   4. Redeploy chama-api (its pre-deploy step migrates as app_owner), then chama-worker.
+#
+# Sign-in needs an OTP sender. Production settings have none and refuse fakes, so nobody can sign
+# in until a real SMS provider or an approved staging sign-in mode is configured.
+#
+# Secrets entered at "sync: false" prompts are asked for only when the Blueprint is first created;
+# later syncs ignore them, so add new ones in the dashboard.
+
+databases:
+  - name: chama-db
+    region: frankfurt
+    postgresMajorVersion: '16'
+    plan: 0.1c-256mb # smallest paid plan; the free plan expires after 30 days
+    databaseName: chama
+    # ipAllowList omitted: connections from anywhere with valid credentials, needed for the roles
+    # step from your machine. Set "ipAllowList: []" (internal only) once the roles exist.
+
+services:
+  - type: keyvalue
+    name: chama-redis
+    region: frankfurt
+    plan: free # no persistence: queued tasks are lost on restart; fine for a test server
+    maxmemoryPolicy: noeviction # a Celery broker must never drop queued tasks
+    ipAllowList: [] # internal connections only
+
+  - type: web
+    name: chama-api
+    runtime: docker
+    region: frankfurt
+    plan: 0.5c-512mb # paid: free web services sleep and have no pre-deploy step
+    rootDir: backend # builds the Dockerfile's last stage (prod)
+    healthCheckPath: /healthz
+    preDeployCommand: sh -c "DB_CONNECT_AS=owner python manage.py migrate --noinput"
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: PORT
+        value: '8000' # the image's gunicorn binds 8000
+      - key: DJANGO_SECRET_KEY
+        sync: false
+      - key: DJANGO_ALLOWED_HOSTS
+        fromService:
+          type: web
+          name: chama-api
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
+      # Render's proxy appends one X-Forwarded-For entry. Verify on the test server: a wrong count
+      # lets clients choose their own IP for rate limits.
+      - key: TRUSTED_PROXY_COUNT
+        value: '1'
+      # No reminders, receipts, invites or push to anyone (no STOP opt-out yet).
+      - key: OUTBOUND_MESSAGES_ENABLED
+        value: 'false'
+      - key: POSTGRES_HOST
+        sync: false
+      - key: POSTGRES_PORT
+        value: '5432'
+      - key: POSTGRES_DB
+        fromDatabase:
+          name: chama-db
+          property: database
+      - key: POSTGRES_USER
+        value: app_rw
+      - key: POSTGRES_PASSWORD
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: chama-redis
+          property: connectionString
+      - key: AUDIT_HASH_KEYS
+        sync: false
+      - key: OTP_PEPPER_KEYS
+        sync: false
+      - key: AUTH_TOKEN_KEYS
+        sync: false
+      - key: PIN_PEPPER_KEYS
+        sync: false
+      - key: FIELD_ENCRYPTION_KEYS
+        sync: false
+      - key: PHONE_ENCRYPTION_KEYS
+        sync: false
+      - key: PHONE_LOOKUP_KEYS
+        sync: false
+      # Pre-deploy migrations only. On this test server the owner password sits in the web
+      # service's environment; a production deploy keeps it in a separate migration job.
+      - key: POSTGRES_OWNER_USER
+        value: app_owner
+      - key: POSTGRES_OWNER_PASSWORD
+        sync: false
+
+  - type: worker
+    name: chama-worker
+    runtime: docker
+    region: frankfurt
+    plan: 0.5c-512mb # no free plan for workers
+    rootDir: backend
+    # One process runs the worker and the scheduler (-B): PDFs, fines, reminders, purges.
+    # Keep exactly one instance, or scheduled jobs run twice.
+    dockerCommand: celery -A config worker -B --loglevel=INFO --concurrency=2
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: DJANGO_SECRET_KEY
+        sync: false
+      # Never serves HTTP; production settings only require a value.
+      - key: DJANGO_ALLOWED_HOSTS
+        value: localhost
+      - key: TRUSTED_PROXY_COUNT
+        value: '1'
+      - key: OUTBOUND_MESSAGES_ENABLED
+        value: 'false'
+      - key: POSTGRES_HOST
+        sync: false
+      - key: POSTGRES_PORT
+        value: '5432'
+      - key: POSTGRES_DB
+        fromDatabase:
+          name: chama-db
+          property: database
+      - key: POSTGRES_USER
+        value: app_rw
+      - key: POSTGRES_PASSWORD
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: chama-redis
+          property: connectionString
+      - key: AUDIT_HASH_KEYS
+        sync: false
+      - key: OTP_PEPPER_KEYS
+        sync: false
+      - key: AUTH_TOKEN_KEYS
+        sync: false
+      - key: PIN_PEPPER_KEYS
+        sync: false
+      - key: FIELD_ENCRYPTION_KEYS
+        sync: false
+      - key: PHONE_ENCRYPTION_KEYS
+        sync: false
+      - key: PHONE_LOOKUP_KEYS
+        sync: false
