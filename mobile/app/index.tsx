@@ -12,7 +12,6 @@ import { setupStep } from '../src/features/onboarding/setup';
 import { SetPinScreen } from '../src/features/pin/SetPinScreen';
 import { SignedInApp } from '../src/features/shell/SignedInApp';
 import { BiometricOffer } from '../src/features/unlock/BiometricOfferScreen';
-import { NoScreenLockScreen } from '../src/features/unlock/NoScreenLockScreen';
 import { UnlockScreen } from '../src/features/unlock/UnlockScreen';
 import { t } from '../src/i18n';
 import { Loading } from '../src/ui';
@@ -22,13 +21,10 @@ export default function Index() {
   const {
     state,
     session,
-    offlineUnlocked,
     completeLogin,
     unlockWithPin,
-    unlockOffline,
     reachable,
     signInWithCode,
-    retryScreenLock,
     unlockWithBiometric,
     offerBiometric,
     finishBiometricOffer,
@@ -47,17 +43,13 @@ export default function Index() {
     case 'locked':
       return (
         <UnlockScreen
-          backOnline={state.notice === 'back_online'}
           reachable={reachable}
           unlockWithPin={unlockWithPin}
-          unlockOffline={unlockOffline}
           signInWithCode={signInWithCode}
           biometricEnabled={() => session.biometricEnabled()}
           unlockWithBiometric={unlockWithBiometric}
         />
       );
-    case 'no_screen_lock':
-      return <NoScreenLockScreen onRetry={retryScreenLock} />;
     case 'signed_in': {
       // First-time setup, in order: privacy consent, name, server PIN (features/onboarding/setup).
       const { setup } = state;
@@ -88,8 +80,12 @@ export default function Index() {
         case 'app':
           break;
       }
-      // Once, right after the PIN is set, where strong biometrics are enrolled.
-      if (offerBiometric) return <BiometricOffer onDone={() => void finishBiometricOffer()} />;
+      // Biometrics on by default once setup is done, where strong biometrics are enrolled.
+      if (offerBiometric !== null) {
+        return (
+          <BiometricOffer offer={offerBiometric} onDone={(pinOnly) => void finishBiometricOffer(pinOnly)} />
+        );
+      }
       return (
         <SignedInApp
           api={chamaApi}
@@ -99,7 +95,6 @@ export default function Index() {
           runWithStepUp={runWithStepUp}
           onLogout={logout}
           setName={(name) => callAuthed(onboardingApi.setName(name))}
-          offlineUnlocked={offlineUnlocked}
         />
       );
     }

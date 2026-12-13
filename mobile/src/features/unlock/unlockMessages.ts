@@ -12,7 +12,7 @@ export type UnlockErrorView = {
 
 /**
  * Plain-language view of a refused POST /auth/unlock. Switches on `code` only. A server answer is
- * never "offline": a lockout, a 4xx or a 5xx keeps the PIN screen (no passcode offer).
+ * never "offline": a lockout, a 4xx or a 5xx keeps the PIN screen (not the offline screen).
  */
 export function unlockErrorView(error: ApiError): UnlockErrorView {
   const wait = error.retryAfter;

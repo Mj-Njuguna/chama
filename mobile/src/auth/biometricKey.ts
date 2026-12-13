@@ -5,7 +5,8 @@ import { Platform } from 'react-native';
 import type { KeyValueStore } from './keyValue';
 
 /**
- * Biometric unlock key (opt-in).
+ * Biometric unlock key. On by default after a code sign-in where strong biometrics are
+ * enrolled (D-M4-23); the user can turn it off on that screen or in Profile.
  *
  * At opt-in a random value is stored with `requireAuthentication`:
  * - Android: an AES key in the Android Keystore that needs a BIOMETRIC_STRONG match for every use,
@@ -23,14 +24,17 @@ import type { KeyValueStore } from './keyValue';
 const KEY = 'chm.unlock.key';
 /** Plain flag beside the token ("the user opted in"), so the app knows to try biometrics. */
 const ENABLED = 'chm.unlock.biometric';
-/** The one-time offer after the PIN is set has been shown. */
-const OFFERED = 'chm.unlock.offered';
+/**
+ * The key was invalidated (fingerprints or faces changed): after the PIN, the app offers to turn
+ * biometric unlock back on and says why (D-M4-26).
+ */
+const CHANGED = 'chm.unlock.changed';
 
 export type BiometricRead =
   | { readonly kind: 'ok' }
-  /** Cancelled or not matched: counts toward the 3 tries, then the PIN or passcode. */
+  /** Cancelled or not matched: counts toward the 3 tries, then the PIN. */
   | { readonly kind: 'failed' }
-  /** The key is gone or unusable (biometrics changed or removed): turn the setting off. */
+  /** The key is gone or unusable (biometrics changed or removed): the PIN, then turn on again. */
   | { readonly kind: 'invalidated' };
 
 export interface BiometricUnlock {
@@ -40,10 +44,12 @@ export interface BiometricUnlock {
   /** Store a new key, then read it once (a successful biometric read). */
   enable(prompt: string): Promise<'ok' | 'failed' | 'unavailable'>;
   read(prompt: string): Promise<BiometricRead>;
-  /** Delete the key and the flag (setting off, sign-out, session end, reinstall). */
+  /** Delete the key and both flags (setting off, sign-out, session end, reinstall). */
   disable(): Promise<void>;
-  wasOffered(): Promise<boolean>;
-  markOffered(): Promise<void>;
+  /** The key no longer reads: delete it and remember why, to offer it again after the PIN. */
+  invalidate(): Promise<void>;
+  /** Invalidated since it was last turned on (and not turned off since). */
+  wasChanged(): Promise<boolean>;
 }
 
 function randomValue(): string {
@@ -80,9 +86,14 @@ export function createBiometricUnlock(plain: KeyValueStore): BiometricUnlock {
     }
   }
 
-  async function disable(): Promise<void> {
+  async function deleteKey(): Promise<void> {
     await SecureStore.deleteItemAsync(KEY, options()).catch(() => undefined);
     await plain.delete(ENABLED);
+  }
+
+  async function disable(): Promise<void> {
+    await deleteKey();
+    await plain.delete(CHANGED);
   }
 
   return {
@@ -103,6 +114,7 @@ export function createBiometricUnlock(plain: KeyValueStore): BiometricUnlock {
         return 'failed';
       }
       await plain.set(ENABLED, '1');
+      await plain.delete(CHANGED);
       return 'ok';
     },
     async read(prompt) {
@@ -118,8 +130,11 @@ export function createBiometricUnlock(plain: KeyValueStore): BiometricUnlock {
       }
     },
     disable,
-    wasOffered: async () => (await plain.get(OFFERED)) === '1',
-    markOffered: () => plain.set(OFFERED, '1'),
+    async invalidate() {
+      await deleteKey();
+      await plain.set(CHANGED, '1');
+    },
+    wasChanged: async () => (await plain.get(CHANGED)) === '1',
   };
 }
 
@@ -127,7 +142,7 @@ export function createBiometricUnlock(plain: KeyValueStore): BiometricUnlock {
 export class FakeBiometricUnlock implements BiometricUnlock {
   isAvailable = true;
   enabled = false;
-  offered = false;
+  changed = false;
   /** Answers for the next reads, in order; then 'ok'. */
   answers: BiometricRead['kind'][] = [];
   reads = 0;
@@ -144,6 +159,7 @@ export class FakeBiometricUnlock implements BiometricUnlock {
     const answer = this.answers.shift() ?? 'ok';
     if (answer !== 'ok') return 'failed' as const;
     this.enabled = true;
+    this.changed = false;
     return 'ok' as const;
   }
   async read(): Promise<BiometricRead> {
@@ -153,11 +169,13 @@ export class FakeBiometricUnlock implements BiometricUnlock {
   async disable() {
     this.disables += 1;
     this.enabled = false;
+    this.changed = false;
   }
-  async wasOffered() {
-    return this.offered;
+  async invalidate() {
+    this.enabled = false;
+    this.changed = true;
   }
-  async markOffered() {
-    this.offered = true;
+  async wasChanged() {
+    return this.changed;
   }
 }

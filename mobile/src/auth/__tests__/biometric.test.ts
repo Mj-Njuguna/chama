@@ -52,15 +52,13 @@ async function lockedWithBiometrics(refresh?: () => RefreshCallResult) {
 }
 
 describe('biometric unlock', () => {
-  it('reading the key unlocks: refresh token in memory, no device prompt, no server call', async () => {
+  it('reading the key unlocks: refresh token in memory, no server call (works offline)', async () => {
     const s = await lockedWithBiometrics();
-    const prompts = s.vault.prompts;
     await expect(s.session.unlockWithBiometric(PROMPT)).resolves.toEqual({ kind: 'ok' });
     expect(s.session.tokens.hasSession()).toBe(true);
     expect(s.session.tokens.getAccessToken()).toBeNull();
-    expect(s.vault.prompts).toBe(prompts);
-    expect(s.calls).toEqual({ unlock: 0, probe: 0 }); // works offline too
-    expect(s.session.isOfflineUnlocked()).toBe(false); // a full unlock: refresh works when online
+    expect(s.biometric.reads).toBe(1);
+    expect(s.calls).toEqual({ unlock: 0, probe: 0 });
   });
 
   it('a failed or cancelled read stays locked and keeps the setting', async () => {
@@ -71,28 +69,14 @@ describe('biometric unlock', () => {
     expect(s.biometric.enabled).toBe(true);
   });
 
-  it('an invalidated key (biometrics changed or removed) turns the setting off and deletes the key', async () => {
+  it('an invalidated key (fingerprints changed or removed): off, remembered, the PIN still works', async () => {
     const s = await lockedWithBiometrics();
     s.biometric.answers = ['invalidated'];
     await expect(s.session.unlockWithBiometric(PROMPT)).resolves.toEqual({ kind: 'invalidated' });
     expect(s.biometric.enabled).toBe(false);
-    expect(s.biometric.disables).toBe(1);
-    await expect(s.session.hasStoredSession()).resolves.toBe(true); // the PIN still works
-  });
-
-  it('a removed screen lock turns biometrics off and asks for a lock, without reading the key', async () => {
-    const s = await lockedWithBiometrics();
-    s.vault.prompt = 'no_screen_lock';
-    await expect(s.session.unlockWithBiometric(PROMPT)).resolves.toEqual({ kind: 'no_screen_lock' });
-    expect(s.biometric.reads).toBe(0);
-    expect(s.biometric.enabled).toBe(false);
-  });
-
-  it('a screen lock removed while using the PIN path turns biometrics off too', async () => {
-    const s = await lockedWithBiometrics();
-    s.vault.prompt = 'no_screen_lock';
-    await expect(s.session.unlockWithPin('275931')).resolves.toEqual({ kind: 'no_screen_lock' });
-    expect(s.biometric.enabled).toBe(false);
+    expect(s.biometric.changed).toBe(true);
+    expect(s.session.tokens.hasSession()).toBe(false);
+    await expect(s.session.hasStoredSession()).resolves.toBe(true);
   });
 });
 
@@ -139,15 +123,46 @@ describe('the unlock key is deleted', () => {
   });
 });
 
-describe('opt-in', () => {
-  it('is offered once, only with strong biometrics, never when already on', async () => {
+describe('on by default (D-M4-23, D-M4-26)', () => {
+  it('after the PIN is created: shown without a second PIN', async () => {
+    const s = setup();
+    await expect(s.session.biometricOffer('pin_set')).resolves.toBe('new_pin');
+  });
+
+  it('after a code sign-in with a PIN set earlier: shown, and turning on asks for the PIN', async () => {
+    const s = setup();
+    await expect(s.session.biometricOffer('sign_in')).resolves.toBe('sign_in');
+  });
+
+  it('a PIN unlock alone shows nothing', async () => {
+    const s = setup();
+    await expect(s.session.biometricOffer('pin_unlock')).resolves.toBeNull();
+  });
+
+  it('never without strong biometrics, never when already on', async () => {
     const s = setup();
     s.biometric.isAvailable = false;
-    await expect(s.session.shouldOfferBiometric()).resolves.toBe(false);
+    await expect(s.session.biometricOffer('pin_set')).resolves.toBeNull();
     s.biometric.isAvailable = true;
-    await expect(s.session.shouldOfferBiometric()).resolves.toBe(true);
-    await s.session.markBiometricOffered();
-    await expect(s.session.shouldOfferBiometric()).resolves.toBe(false);
+    s.biometric.enabled = true;
+    await expect(s.session.biometricOffer('sign_in')).resolves.toBeNull();
+  });
+
+  it('after the fingerprints changed, the PIN unlock offers it again; turning on clears that', async () => {
+    const s = await lockedWithBiometrics();
+    s.biometric.answers = ['invalidated'];
+    await s.session.unlockWithBiometric(PROMPT);
+    await expect(s.session.biometricOffer('pin_unlock')).resolves.toBe('changed');
+    await expect(s.session.enableBiometric(PROMPT)).resolves.toBe('ok');
+    await expect(s.session.biometricOffer('pin_unlock')).resolves.toBeNull();
+  });
+
+  it('"Use PIN only" after a change forgets it: not offered again on the next PIN unlock', async () => {
+    const s = await lockedWithBiometrics();
+    s.biometric.answers = ['invalidated'];
+    await s.session.unlockWithBiometric(PROMPT);
+    await s.session.disableBiometric();
+    await expect(s.session.biometricOffer('pin_unlock')).resolves.toBeNull();
   });
 
   it('turning on needs a successful biometric read; turning off deletes the key', async () => {

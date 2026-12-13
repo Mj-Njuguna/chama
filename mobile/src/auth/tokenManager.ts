@@ -76,13 +76,6 @@ export type TokenManagerDeps = {
   readonly onConsentRequired?: () => void;
   /** Cancel in-flight AUTHENTICATED requests (lock, sign-out, session end). */
   readonly abortAuthedRequests?: () => void;
-  /**
-   * True while the session was opened with the device passcode offline: no refresh may reach the
-   * server (it answers as if offline) and `onRefreshBlocked` lets the session check whether the
-   * server is back, so the app can ask for the PIN.
-   */
-  readonly refreshBlocked?: () => boolean;
-  readonly onRefreshBlocked?: () => void;
 };
 
 export class TokenManager {
@@ -142,10 +135,6 @@ export class TokenManager {
   }
 
   refresh(): Promise<RefreshOutcome> {
-    if (this.inflight === null && this.deps.refreshBlocked?.() === true) {
-      this.deps.onRefreshBlocked?.();
-      return Promise.resolve({ kind: 'network' });
-    }
     if (this.closing && this.inflight === null) {
       return Promise.resolve({ kind: 'signed_out', reason: 'no_session' });
     }
