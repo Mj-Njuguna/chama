@@ -29,6 +29,7 @@ READ_ONLY_TABLES = {
     "ledger_ledgerentry": {"SELECT", "INSERT"},
     "ledger_receipt": {"SELECT", "INSERT"},
     "ledger_receiptallocation": {"SELECT", "INSERT"},
+    "ledger_expense": {"SELECT", "INSERT", "UPDATE"},
     # Payments are append-only; callback routes are written once.
     "payments_payment": {"SELECT", "INSERT"},
     "payments_paymentallocation": {"SELECT", "INSERT"},

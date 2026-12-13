@@ -65,6 +65,8 @@ const ERROR_REASONS = [
   'waiver_pending',
   'waiver_decided',
   'same_official',
+  'expense_decided',
+  'needs_second_official',
   'illegal_transition',
   'loan_changed',
   'not_borrower',
