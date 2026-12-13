@@ -1162,6 +1162,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/chama/shareout/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The year-end shareout for a period, computed now (officials). Read-only: nothing posted. */
+        get: operations["chama_shareout_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/chama/statement": {
         parameters: {
             query?: never;
@@ -2629,6 +2646,55 @@ export interface components {
         };
         SecurityEvents: {
             events: components["schemas"]["SecurityEventOut"][];
+        };
+        ShareoutMember: {
+            /** Format: uuid */
+            member_id: string;
+            name: string;
+            /** @description Savings at close. */
+            savings_minor: number;
+            /** @description Time-weighted over the period. */
+            average_savings_minor: number;
+            profit_share_minor: number;
+            /** @description Still owed at close (deducted). */
+            loan_principal_minor: number;
+            /** @description Still owed at close (deducted). */
+            loan_interest_minor: number;
+            /** @description Still owed at close (deducted). */
+            fines_minor: number;
+            /** @description Never below 0. */
+            payout_minor: number;
+            /** @description Deductions the payout could not cover; they stay owed. */
+            uncovered_minor: number;
+        };
+        ShareoutPreview: {
+            /** Format: date */
+            start: string;
+            /** Format: date */
+            end: string;
+            days: number;
+            reserve_percent: number;
+            interest_income_minor: number;
+            fine_income_minor: number;
+            expenses_minor: number;
+            /** @description Not recorded yet: always 0 for now. */
+            write_offs_minor: number;
+            /** @description May be negative. */
+            profit_minor: number;
+            /** @description When profit is negative: no profit shares. */
+            loss_minor: number;
+            /** @description Reserve percentage + rounding remainder. */
+            reserve_minor: number;
+            rounding_remainder_minor: number;
+            distributed_profit_minor: number;
+            total_savings_minor: number;
+            total_payout_minor: number;
+            total_uncovered_minor: number;
+            /** @description The chama's cash accounts at close. */
+            cash_minor: number;
+            /** @description Contribution cycles in the period not closed yet (closing waits for them). */
+            open_cycles: string[];
+            members: components["schemas"]["ShareoutMember"][];
         };
         /**
          * @description * `c2b` - c2b
@@ -6700,6 +6766,68 @@ export interface operations {
             };
             /** @description permission_denied, step_up_required, pin_not_set, chama_frozen, cooling_off */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_shareout_preview: {
+        parameters: {
+            query: {
+                /** @description Last day of the period, not after today. */
+                end: string;
+                /** @description Of the profit, 0-100. */
+                reserve_percent?: number;
+                /** @description First day of the period (Africa/Nairobi). */
+                start: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareoutPreview"];
+                };
+            };
+            /** @description validation_error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description permission_denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
