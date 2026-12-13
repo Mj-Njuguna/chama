@@ -13,7 +13,8 @@ Every function runs in the caller's chama context (RLS) and transaction.
 """
 
 import uuid
-from datetime import date
+from dataclasses import dataclass
+from datetime import date, datetime
 
 from apps.contributions.allocation import AllocationResult
 from apps.contributions.allocation import allocate as _allocate
@@ -28,6 +29,7 @@ from apps.contributions.summaries import (
     member_cycle,
     members_with_balance_due,
 )
+from apps.ledger.services import LedgerAccount, transactions_for_member
 
 # The contract name for the split of one payment.
 Allocation = AllocationResult
@@ -37,6 +39,7 @@ __all__ = [
     "CollectionSummary",
     "MemberCycle",
     "MemberDue",
+    "StatementEntry",
     "allocate",
     "arrears",
     "collection_summary",
@@ -44,6 +47,7 @@ __all__ = [
     "cycles_not_closed",
     "members_with_balance_due",
     "pending_approvals_count",
+    "statement_entries",
 ]
 
 
@@ -91,3 +95,50 @@ def cycles_not_closed(start: date, end: date) -> list[date]:
         status=CycleStatus.CLOSED
     )
     return list(rows.order_by("period_start").values_list("period_start", flat=True))
+
+
+# A member's statement: their savings, fines and loans. The sign makes "positive" mean what a
+# member reads: savings grew, or they owe more.
+STATEMENT_ACCOUNTS = {
+    LedgerAccount.MEMBER_SAVINGS: -1,
+    LedgerAccount.FINES_RECEIVABLE: 1,
+    LedgerAccount.LOANS_RECEIVABLE: 1,
+    LedgerAccount.INTEREST_RECEIVABLE: 1,
+}
+
+
+@dataclass(frozen=True)
+class StatementEntry:
+    transaction_id: uuid.UUID
+    kind: str
+    memo: str
+    created_at: str
+    account: str
+    amount_minor: int
+
+
+def statement_entries(
+    member_id: uuid.UUID,
+    *,
+    limit: int = 100,
+    since: datetime | None = None,
+    before: datetime | None = None,
+) -> list[StatementEntry]:
+    """The member's statement lines, newest first: the app screen and the PDF use this one query."""
+    entries = []
+    for txn in transactions_for_member(member_id, limit=limit, since=since, before=before):
+        for line in txn.lines:
+            sign = STATEMENT_ACCOUNTS.get(LedgerAccount(line.ledger_account))
+            if sign is None or line.member_id != member_id:
+                continue
+            entries.append(
+                StatementEntry(
+                    txn.transaction_id,
+                    txn.kind,
+                    txn.memo,
+                    txn.created_at,
+                    line.ledger_account,
+                    sign * line.amount_minor,
+                )
+            )
+    return entries

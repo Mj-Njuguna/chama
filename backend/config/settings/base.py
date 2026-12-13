@@ -137,6 +137,8 @@ PIN_LOCKOUT_RESET_HOURS = 24  # the level resets after this long without a locko
 PIN_DAILY_FAILURE_CAP = 10
 # PIN checks per session per window (limit, seconds), before any hashing (Redis).
 PIN_VERIFY_LIMIT_PER_SESSION = (10, 900)
+# Statement PDFs one member may ask for (count, window seconds), D-M4-08.
+STATEMENT_LIMIT_PER_MEMBER = (5, 3600)
 # How long a verified factor counts as fresh for step-up on the same session.
 STEP_UP_PIN_FRESH_SECONDS = 15 * 60
 STEP_UP_OTP_FRESH_SECONDS = 5 * 60
@@ -307,6 +309,11 @@ CELERY_BEAT_SCHEDULE: dict[str, dict[str, object]] = {
     "accounts-purge-unconsented-accounts": {
         "task": "apps.accounts.tasks.purge_unconsented_accounts",
         "schedule": 86400.0,
+    },
+    # Generated PDFs are deleted 24 hours after they were made (D-M4-08).
+    "reports-purge-documents": {
+        "task": "apps.reports.tasks.purge_documents",
+        "schedule": 3600.0,
     },
     "payments-sweep-stk-timeouts": {
         "task": "apps.payments.tasks.sweep_stk_timeouts",

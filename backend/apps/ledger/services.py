@@ -218,11 +218,23 @@ class Posted:
     lines: list[Line]
 
 
-def transactions_for_member(member_id: uuid.UUID, limit: int = 50) -> list[Posted]:
-    """The member's transactions, newest first, with the lines that touch any account."""
+def transactions_for_member(
+    member_id: uuid.UUID,
+    limit: int = 50,
+    *,
+    since: datetime | None = None,
+    before: datetime | None = None,
+) -> list[Posted]:
+    """The member's transactions, newest first, with the lines that touch any account.
+    ``since`` / ``before``: only transactions posted in ``[since, before)``."""
     found = LedgerTransaction.objects.filter(
         id__in=LedgerEntry.objects.filter(member_id=member_id).values("transaction_id")
-    ).order_by("-created_at", "-id")[:limit]
+    )
+    if since is not None:
+        found = found.filter(created_at__gte=since)
+    if before is not None:
+        found = found.filter(created_at__lt=before)
+    found = found.order_by("-created_at", "-id")[:limit]
     result = []
     for txn in found:
         lines = [

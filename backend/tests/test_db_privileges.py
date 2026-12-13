@@ -30,6 +30,8 @@ READ_ONLY_TABLES = {
     "ledger_receipt": {"SELECT", "INSERT"},
     "ledger_receiptallocation": {"SELECT", "INSERT"},
     "ledger_expense": {"SELECT", "INSERT", "UPDATE"},
+    # Generated PDFs are deleted after 24 hours.
+    "reports_document": {"SELECT", "INSERT", "UPDATE", "DELETE"},
     # Payments are append-only; callback routes are written once.
     "payments_payment": {"SELECT", "INSERT"},
     "payments_paymentallocation": {"SELECT", "INSERT"},

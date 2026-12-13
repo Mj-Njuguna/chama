@@ -1,0 +1,67 @@
+"""Generated PDF documents (D-M4-08). Internal to reports.
+
+A row is created when a member asks for their statement; a Celery task renders the PDF into
+``content``. Rows (and their PDFs) are deleted 24 hours after they were made. The PDF lives in
+the database rather than on a disk so the worker that renders it and the web process that serves
+it never need to share a filesystem.
+"""
+
+import uuid
+from typing import ClassVar
+
+from django.db import models
+
+
+class DocumentKind(models.TextChoices):
+    STATEMENT = "statement"  # a member's own statement
+
+
+class DocumentStatus(models.TextChoices):
+    PENDING = "pending"
+    READY = "ready"
+    FAILED = "failed"
+
+
+class Document(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    chama = models.ForeignKey("organizations.Chama", on_delete=models.PROTECT, related_name="+")
+    kind = models.CharField(max_length=16, choices=DocumentKind.choices)
+    member_id = models.UUIDField()  # whose document (statements: the member themself)
+    requested_by_member_id = models.UUIDField()
+    period_start = models.DateField()
+    period_end = models.DateField()
+    status = models.CharField(
+        max_length=8, choices=DocumentStatus.choices, default=DocumentStatus.PENDING
+    )
+    content = models.BinaryField(null=True, blank=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    ready_at = models.DateTimeField(null=True, blank=True)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        constraints: ClassVar = [
+            models.CheckConstraint(
+                condition=models.Q(kind__in=DocumentKind.values), name="reports_doc_kind_valid"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=DocumentStatus.values),
+                name="reports_doc_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(period_end__gte=models.F("period_start")),
+                name="reports_doc_period_ordered",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(status="ready") | models.Q(content__isnull=False),
+                name="reports_doc_ready_has_content",
+            ),
+        ]
+        indexes: ClassVar = [
+            models.Index(fields=["chama", "expires_at"], name="reports_doc_expires_idx"),
+            models.Index(
+                fields=["chama", "member_id", "created_at"], name="reports_doc_member_idx"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return str(self.id)

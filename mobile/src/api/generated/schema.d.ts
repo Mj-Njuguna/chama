@@ -421,6 +421,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/chama/documents/{document_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description One of your own documents: its status, and a short-lived download link once ready. */
+        get: operations["chama_document"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/chama/expenses": {
         parameters: {
             query?: never;
@@ -1195,6 +1212,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/chama/statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Ask for your own statement as a PDF (fresh PIN, rate limited). Rendered in the background. */
+        post: operations["chama_statement_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/chama/waivers": {
         parameters: {
             query?: never;
@@ -1256,6 +1290,26 @@ export interface paths {
         put?: never;
         /** @description Create a chama. You become its chair and it becomes your active chama. */
         post: operations["chamas_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description The PDF behind a signed link (``?t=``). The link is the credential: no bearer token, valid
+         *     10 minutes, never logged (the request log records the path only).
+         */
+        get: operations["document_download"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1633,6 +1687,37 @@ export interface components {
             /** Format: date */
             disbursed_on: string;
         };
+        Document: {
+            /** Format: uuid */
+            document_id: string;
+            kind: components["schemas"]["DocumentKindEnum"];
+            status: components["schemas"]["DocumentStatusEnum"];
+            /** Format: date */
+            period_start: string;
+            /** Format: date */
+            period_end: string;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description The PDF is deleted then (24 hours).
+             */
+            expires_at: string;
+            /** @description When ready: a relative link valid for 10 minutes. It is the credential; never log or share it. */
+            download_url: string | null;
+        };
+        /**
+         * @description * `statement` - Statement
+         * @enum {string}
+         */
+        DocumentKindEnum: "statement";
+        /**
+         * @description * `pending` - Pending
+         *     * `ready` - Ready
+         *     * `failed` - Failed
+         * @enum {string}
+         */
+        DocumentStatusEnum: "pending" | "ready" | "failed";
         Eligibility: {
             /** @description Largest loan possible now; 0 when blocked. */
             max_minor: number;
@@ -2444,6 +2529,13 @@ export interface components {
             changes: components["schemas"]["PendingChange"][];
         };
         /**
+         * @description * `this_year` - this_year
+         *     * `last_year` - last_year
+         *     * `custom` - custom
+         * @enum {string}
+         */
+        PeriodEnum: "this_year" | "last_year" | "custom";
+        /**
          * @description * `view_members` - view_members
          *     * `view_constitution` - view_constitution
          *     * `view_group_totals` - view_group_totals
@@ -2456,6 +2548,7 @@ export interface components {
          *     * `waive_fine` - waive_fine
          *     * `record_expense` - record_expense
          *     * `export_data` - export_data
+         *     * `request_statement` - request_statement
          *     * `payment_linking` - payment_linking
          *     * `allocate_payment` - allocate_payment
          *     * `apply_loan` - apply_loan
@@ -2464,7 +2557,7 @@ export interface components {
          *     * `freeze_chama` - freeze_chama
          * @enum {string}
          */
-        PermissionsEnum: "view_members" | "view_constitution" | "view_group_totals" | "view_security_events" | "view_invitations" | "manage_members" | "change_roles" | "edit_constitution" | "record_receipt" | "waive_fine" | "record_expense" | "export_data" | "payment_linking" | "allocate_payment" | "apply_loan" | "sign_loan" | "review_chama_changes" | "freeze_chama";
+        PermissionsEnum: "view_members" | "view_constitution" | "view_group_totals" | "view_security_events" | "view_invitations" | "manage_members" | "change_roles" | "edit_constitution" | "record_receipt" | "waive_fine" | "record_expense" | "export_data" | "request_statement" | "payment_linking" | "allocate_payment" | "apply_loan" | "sign_loan" | "review_chama_changes" | "freeze_chama";
         PinChangeRequest: {
             current_pin: string;
             new_pin: string;
@@ -2731,6 +2824,19 @@ export interface components {
             account: components["schemas"]["AccountEnum"];
             /** @description Savings: positive adds to savings. Fines and loans: positive adds to what the member owes. */
             amount_minor: number;
+        };
+        StatementRequestRequest: {
+            period: components["schemas"]["PeriodEnum"];
+            /**
+             * Format: date
+             * @description Custom period only.
+             */
+            start?: string;
+            /**
+             * Format: date
+             * @description Custom period only; not after today.
+             */
+            end?: string;
         };
         Step: {
             step: string;
@@ -4049,6 +4155,45 @@ export interface operations {
                 };
             };
             /** @description chama_not_available, not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_document: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            /** @description not_authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found, chama_not_available */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -6886,6 +7031,83 @@ export interface operations {
             };
         };
     };
+    chama_statement_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatementRequestRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            /** @description validation_error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description step_up_required, pin_not_set */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description service_unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     chama_waivers: {
         parameters: {
             query?: {
@@ -7117,6 +7339,37 @@ export interface operations {
             };
             /** @description rate_limited (per user per day) */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    document_download: {
+        parameters: {
+            query: {
+                /** @description The signed link token. */
+                t: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description not_found: unknown or expired */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
