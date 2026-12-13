@@ -23,7 +23,7 @@ function clientWith(entries: [unknown[], unknown][]): QueryClient {
 }
 
 describe('offline read cache (D-M4-10)', () => {
-  it('writes only the allowlisted reads, never other members, statements or the cashbook', async () => {
+  it('writes only the allowlisted reads, never the home summary, other members, statements or the cashbook', async () => {
     const storage = memoryStorage();
     const cache = createOfflineCache(storage, () => 1_000);
     await cache.save(
@@ -39,7 +39,7 @@ describe('offline read cache (D-M4-10)', () => {
     );
     const stored = [...storage.data.values()].join('');
     expect(stored).toContain('due_day');
-    expect(stored).toContain('savings_minor');
+    expect(stored).not.toContain('savings_minor');
     expect(stored).not.toContain('+254712000111');
     expect(stored).not.toContain('balance_minor');
     expect(stored).not.toContain('security-events');
@@ -48,6 +48,19 @@ describe('offline read cache (D-M4-10)', () => {
     await expect(createOfflineCache(storage, () => 2_000).restore(fresh)).resolves.toBe(true);
     expect(fresh.getQueryData(['constitution', 'c1'])).toEqual({ due_day: 5 });
     expect(fresh.getQueryData(['members', 'c1'])).toBeUndefined();
+    expect(fresh.getQueryData(['chama-home', 'c1'])).toBeUndefined();
+  });
+
+  it('an earlier copy holding the home summary is deleted, never restored', async () => {
+    const storage = memoryStorage();
+    const legacy = createOfflineCache(storage, () => 0);
+    await legacy.save(clientWith([[['cycle', 'c1'], { x: 1 }]]));
+    const value = storage.data.get('chm.offline-cache.v2') ?? '';
+    storage.data.clear();
+    storage.data.set('chm.offline-cache.v1', value.replace('"version":2', '"version":1'));
+    const fresh = new QueryClient();
+    await expect(createOfflineCache(storage, () => 0).restore(fresh)).resolves.toBe(false);
+    expect(storage.data.size).toBe(0);
   });
 
   it('a copy older than the limit is ignored and deleted', async () => {
@@ -62,7 +75,7 @@ describe('offline read cache (D-M4-10)', () => {
   it('corrupt or other-version data is ignored and deleted', async () => {
     for (const raw of ['not json', JSON.stringify({ version: 99, savedAt: 0, state: {} })]) {
       const storage = memoryStorage();
-      storage.data.set('chm.offline-cache.v1', raw);
+      storage.data.set('chm.offline-cache.v2', raw);
       await expect(createOfflineCache(storage, () => 0).restore(new QueryClient())).resolves.toBe(false);
       expect(storage.data.size).toBe(0);
     }
