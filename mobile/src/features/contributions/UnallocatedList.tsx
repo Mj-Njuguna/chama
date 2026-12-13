@@ -2,8 +2,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import type { ApiError } from '../../api/errors';
 import { Button } from '../../components/ui';
-import { t } from '../../i18n';
+import { type MessageKey, t } from '../../i18n';
 import { formatKes } from '../../lib/money';
 import { formatDayMonth } from '../../lib/nairobiTime';
 import { Card, SectionLabel } from '../app/kit';
@@ -84,6 +85,9 @@ function ReceiptCard({
         })
       }
       doneText={t('resolver.receiptAssigned')}
+      known={(e) =>
+        e.code === 'state_conflict' && e.reason === 'same_official' ? 'resolver.receiptSameOfficial' : null
+      }
       nameOf={(memberId) => active.find((m) => m.membership_id === memberId)?.name ?? ''}
     />
   );
@@ -139,6 +143,7 @@ function AssignCard({
   initial,
   assign,
   doneText,
+  known,
   nameOf,
 }: {
   testID: string;
@@ -148,6 +153,8 @@ function AssignCard({
   initial: string | null;
   assign: (memberId: string) => Promise<StepUpResult<unknown>>;
   doneText: string;
+  /** Refusals with their own message; anything else is the generic failure. */
+  known?: (error: ApiError) => MessageKey | null;
   nameOf: (memberId: string) => string;
 }) {
   const queryClient = useQueryClient();
@@ -166,7 +173,7 @@ function AssignCard({
       void queryClient.invalidateQueries();
       return;
     }
-    const text = writeFailure(result);
+    const text = writeFailure(result, known);
     if (text !== null) setMessage({ text, ok: false });
   }
 

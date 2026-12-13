@@ -560,6 +560,7 @@ export const en = {
   'resolver.reason': 'Needed to assign a payment',
   'resolver.receipts': 'Receipts recorded without a member',
   'resolver.receiptAssigned': 'Receipt assigned.',
+  'resolver.receiptSameOfficial': 'You recorded this receipt. Another official must assign it.',
   'resolver.recordedOn': 'Recorded {date}',
 
   // Phase 2: fines and waivers

@@ -77,6 +77,9 @@ class ReceiptOutSerializer(serializers.Serializer[Any]):
     allocated_by_member_id = serializers.UUIDField(
         allow_null=True, help_text="The official who assigned it in the resolver, if one did."
     )
+    single_official = serializers.BooleanField(
+        help_text="Audit note: the recorder assigned it because the chama had one official."
+    )
 
 
 class ReceiptListSerializer(serializers.Serializer[Any]):
@@ -168,7 +171,9 @@ class AllocateReceiptView(APIView):
             404: _NOT_FOUND,
             409: OpenApiResponse(
                 ErrorSerializer,
-                description="state_conflict: receipt_already_allocated, member_not_active",
+                description=(
+                    "state_conflict: receipt_already_allocated, member_not_active, same_official"
+                ),
             ),
         },
     )

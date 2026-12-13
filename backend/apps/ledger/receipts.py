@@ -26,7 +26,7 @@ from apps.ledger.models import (
     TransactionKind,
 )
 from apps.ledger.services import Line, post
-from apps.organizations.services import is_active_member
+from apps.organizations.services import active_officials, is_active_member
 from core.api_errors import state_conflict
 
 _REFERENCE_CONSTRAINT = "ledger_receipt_reference_uniq"
@@ -55,6 +55,8 @@ class ReceiptView:
     created_at: datetime
     status: str  # allocated | unallocated
     allocated_by_member_id: uuid.UUID | None  # the official who resolved it, if it was resolved
+    # The recorder assigned it themselves because the chama had one official (audit note).
+    single_official: bool = False
 
 
 def normalize_reference(raw: str) -> str:
@@ -158,7 +160,11 @@ def resolve_receipt(
     """Assign a receipt recorded without a member: the money moves out of ``unallocated`` through
     the payment allocation (fines, due installments, contributions, then savings). Repeating the
     same assignment is a no-op; any other member is a conflict. Raises LookupError if the receipt
-    is not in this chama."""
+    is not in this chama.
+
+    Maker-checker: the official who recorded the receipt cannot assign it (``same_official``),
+    unless the chama has a single active official; that assignment is kept with
+    ``single_official`` set, as an audit note."""
     with transaction.atomic():
         receipt = Receipt.objects.filter(id=receipt_id).first()
         if receipt is None:
@@ -170,6 +176,14 @@ def resolve_receipt(
             return _same_or_conflict(receipt, existing, member_id)
         if not is_active_member(member_id):
             raise state_conflict("member_not_active", "The member is not active in this chama.")
+        single_official = False
+        if allocated_by_member_id == receipt.recorded_by_member_id:
+            if len(active_officials()) >= 2:
+                raise state_conflict(
+                    "same_official",
+                    "You recorded this receipt. Another official must assign it.",
+                )
+            single_official = True
         # Receipts are append-only (no row lock without UPDATE rights): the allocation row's
         # unique constraint is the lock. A concurrent resolver blocks on it, then loses here.
         try:
@@ -179,6 +193,7 @@ def resolve_receipt(
                     receipt_id=receipt.id,
                     member_id=member_id,
                     allocated_by_member_id=allocated_by_member_id,
+                    single_official=single_official,
                 )
         except IntegrityError as error:
             if _constraint(error) != _ALLOCATION_CONSTRAINT:
@@ -237,4 +252,5 @@ def _view(r: Receipt, allocation: ReceiptAllocation | None = None) -> ReceiptVie
         r.created_at,
         "allocated" if member else "unallocated",
         allocation.allocated_by_member_id if allocation else None,
+        allocation.single_official if allocation else False,
     )

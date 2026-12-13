@@ -32,6 +32,7 @@ const saved: ReceiptOut = {
   created_at: '2026-11-26T09:00:00Z',
   status: 'allocated',
   allocated_by_member_id: null,
+  single_official: false,
 };
 
 /** The server asks for a fresh PIN on the first try, then accepts. */

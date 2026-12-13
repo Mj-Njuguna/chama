@@ -2706,6 +2706,8 @@ export interface components {
              * @description The official who assigned it in the resolver, if one did.
              */
             allocated_by_member_id: string | null;
+            /** @description Audit note: the recorder assigned it because the chama had one official. */
+            single_official: boolean;
         };
         RefreshRequest: {
             refresh_token: string;
@@ -6922,7 +6924,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description state_conflict: receipt_already_allocated, member_not_active */
+            /** @description state_conflict: receipt_already_allocated, member_not_active, same_official */
             409: {
                 headers: {
                     [name: string]: unknown;

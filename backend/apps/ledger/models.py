@@ -182,6 +182,9 @@ class ReceiptAllocation(models.Model):
     receipt_id = models.UUIDField()
     member_id = models.UUIDField()
     allocated_by_member_id = models.UUIDField()
+    # Audit note: the official who recorded the receipt also assigned it, allowed only because the
+    # chama had a single active official at the time (maker-checker otherwise refuses it).
+    single_official = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

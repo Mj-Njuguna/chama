@@ -3131,7 +3131,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-          description: 'state_conflict: receipt_already_allocated, member_not_active'
+          description: 'state_conflict: receipt_already_allocated, member_not_active,
+            same_official'
   /api/v1/chama/receipts/unallocated:
     get:
       operationId: chama_receipts_unallocated
@@ -6463,6 +6464,10 @@ components:
           format: uuid
           nullable: true
           description: The official who assigned it in the resolver, if one did.
+        single_official:
+          type: boolean
+          description: 'Audit note: the recorder assigned it because the chama had
+            one official.'
       required:
       - allocated_by_member_id
       - amount_minor
@@ -6474,6 +6479,7 @@ components:
       - received_on
       - recorded_by_member_id
       - reference
+      - single_official
       - status
     RefreshRequest:
       type: object
