@@ -1,5 +1,6 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Body, LinkButton, Title } from '../../components/ui';
 import { type MessageKey, t } from '../../i18n';
@@ -11,12 +12,13 @@ import { Card, SectionLabel } from '../app/kit';
 import { c } from '../app/theme';
 import { isOfficial, type Member } from '../chamas/chamaApi';
 import { LineItem } from '../contributions/rows';
-import type { Deps } from '../m2/deps';
+import { type Deps, writeFailure } from '../m2/deps';
 import type { Constitution, Device, PendingChange, SecurityEvent } from '../m2/m2Api';
 import { QueryBlock } from '../m2/QueryBlock';
 import { useAuthedQuery } from '../shell/useAuthedQuery';
+import { RulesEditor } from './RulesEditor';
 
-type View = 'rules' | 'members' | 'devices' | 'security' | 'changes';
+type DetailsView = 'rules' | 'members' | 'devices' | 'security' | 'changes' | 'freeze';
 
 const ROLE_LABEL: Record<string, MessageKey> = {
   chair: 'details.role.chair',
@@ -31,9 +33,9 @@ const ROLE_LABEL: Record<string, MessageKey> = {
  * roles and members comes later (behind the PIN or a fresh code on the server).
  */
 export function ChamaDetailsCard({ deps }: { deps: Deps }) {
-  const [open, setOpen] = useState<View | null>(null);
+  const [open, setOpen] = useState<DetailsView | null>(null);
   const official = isOfficial(deps.role);
-  const views: [View, MessageKey][] = [
+  const views: [DetailsView, MessageKey][] = [
     ['rules', 'details.rules'],
     ['members', 'details.members'],
     ['devices', 'details.devices'],
@@ -41,7 +43,8 @@ export function ChamaDetailsCard({ deps }: { deps: Deps }) {
       ? ([
           ['security', 'details.security'],
           ['changes', 'details.changes'],
-        ] as [View, MessageKey][])
+          ['freeze', 'details.freeze'],
+        ] as [DetailsView, MessageKey][])
       : []),
   ];
   return (
@@ -59,6 +62,7 @@ export function ChamaDetailsCard({ deps }: { deps: Deps }) {
             {open === 'devices' ? <Devices deps={deps} /> : null}
             {open === 'security' ? <SecurityLog deps={deps} /> : null}
             {open === 'changes' ? <Changes deps={deps} /> : null}
+            {open === 'freeze' ? <Freeze deps={deps} /> : null}
             <LinkButton label={t('common.close')} onPress={() => setOpen(null)} />
           </ScrollView>
         </Modal>
@@ -109,10 +113,31 @@ export function ruleLines(r: Constitution): [string, string][] {
 
 function Rules({ deps }: { deps: Deps }) {
   const query = useAuthedQuery(['constitution', deps.chamaId], deps.m2.constitution, deps.callAuthed);
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(false);
   return (
     <QueryBlock query={query}>
       {(rules) =>
-        ruleLines(rules).map(([label, value]) => <LineItem key={label} title={label} amount={value} />)
+        editing ? (
+          <RulesEditor
+            deps={deps}
+            rules={rules}
+            onDone={() => {
+              setEditing(false);
+              setSaved(true);
+            }}
+          />
+        ) : (
+          <>
+            {saved ? <Text style={styles.ok}>{t('rules.saved')}</Text> : null}
+            {ruleLines(rules).map(([label, value]) => (
+              <LineItem key={label} title={label} amount={value} />
+            ))}
+            {isOfficial(deps.role) ? (
+              <UiButton variant="secondary" label={t('rules.edit')} onPress={() => setEditing(true)} />
+            ) : null}
+          </>
+        )
       }
     </QueryBlock>
   );
@@ -187,22 +212,95 @@ function SecurityLog({ deps }: { deps: Deps }) {
 
 function Changes({ deps }: { deps: Deps }) {
   const query = useAuthedQuery(['changes', deps.chamaId], deps.m2.pendingChanges, deps.callAuthed);
+  const queryClient = useQueryClient();
+  const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
+
+  // Stopping a change needs no PIN on purpose: it must always be easy (the server agrees).
+  async function stop(change: PendingChange): Promise<void> {
+    setMessage(null);
+    const result = await deps.callAuthed(deps.m2.cancelChange(change.id));
+    if (result.ok) {
+      setMessage({ text: t('details.change.stopped'), ok: true });
+      void queryClient.invalidateQueries({ queryKey: ['changes', deps.chamaId] });
+      return;
+    }
+    const text = writeFailure(result);
+    if (text !== null) setMessage({ text, ok: false });
+  }
+
   return (
     <>
       <Body tone="muted">{t('details.changesExplain')}</Body>
       <QueryBlock query={query} isEmpty={(d) => d.changes.length === 0} emptyText={t('details.noChanges')}>
         {(data) =>
           data.changes.map((ch: PendingChange) => (
-            <LineItem
-              key={ch.id}
-              title={t('details.change.paymentDetails')}
-              detail={t('details.change.effective', { date: formatDayMonth(ch.effective_at) })}
-              amount=""
-            />
+            <View key={ch.id} style={styles.change}>
+              <LineItem
+                title={t('details.change.paymentDetails')}
+                detail={t('details.change.effective', { date: formatDayMonth(ch.effective_at) })}
+                amount=""
+              />
+              <UiButton
+                variant="destructive"
+                label={t('details.change.stop')}
+                onPress={() => void stop(ch)}
+              />
+            </View>
           ))
         }
       </QueryBlock>
-      <Text style={styles.note}>{t('details.changesManage')}</Text>
+      {message !== null ? (
+        <Text style={message.ok ? styles.ok : styles.bad} accessibilityLiveRegion="polite">
+          {message.text}
+        </Text>
+      ) : null}
+    </>
+  );
+}
+
+/** "This wasn't me": freeze the chama until an operator reviews it. No PIN: it must be easy. */
+function Freeze({ deps }: { deps: Deps }) {
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
+
+  async function freeze(): Promise<void> {
+    setBusy(true);
+    const result = await deps.callAuthed(deps.m2.freezeChama);
+    setBusy(false);
+    if (result.ok) {
+      setMessage({ text: t('details.freeze.done'), ok: true });
+      return;
+    }
+    const text = writeFailure(result);
+    if (text !== null) setMessage({ text, ok: false });
+  }
+
+  return (
+    <>
+      <Body>{t('details.freeze.explain')}</Body>
+      {message !== null ? (
+        <Text style={message.ok ? styles.ok : styles.bad} accessibilityLiveRegion="polite">
+          {message.text}
+        </Text>
+      ) : confirming ? (
+        <>
+          <Body tone="muted">{t('details.freeze.sure')}</Body>
+          <UiButton
+            variant="destructive"
+            label={t('details.freeze.confirm')}
+            disabled={busy}
+            onPress={() => void freeze()}
+          />
+          <UiButton variant="quiet" label={t('details.freeze.cancel')} onPress={() => setConfirming(false)} />
+        </>
+      ) : (
+        <UiButton
+          variant="destructive"
+          label={t('details.freeze.button')}
+          onPress={() => setConfirming(true)}
+        />
+      )}
     </>
   );
 }
@@ -210,4 +308,7 @@ function Changes({ deps }: { deps: Deps }) {
 const styles = StyleSheet.create({
   screen: { padding: space.lg, gap: space.sm, backgroundColor: c.white },
   note: { fontSize: 13, color: c.muted },
+  change: { gap: space.xs },
+  ok: { fontSize: 14, color: c.green },
+  bad: { fontSize: 14, color: c.alertText },
 });
