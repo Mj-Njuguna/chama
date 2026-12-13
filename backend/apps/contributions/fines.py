@@ -10,6 +10,9 @@ constraint, so a rerun or a concurrent run never fines twice.
 Waivers: one official requests (reason), a DIFFERENT official approves; neither can be the fined
 member. Approval posts Dr ``fine_income`` / Cr ``fines_receivable`` for the fine's open balance
 (``waiver:{id}``) and marks the fine waived. Both steps need a fresh server PIN (policy).
+A rejection is final for that request; a new request may follow, up to
+:data:`WAIVER_REQUESTS_PER_FINE` requests per fine in all. Each waiver shows the fine's earlier
+rejected requests, so the deciding official sees them. A waiver cannot be withdrawn (a gap).
 """
 
 import uuid
@@ -33,6 +36,9 @@ from apps.contributions.models import (
 from apps.ledger.services import LedgerAccount, Line, TransactionKind, post
 from apps.organizations.services import rules_for_chama
 from core.api_errors import ApiError, state_conflict
+
+#: Waiver requests allowed per fine, counting rejected ones (owner decision, 2026-12-13).
+WAIVER_REQUESTS_PER_FINE = 3
 
 
 def fine_amount(rules: dict[str, Any], balance_minor: int) -> int:
@@ -109,6 +115,16 @@ def assess_fines(chama_id: uuid.UUID, on: date | None = None) -> list[FineIssued
 
 
 @dataclass(frozen=True)
+class EarlierRejection:
+    """An earlier request for the same fine that was rejected."""
+
+    waiver_id: uuid.UUID
+    reason: str
+    rejected_by_member_id: uuid.UUID | None
+    decided_at: datetime | None
+
+
+@dataclass(frozen=True)
 class WaiverView:
     waiver_id: uuid.UUID
     obligation_id: uuid.UUID
@@ -121,9 +137,33 @@ class WaiverView:
     amount_minor: int
     created_at: datetime
     decided_at: datetime | None
+    # Rejected requests for the same fine made before this one, oldest first.
+    earlier_rejections: tuple[EarlierRejection, ...] = ()
 
 
-def _view(w: FineWaiver) -> WaiverView:
+def _earlier(rows: list[FineWaiver]) -> dict[uuid.UUID, tuple[EarlierRejection, ...]]:
+    """Per waiver id: the fine's rejected requests created before it (one query)."""
+    rejected = list(
+        FineWaiver.objects.filter(
+            obligation_id__in={w.obligation_id for w in rows}, status=WaiverStatus.REJECTED
+        ).order_by("created_at", "id")
+    )
+    return {
+        w.id: tuple(
+            EarlierRejection(r.id, r.reason, r.rejected_by_member_id, r.decided_at)
+            for r in rejected
+            if r.obligation_id == w.obligation_id and (r.created_at, r.id) < (w.created_at, w.id)
+        )
+        for w in rows
+    }
+
+
+def _views(rows: list[FineWaiver]) -> list[WaiverView]:
+    earlier = _earlier(rows)
+    return [_view(w, earlier.get(w.id, ())) for w in rows]
+
+
+def _view(w: FineWaiver, earlier: tuple[EarlierRejection, ...] = ()) -> WaiverView:
     return WaiverView(
         w.id,
         w.obligation_id,
@@ -136,6 +176,7 @@ def _view(w: FineWaiver) -> WaiverView:
         w.amount_minor or 0,
         w.created_at,
         w.decided_at,
+        earlier,
     )
 
 
@@ -158,6 +199,13 @@ def request_waiver(
             raise state_conflict("fine_not_open", "This fine is already paid or waived.")
         if FineWaiver.objects.filter(obligation_id=fine.id, status=WaiverStatus.PENDING).exists():
             raise state_conflict("waiver_pending", "A waiver for this fine is already pending.")
+        # The fine's row lock serialises requests, so the count cannot race.
+        if FineWaiver.objects.filter(obligation_id=fine.id).count() >= WAIVER_REQUESTS_PER_FINE:
+            raise state_conflict(
+                "waiver_limit",
+                f"This fine has had {WAIVER_REQUESTS_PER_FINE} waiver requests. "
+                "No more can be made.",
+            )
         waiver = FineWaiver.objects.create(
             chama_id=chama_id,
             obligation_id=fine.id,
@@ -166,7 +214,7 @@ def request_waiver(
             requested_by_member_id=requested_by,
             amount_minor=fine.balance_minor,
         )
-    return _view(waiver)
+    return _views([waiver])[0]
 
 
 def approve_waiver(chama_id: uuid.UUID, waiver_id: uuid.UUID, approver: uuid.UUID) -> WaiverView:
@@ -212,7 +260,7 @@ def approve_waiver(chama_id: uuid.UUID, waiver_id: uuid.UUID, approver: uuid.UUI
                 {"member_id": str(fine.member_id), "amount_minor": amount},
                 key=f"waiver:{waiver.id}",
             )
-    return _view(waiver)
+    return _views([waiver])[0]
 
 
 def reject_waiver(chama_id: uuid.UUID, waiver_id: uuid.UUID, rejecter: uuid.UUID) -> WaiverView:
@@ -233,14 +281,14 @@ def reject_waiver(chama_id: uuid.UUID, waiver_id: uuid.UUID, rejecter: uuid.UUID
         waiver.rejected_by_member_id = rejecter
         waiver.decided_at = timezone.now()
         waiver.save(update_fields=["status", "rejected_by_member_id", "decided_at"])
-    return _view(waiver)
+    return _views([waiver])[0]
 
 
 def waivers(status: str | None = None) -> list[WaiverView]:
     rows = FineWaiver.objects.order_by("-created_at", "-id")
     if status:
         rows = rows.filter(status=status)
-    return [_view(w) for w in rows[:100]]
+    return _views(list(rows[:100]))
 
 
 def pending_waiver_count() -> int:

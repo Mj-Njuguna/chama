@@ -34,11 +34,12 @@ const waiver: Waiver = {
   amount_minor: 20_000,
   created_at: '2026-11-26T09:00:00Z',
   decided_at: null,
+  earlier_rejections: [],
 };
 
 let client: QueryClient;
 
-async function renderRow(myMembershipId: string, calls: string[], prompts: string[]) {
+async function renderRow(myMembershipId: string, calls: string[], prompts: string[], shown: Waiver = waiver) {
   const decided =
     (kind: string) =>
     (id: string): AuthedCall<Waiver> =>
@@ -78,7 +79,7 @@ async function renderRow(myMembershipId: string, calls: string[], prompts: strin
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   await render(
     <QueryClientProvider client={client}>
-      <WaiverRow deps={deps} waiver={waiver} members={[fined]} myMembershipId={myMembershipId} />
+      <WaiverRow deps={deps} waiver={shown} members={[fined]} myMembershipId={myMembershipId} />
     </QueryClientProvider>,
   );
 }
@@ -102,6 +103,27 @@ describe('deciding a fine waiver', () => {
     await fireEvent.press(screen.getByText('Approve waiver'));
     expect(await screen.findByText('Waiver approved.')).toBeTruthy();
     expect(calls[calls.length - 1]).toBe(`approve:${waiver.waiver_id}`);
+  });
+
+  it('shows the earlier rejected requests for the same fine', async () => {
+    await renderRow(ME, [], [], {
+      ...waiver,
+      earlier_rejections: [
+        {
+          waiver_id: '99999999-9999-9999-9999-999999999999',
+          reason: 'Was travelling',
+          rejected_by_member_id: ME,
+          decided_at: '2026-11-20T09:00:00Z',
+        },
+      ],
+    });
+    expect(screen.getByText('Asked before and rejected (1):')).toBeTruthy();
+    expect(screen.getByText(/Was travelling/)).toBeTruthy();
+  });
+
+  it('shows nothing extra on a first request', async () => {
+    await renderRow(ME, [], []);
+    expect(screen.queryByText(/Asked before/)).toBeNull();
   });
 
   it('offers no decision to the official who asked for it', async () => {

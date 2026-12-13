@@ -62,6 +62,7 @@ function waiver(id: string, requestedBy: string): Waiver {
     amount_minor: 50_000,
     created_at: '2026-12-05T08:00:00Z',
     decided_at: null,
+    earlier_rejections: [],
   };
 }
 

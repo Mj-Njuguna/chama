@@ -37,7 +37,9 @@ _DENIED = OpenApiResponse(
 _INVALID = OpenApiResponse(ErrorSerializer, description="validation_error")
 _CONFLICT = OpenApiResponse(
     ErrorSerializer,
-    description="state_conflict: fine_not_open, waiver_pending, waiver_decided, same_official",
+    description=(
+        "state_conflict: fine_not_open, waiver_pending, waiver_limit, waiver_decided, same_official"
+    ),
 )
 _MEMBER_PARAM = OpenApiParameter(
     "member", str, description="`me` (default) or a membership id (officials only)."
@@ -250,6 +252,13 @@ class CashbookView(APIView):
 # ---------------------------------------------------------------- fine waivers
 
 
+class EarlierRejectionSerializer(serializers.Serializer[Any]):
+    waiver_id = serializers.UUIDField()
+    reason = serializers.CharField()
+    rejected_by_member_id = serializers.UUIDField(allow_null=True)
+    decided_at = serializers.DateTimeField(allow_null=True)
+
+
 class WaiverSerializer(serializers.Serializer[Any]):
     waiver_id = serializers.UUIDField()
     obligation_id = serializers.UUIDField()
@@ -262,6 +271,9 @@ class WaiverSerializer(serializers.Serializer[Any]):
     amount_minor = serializers.IntegerField(help_text="The fine's open balance to waive.")
     created_at = serializers.DateTimeField()
     decided_at = serializers.DateTimeField(allow_null=True)
+    earlier_rejections = EarlierRejectionSerializer(
+        many=True, help_text="Rejected requests for the same fine made before this one."
+    )
 
 
 class WaiverListSerializer(serializers.Serializer[Any]):

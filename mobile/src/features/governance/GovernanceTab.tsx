@@ -169,6 +169,21 @@ export function WaiverRow({
   return (
     <View style={styles.waiver} testID={`waiver-${waiver.waiver_id}`}>
       <LineItem title={name} detail={waiver.reason} amount={formatKes(waiver.amount_minor)} />
+      {waiver.earlier_rejections.length > 0 ? (
+        <View testID={`waiver-earlier-${waiver.waiver_id}`}>
+          <Text style={styles.note}>
+            {t('waiver.earlier', { count: String(waiver.earlier_rejections.length) })}
+          </Text>
+          {waiver.earlier_rejections.map((r) => (
+            <Text key={r.waiver_id} style={styles.note}>
+              {t('waiver.earlierLine', {
+                date: r.decided_at === null ? '' : formatDayMonth(r.decided_at),
+                reason: r.reason,
+              })}
+            </Text>
+          ))}
+        </View>
+      ) : null}
       {message !== null ? (
         <Text style={{ color: message.ok ? c.green : c.alertText }} accessibilityLiveRegion="polite">
           {message.text}
