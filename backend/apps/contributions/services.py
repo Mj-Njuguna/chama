@@ -18,6 +18,7 @@ from datetime import date
 from apps.contributions.allocation import AllocationResult
 from apps.contributions.allocation import allocate as _allocate
 from apps.contributions.fines import pending_waiver_count
+from apps.contributions.models import Cycle, CycleStatus
 from apps.contributions.summaries import (
     CollectionSummary,
     MemberCycle,
@@ -40,6 +41,7 @@ __all__ = [
     "arrears",
     "collection_summary",
     "cycle_summary_for_member",
+    "cycles_not_closed",
     "members_with_balance_due",
     "pending_approvals_count",
 ]
@@ -80,3 +82,12 @@ def arrears(member_id: uuid.UUID, on: date | None = None) -> int:
 def pending_approvals_count() -> int:
     """Approvals waiting for an official (fine waivers; loans and expenses join later)."""
     return pending_waiver_count()
+
+
+def cycles_not_closed(start: date, end: date) -> list[date]:
+    """Period starts of the contribution cycles in ``[start, end]`` that are not closed, oldest
+    first. A year-end shareout cannot close while any is open (D-M4-04)."""
+    rows = Cycle.objects.filter(period_start__gte=start, period_start__lte=end).exclude(
+        status=CycleStatus.CLOSED
+    )
+    return list(rows.order_by("period_start").values_list("period_start", flat=True))

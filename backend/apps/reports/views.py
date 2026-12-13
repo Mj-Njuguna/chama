@@ -1,8 +1,12 @@
-"""Read models for the app's home screens."""
+"""Read models for the app's home screens, and the year-end shareout preview."""
 
 import uuid
+from dataclasses import asdict
 from typing import Any
+from zoneinfo import ZoneInfo
 
+from django.conf import settings
+from django.utils import timezone
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers
 from rest_framework.exceptions import NotAuthenticated
@@ -18,11 +22,15 @@ from apps.contributions.services import (
 from apps.ledger.services import LedgerAccount, cash_balance, member_balance
 from apps.organizations.services import (
     OFFICIALS,
+    Action,
+    RequiresAction,
     RequiresChama,
     Role,
     current_membership_id,
     current_role,
 )
+from apps.reports.shareout import MAX_PERIOD_DAYS
+from apps.reports.shareout import preview as shareout_preview
 from core.api_errors import ErrorSerializer
 
 CYCLE_STATUSES = ("paid", "due", "overdue", "none")
@@ -107,3 +115,90 @@ class ChamaHomeView(APIView):
             "official": _official_section() if role in OFFICIALS else None,
         }
         return Response(ChamaHomeSerializer(body).data)
+
+
+# ---------------------------------------------------------------- shareout preview (W4.3)
+
+
+class ShareoutPreviewQuerySerializer(serializers.Serializer[Any]):
+    start = serializers.DateField(help_text="First day of the period (Africa/Nairobi).")
+    end = serializers.DateField(help_text="Last day of the period, not after today.")
+    reserve_percent = serializers.IntegerField(
+        min_value=0, max_value=100, required=False, default=0, help_text="Of the profit, 0-100."
+    )
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        start, end = attrs["start"], attrs["end"]
+        today = timezone.localtime(timezone.now(), ZoneInfo(settings.BUSINESS_TIME_ZONE)).date()
+        if end < start:
+            raise serializers.ValidationError({"end": ["before_start"]})
+        if end > today:
+            raise serializers.ValidationError({"end": ["in_future"]})
+        if (end - start).days + 1 > MAX_PERIOD_DAYS:
+            raise serializers.ValidationError({"end": ["period_too_long"]})
+        return attrs
+
+
+class ShareoutMemberSerializer(serializers.Serializer[Any]):
+    member_id = serializers.UUIDField()
+    name = serializers.CharField()
+    savings_minor = serializers.IntegerField(help_text="Savings at close.")
+    average_savings_minor = serializers.IntegerField(help_text="Time-weighted over the period.")
+    profit_share_minor = serializers.IntegerField()
+    loan_principal_minor = serializers.IntegerField(help_text="Still owed at close (deducted).")
+    loan_interest_minor = serializers.IntegerField(help_text="Still owed at close (deducted).")
+    fines_minor = serializers.IntegerField(help_text="Still owed at close (deducted).")
+    payout_minor = serializers.IntegerField(help_text="Never below 0.")
+    uncovered_minor = serializers.IntegerField(
+        help_text="Deductions the payout could not cover; they stay owed."
+    )
+
+
+class ShareoutPreviewSerializer(serializers.Serializer[Any]):
+    start = serializers.DateField()
+    end = serializers.DateField()
+    days = serializers.IntegerField()
+    reserve_percent = serializers.IntegerField()
+    interest_income_minor = serializers.IntegerField()
+    fine_income_minor = serializers.IntegerField()
+    expenses_minor = serializers.IntegerField()
+    write_offs_minor = serializers.IntegerField(help_text="Not recorded yet: always 0 for now.")
+    profit_minor = serializers.IntegerField(help_text="May be negative.")
+    loss_minor = serializers.IntegerField(help_text="When profit is negative: no profit shares.")
+    reserve_minor = serializers.IntegerField(help_text="Reserve percentage + rounding remainder.")
+    rounding_remainder_minor = serializers.IntegerField()
+    distributed_profit_minor = serializers.IntegerField()
+    total_savings_minor = serializers.IntegerField()
+    total_payout_minor = serializers.IntegerField()
+    total_uncovered_minor = serializers.IntegerField()
+    cash_minor = serializers.IntegerField(help_text="The chama's cash accounts at close.")
+    open_cycles = serializers.ListField(
+        child=serializers.DateField(),
+        help_text="Contribution cycles in the period not closed yet (closing waits for them).",
+    )
+    members = ShareoutMemberSerializer(many=True)
+
+
+class ShareoutPreviewView(APIView):
+    """The year-end shareout for a period, computed now (officials). Read-only: nothing posted."""
+
+    def get_permissions(self) -> list[Any]:
+        return [RequiresAction.for_(Action.VIEW_GROUP_TOTALS)()]
+
+    @extend_schema(
+        operation_id="chama_shareout_preview",
+        parameters=[ShareoutPreviewQuerySerializer],
+        responses={
+            200: ShareoutPreviewSerializer,
+            400: OpenApiResponse(ErrorSerializer, description="validation_error"),
+            401: OpenApiResponse(ErrorSerializer, description="not_authenticated"),
+            403: OpenApiResponse(ErrorSerializer, description="permission_denied"),
+            404: OpenApiResponse(ErrorSerializer, description="chama_not_available"),
+        },
+    )
+    def get(self, request: Request) -> Response:
+        query = ShareoutPreviewQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        data = query.validated_data
+        result = shareout_preview(data["start"], data["end"], data["reserve_percent"])
+        return Response(ShareoutPreviewSerializer(asdict(result)).data)

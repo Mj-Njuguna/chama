@@ -3104,6 +3104,69 @@ paths:
                 $ref: '#/components/schemas/Error'
           description: permission_denied, step_up_required, pin_not_set, chama_frozen,
             cooling_off
+  /api/v1/chama/shareout/preview:
+    get:
+      operationId: chama_shareout_preview
+      description: 'The year-end shareout for a period, computed now (officials).
+        Read-only: nothing posted.'
+      parameters:
+      - in: query
+        name: end
+        schema:
+          type: string
+          format: date
+        description: Last day of the period, not after today.
+        required: true
+      - in: query
+        name: reserve_percent
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 0
+          default: 0
+        description: Of the profit, 0-100.
+      - in: query
+        name: start
+        schema:
+          type: string
+          format: date
+        description: First day of the period (Africa/Nairobi).
+        required: true
+      tags:
+      - chama
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShareoutPreview'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: validation_error
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: permission_denied
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available
   /api/v1/chama/statement:
     get:
       operationId: chama_statement
@@ -6276,6 +6339,123 @@ components:
             $ref: '#/components/schemas/SecurityEventOut'
       required:
       - events
+    ShareoutMember:
+      type: object
+      properties:
+        member_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        savings_minor:
+          type: integer
+          description: Savings at close.
+        average_savings_minor:
+          type: integer
+          description: Time-weighted over the period.
+        profit_share_minor:
+          type: integer
+        loan_principal_minor:
+          type: integer
+          description: Still owed at close (deducted).
+        loan_interest_minor:
+          type: integer
+          description: Still owed at close (deducted).
+        fines_minor:
+          type: integer
+          description: Still owed at close (deducted).
+        payout_minor:
+          type: integer
+          description: Never below 0.
+        uncovered_minor:
+          type: integer
+          description: Deductions the payout could not cover; they stay owed.
+      required:
+      - average_savings_minor
+      - fines_minor
+      - loan_interest_minor
+      - loan_principal_minor
+      - member_id
+      - name
+      - payout_minor
+      - profit_share_minor
+      - savings_minor
+      - uncovered_minor
+    ShareoutPreview:
+      type: object
+      properties:
+        start:
+          type: string
+          format: date
+        end:
+          type: string
+          format: date
+        days:
+          type: integer
+        reserve_percent:
+          type: integer
+        interest_income_minor:
+          type: integer
+        fine_income_minor:
+          type: integer
+        expenses_minor:
+          type: integer
+        write_offs_minor:
+          type: integer
+          description: 'Not recorded yet: always 0 for now.'
+        profit_minor:
+          type: integer
+          description: May be negative.
+        loss_minor:
+          type: integer
+          description: 'When profit is negative: no profit shares.'
+        reserve_minor:
+          type: integer
+          description: Reserve percentage + rounding remainder.
+        rounding_remainder_minor:
+          type: integer
+        distributed_profit_minor:
+          type: integer
+        total_savings_minor:
+          type: integer
+        total_payout_minor:
+          type: integer
+        total_uncovered_minor:
+          type: integer
+        cash_minor:
+          type: integer
+          description: The chama's cash accounts at close.
+        open_cycles:
+          type: array
+          items:
+            type: string
+            format: date
+          description: Contribution cycles in the period not closed yet (closing waits
+            for them).
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShareoutMember'
+      required:
+      - cash_minor
+      - days
+      - distributed_profit_minor
+      - end
+      - expenses_minor
+      - fine_income_minor
+      - interest_income_minor
+      - loss_minor
+      - members
+      - open_cycles
+      - profit_minor
+      - reserve_minor
+      - reserve_percent
+      - rounding_remainder_minor
+      - start
+      - total_payout_minor
+      - total_savings_minor
+      - total_uncovered_minor
+      - write_offs_minor
     SourceEnum:
       enum:
       - c2b

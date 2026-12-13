@@ -17,6 +17,7 @@ Boundary rules:
 import uuid
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 
 from django.db import IntegrityError, transaction
 from django.db.models import Sum
@@ -34,14 +35,17 @@ __all__ = [
     "CashTransaction",
     "LedgerAccount",
     "Line",
+    "MemberMovement",
     "Posted",
     "TransactionKind",
     "UnbalancedPosting",
     "account_balance",
+    "account_movement",
     "balances_by_member",
     "cash_balance",
     "cash_transactions",
     "member_balance",
+    "member_movements",
     "post",
     "posted",
     "reverse",
@@ -155,15 +159,53 @@ def member_balance(ledger_account: str, member_id: uuid.UUID) -> int:
 
 
 def balances_by_member(
-    ledger_account: str, member_ids: Iterable[uuid.UUID] | None = None
+    ledger_account: str,
+    member_ids: Iterable[uuid.UUID] | None = None,
+    *,
+    before: datetime | None = None,
 ) -> dict[uuid.UUID, int]:
     """Per-member balances of ``ledger_account``, debit positive. Members with no entries are
-    absent."""
+    absent. ``before``: only entries posted before that instant (a balance at a past date)."""
     rows = LedgerEntry.objects.filter(ledger_account=LedgerAccount(ledger_account))
+    if before is not None:
+        rows = rows.filter(created_at__lt=before)
     if member_ids is not None:
         rows = rows.filter(member_id__in=set(member_ids))
     totals = rows.values("member_id").annotate(total=Sum("amount_minor")).order_by()
     return {r["member_id"]: int(r["total"]) for r in totals if r["member_id"] is not None}
+
+
+def account_movement(ledger_account: str, since: datetime | None, before: datetime) -> int:
+    """Net movement of ``ledger_account`` posted in ``[since, before)`` (``since`` None: from the
+    start), debit positive. With ``since`` None it is the balance at ``before``."""
+    rows = LedgerEntry.objects.filter(
+        ledger_account=LedgerAccount(ledger_account), created_at__lt=before
+    )
+    if since is not None:
+        rows = rows.filter(created_at__gte=since)
+    return int(rows.aggregate(total=Sum("amount_minor"))["total"] or 0)
+
+
+@dataclass(frozen=True)
+class MemberMovement:
+    member_id: uuid.UUID
+    at: datetime  # when it was posted (UTC)
+    amount_minor: int  # debit positive
+
+
+def member_movements(ledger_account: str, before: datetime) -> list[MemberMovement]:
+    """Every per-member entry of ``ledger_account`` posted before ``before``, oldest first: the
+    input for balances over time (e.g. time-weighted savings)."""
+    rows = (
+        LedgerEntry.objects.filter(
+            ledger_account=LedgerAccount(ledger_account),
+            created_at__lt=before,
+            member_id__isnull=False,
+        )
+        .order_by("created_at", "id")
+        .values_list("member_id", "created_at", "amount_minor")
+    )
+    return [MemberMovement(m, at, int(amount)) for m, at, amount in rows if m is not None]
 
 
 @dataclass(frozen=True)
