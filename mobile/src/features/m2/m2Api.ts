@@ -21,6 +21,8 @@ export type Expense = M2Schemas['ExpenseOut'];
 export type ExpenseIn = M2Schemas['ExpenseInRequest'];
 export type ExpenseStatus = M2Schemas['DecisionStatusEnum'];
 export type ShareoutPreview = M2Schemas['ShareoutPreview'];
+export type ChamaDocument = M2Schemas['Document'];
+export type DocumentPeriod = M2Schemas['StatementRequestRequest']['period'];
 export type FeedPage = M2Schemas['FeedPage'];
 export type FeedEvent = M2Schemas['FeedEvent'];
 export type MembershipPreferences = M2Schemas['MembershipPreferences'];
@@ -54,6 +56,9 @@ export type M2Api = {
     end: string,
     reservePercent: number,
   ) => AuthedCall<ShareoutPreview>;
+  readonly requestStatement: (period: DocumentPeriod) => AuthedCall<ChamaDocument>;
+  readonly requestAuditReport: (period: DocumentPeriod) => AuthedCall<ChamaDocument>;
+  readonly document: (documentId: string) => AuthedCall<ChamaDocument>;
   readonly feed: (cursor: string | null) => AuthedCall<FeedPage>;
   readonly membership: AuthedCall<MembershipPreferences>;
   readonly setScheduledStk: (optIn: boolean) => AuthedCall<MembershipPreferences>;
@@ -169,6 +174,17 @@ export function createM2Api(client: M2Client): M2Api {
         client.GET('/api/v1/chama/shareout/preview', {
           headers: bearer(token),
           params: { query: { start, end, reserve_percent: reservePercent } },
+        }),
+      ),
+    requestStatement: (period) => (token) =>
+      runCall(() => client.POST('/api/v1/chama/statements', { headers: bearer(token), body: { period } })),
+    requestAuditReport: (period) => (token) =>
+      runCall(() => client.POST('/api/v1/chama/audit-reports', { headers: bearer(token), body: { period } })),
+    document: (documentId) => (token) =>
+      runCall(() =>
+        client.GET('/api/v1/chama/documents/{document_id}', {
+          headers: bearer(token),
+          params: { path: { document_id: documentId } },
         }),
       ),
     feed: (cursor) => (token) =>

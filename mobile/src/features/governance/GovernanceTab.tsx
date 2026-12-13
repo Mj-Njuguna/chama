@@ -12,6 +12,7 @@ import { c, CONTENT_BOTTOM } from '../app/theme';
 import { space } from '../../theme';
 import { isOfficial, type Member } from '../chamas/chamaApi';
 import { LineItem } from '../contributions/rows';
+import { DocumentsCard } from '../documents/DocumentsCard';
 import { ExpensesCard } from '../expenses/Expenses';
 import { ShareoutPreviewScreen } from '../shareout/ShareoutPreviewScreen';
 import { type Deps, writeFailure } from '../m2/deps';
@@ -56,6 +57,7 @@ export function GovernanceTab({ deps }: { deps: Deps }) {
           {linkingOpen ? <PaymentLinkingScreen deps={deps} onClose={() => setLinkingOpen(false)} /> : null}
         </>
       ) : null}
+      <DocumentsCard deps={deps} />
       <Settings deps={deps} />
       <Feed deps={deps} />
     </ScrollView>

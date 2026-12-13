@@ -11,6 +11,7 @@ import {
 import { AppState, type AppStateStatus, StyleSheet, View } from 'react-native';
 
 import type { LoginResponse } from '../features/login/loginApi';
+import { systemPdfSharer } from '../features/documents/pdfFiles';
 import { CHECKING, type Setup, setupFromMe, setupUnreadable } from '../features/onboarding/setup';
 import type { ConsentChannel } from './consentChannel';
 import { IdleTracker, TOUCH_IDLE_CHECK_MS, TouchIdleTracker } from './idle';
@@ -114,7 +115,15 @@ export function SessionProvider({
     stateRef.current = state;
   }, [state]);
 
-  useEffect(() => signedOut.subscribe((reason) => setState({ status: 'signed_out', reason })), [signedOut]);
+  useEffect(
+    () =>
+      signedOut.subscribe((reason) => {
+        // Downloaded statement and report PDFs never outlive the session (D-M4-10).
+        systemPdfSharer.clear();
+        setState({ status: 'signed_out', reason });
+      }),
+    [signedOut],
+  );
 
   useEffect(() => {
     let live = true;
