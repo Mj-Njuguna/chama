@@ -5,18 +5,21 @@ import { dehydrate, hydrate, type Query, type QueryClient } from '@tanstack/reac
  * Offline read cache (item 13, D-M4-10).
  *
  * Only an allowlist of non-sensitive reads is written to the phone, so the app can show them when
- * there is no connection: the chama rules, the current cycle and the home summary (the user's own
- * figures). Never stored: anything behind the PIN, other members' details or phone numbers,
- * statements, cashbook, payments, security log, devices, or the feed.
+ * there is no connection: the chama rules and the current cycle. Never stored: the home summary
+ * (the user's own savings and arrears; owner decision, it may come back with an encrypted cache),
+ * anything behind the PIN, other members' details or phone numbers, statements, cashbook,
+ * payments, security log, devices, or the feed.
  *
  * Wiped on every sign-out and session end (the signed-out channel). Uninstalling the app removes
  * it with the app's storage. Entries older than MAX_AGE_MS are ignored. Queries refetch as soon as
  * the server answers, so cached values are only ever shown until fresh ones arrive.
  */
-export const PERSISTED_QUERIES: ReadonlySet<string> = new Set(['constitution', 'cycle', 'chama-home']);
+export const PERSISTED_QUERIES: ReadonlySet<string> = new Set(['constitution', 'cycle']);
 export const MAX_AGE_MS = 7 * 24 * 3600_000;
-const KEY = 'chm.offline-cache.v1';
-const VERSION = 1;
+const KEY = 'chm.offline-cache.v2';
+const VERSION = 2;
+/** Earlier copies (v1 held the home summary): deleted on the first restore or clear. */
+const LEGACY_KEYS = ['chm.offline-cache.v1'];
 
 export interface CacheStorage {
   getItem(key: string): Promise<string | null>;
@@ -47,6 +50,7 @@ export function createOfflineCache(storage: CacheStorage = AsyncStorage, now: ()
     },
     /** Load a recent, well-formed copy into the client; anything else is deleted. */
     async restore(client: QueryClient): Promise<boolean> {
+      await removeLegacy(storage);
       let raw: string | null = null;
       try {
         raw = await storage.getItem(KEY);
@@ -72,6 +76,7 @@ export function createOfflineCache(storage: CacheStorage = AsyncStorage, now: ()
       }
     },
     async clear(): Promise<void> {
+      await removeLegacy(storage);
       try {
         await storage.removeItem(KEY);
       } catch {
@@ -79,6 +84,16 @@ export function createOfflineCache(storage: CacheStorage = AsyncStorage, now: ()
       }
     },
   };
+}
+
+async function removeLegacy(storage: CacheStorage): Promise<void> {
+  for (const key of LEGACY_KEYS) {
+    try {
+      await storage.removeItem(key);
+    } catch {
+      // nothing to do
+    }
+  }
 }
 
 export type OfflineCache = ReturnType<typeof createOfflineCache>;
