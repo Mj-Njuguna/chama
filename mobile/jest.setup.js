@@ -18,3 +18,8 @@ for (const name of [
 ]) {
   void ReactNative[name];
 }
+
+// The offline read cache (src/lib/offlineCache.ts) uses AsyncStorage: use the library's own mock.
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);

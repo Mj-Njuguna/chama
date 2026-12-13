@@ -96,6 +96,13 @@ module.exports = defineConfig([
     rules: { 'no-restricted-imports': 'off' },
   },
   {
+    // The offline read cache (item 13, D-M4-10) is the ONE file allowed to use AsyncStorage. It
+    // stores only an allowlist of non-sensitive reads (never tokens, PIN-gated data or other
+    // members' details) and is wiped on sign-out; see the file's own comment.
+    files: ['src/lib/offlineCache.ts'],
+    rules: { 'no-restricted-imports': 'off' },
+  },
+  {
     files: ['app/**/*.tsx', 'src/**/*.tsx'],
     ignores: ['**/__tests__/**', '**/*.test.tsx'],
     rules: { 'local/no-raw-ui-text': 'error' },
@@ -107,7 +114,7 @@ module.exports = defineConfig([
     rules: { 'local/no-raw-color': 'error' },
   },
   {
-    files: ['**/__tests__/**', '**/*.test.ts', '**/*.test.tsx', '**/*.test.js'],
+    files: ['**/__tests__/**', '**/*.test.ts', '**/*.test.tsx', '**/*.test.js', 'jest.setup.js'],
     languageOptions: {
       globals: Object.fromEntries(
         ['describe', 'it', 'test', 'expect', 'jest', 'beforeEach', 'afterEach', 'beforeAll', 'afterAll'].map(
