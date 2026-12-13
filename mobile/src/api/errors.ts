@@ -63,6 +63,7 @@ const ERROR_REASONS = [
   'linking_changed',
   'fine_not_open',
   'waiver_pending',
+  'waiver_limit',
   'waiver_decided',
   'same_official',
   'expense_decided',

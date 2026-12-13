@@ -575,6 +575,9 @@ export const en = {
   'waiver.reject': 'Reject waiver',
   'waiver.rejected': 'Waiver rejected. The fine stays on the member’s account.',
   'waiver.reasonStepUp': 'Needed to change a member’s fines',
+  'waiver.earlier': 'Asked before and rejected ({count}):',
+  'waiver.earlierLine': '{date}: {reason}',
+  'waiver.limit': 'This fine has had 3 waiver requests. No more can be made.',
   'member.obligations': '{name}: what they owe',
 
   // Phase 2: governance tab

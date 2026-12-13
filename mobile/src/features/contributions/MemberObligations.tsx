@@ -72,7 +72,9 @@ function WaiverRequest({ deps, fine }: { deps: Deps; fine: Obligation }) {
       void queryClient.invalidateQueries({ queryKey: ['waivers'] });
       return;
     }
-    const text = writeFailure(result);
+    const text = writeFailure(result, (e) =>
+      e.code === 'state_conflict' && e.reason === 'waiver_limit' ? 'waiver.limit' : null,
+    );
     if (text !== null) setMessage({ text, ok: false });
   }
 
