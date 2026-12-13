@@ -111,6 +111,7 @@ def test_step_up_table():
         Action.MANAGE_MEMBERS: ("otp",),
         Action.CHANGE_ROLES: ("otp",),
         Action.EXPORT_DATA: ("otp", "pin"),
+        Action.REQUEST_STATEMENT: ("pin",),
         Action.PAYMENT_LINKING: ("otp",),
     }
 

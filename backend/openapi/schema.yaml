@@ -902,6 +902,41 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: chama_not_available, not_found
+  /api/v1/chama/documents/{document_id}:
+    get:
+      operationId: chama_document
+      description: 'One of your own documents: its status, and a short-lived download
+        link once ready.'
+      parameters:
+      - in: path
+        name: document_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - chama
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_found, chama_not_available
   /api/v1/chama/expenses:
     get:
       operationId: chama_expenses
@@ -3205,6 +3240,64 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: chama_not_available, not_found
+  /api/v1/chama/statements:
+    post:
+      operationId: chama_statement_request
+      description: Ask for your own statement as a PDF (fresh PIN, rate limited).
+        Rendered in the background.
+      tags:
+      - chama
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatementRequestRequest'
+        required: true
+      security:
+      - bearerSession: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: validation_error
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: step_up_required, pin_not_set
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: rate_limited
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: service_unavailable
   /api/v1/chama/waivers:
     get:
       operationId: chama_waivers
@@ -3402,6 +3495,37 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: rate_limited (per user per day)
+  /api/v1/documents/download:
+    get:
+      operationId: document_download
+      description: |-
+        The PDF behind a signed link (``?t=``). The link is the credential: no bearer token, valid
+        10 minutes, never logged (the request log records the path only).
+      parameters:
+      - in: query
+        name: t
+        schema:
+          type: string
+        description: The signed link token.
+        required: true
+      tags:
+      - documents
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: 'not_found: unknown or expired'
   /api/v1/invitations/{chama_id}/accept:
     post:
       operationId: invitation_accept
@@ -4222,6 +4346,58 @@ components:
       - channel
       - disbursed_on
       - reference
+    Document:
+      type: object
+      properties:
+        document_id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/DocumentKindEnum'
+        status:
+          $ref: '#/components/schemas/DocumentStatusEnum'
+        period_start:
+          type: string
+          format: date
+        period_end:
+          type: string
+          format: date
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          description: The PDF is deleted then (24 hours).
+        download_url:
+          type: string
+          nullable: true
+          description: 'When ready: a relative link valid for 10 minutes. It is the
+            credential; never log or share it.'
+      required:
+      - created_at
+      - document_id
+      - download_url
+      - expires_at
+      - kind
+      - period_end
+      - period_start
+      - status
+    DocumentKindEnum:
+      enum:
+      - statement
+      type: string
+      description: '* `statement` - Statement'
+    DocumentStatusEnum:
+      enum:
+      - pending
+      - ready
+      - failed
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `ready` - Ready
+        * `failed` - Failed
     Eligibility:
       type: object
       properties:
@@ -5913,6 +6089,16 @@ components:
             $ref: '#/components/schemas/PendingChange'
       required:
       - changes
+    PeriodEnum:
+      enum:
+      - this_year
+      - last_year
+      - custom
+      type: string
+      description: |-
+        * `this_year` - this_year
+        * `last_year` - last_year
+        * `custom` - custom
     PermissionsEnum:
       enum:
       - view_members
@@ -5927,6 +6113,7 @@ components:
       - waive_fine
       - record_expense
       - export_data
+      - request_statement
       - payment_linking
       - allocate_payment
       - apply_loan
@@ -5947,6 +6134,7 @@ components:
         * `waive_fine` - waive_fine
         * `record_expense` - record_expense
         * `export_data` - export_data
+        * `request_statement` - request_statement
         * `payment_linking` - payment_linking
         * `allocate_payment` - allocate_payment
         * `apply_loan` - apply_loan
@@ -6527,6 +6715,21 @@ components:
       - kind
       - memo
       - transaction_id
+    StatementRequestRequest:
+      type: object
+      properties:
+        period:
+          $ref: '#/components/schemas/PeriodEnum'
+        start:
+          type: string
+          format: date
+          description: Custom period only.
+        end:
+          type: string
+          format: date
+          description: Custom period only; not after today.
+      required:
+      - period
     Step:
       type: object
       properties:

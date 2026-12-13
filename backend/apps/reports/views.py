@@ -6,14 +6,18 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
+from django.http import HttpResponse
 from django.utils import timezone
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import serializers
-from rest_framework.exceptions import NotAuthenticated
+from rest_framework.exceptions import NotAuthenticated, NotFound, ValidationError
+from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.services import rate_limited
 from apps.contributions.services import (
     collection_summary,
     cycle_summary_for_member,
@@ -29,9 +33,21 @@ from apps.organizations.services import (
     current_membership_id,
     current_role,
 )
+from apps.reports.models import DocumentKind, DocumentStatus
 from apps.reports.shareout import MAX_PERIOD_DAYS
 from apps.reports.shareout import preview as shareout_preview
-from core.api_errors import ErrorSerializer
+from apps.reports.statements import (
+    PERIODS,
+    document_for,
+    downloadable,
+    pdf_bytes,
+    request_statement,
+    resolve_period,
+)
+from apps.reports.statements import today as statement_today
+from core.api_errors import ApiError, ErrorSerializer
+from core.ratelimit import Limit, RateLimitUnavailable, hit
+from core.tenancy import chama_context
 
 CYCLE_STATUSES = ("paid", "due", "overdue", "none")
 
@@ -202,3 +218,136 @@ class ShareoutPreviewView(APIView):
         data = query.validated_data
         result = shareout_preview(data["start"], data["end"], data["reserve_percent"])
         return Response(ShareoutPreviewSerializer(asdict(result)).data)
+
+
+# ---------------------------------------------------------------- statement PDFs (D-M4-08)
+
+
+class StatementRequestSerializer(serializers.Serializer[Any]):
+    period = serializers.ChoiceField(choices=PERIODS)
+    start = serializers.DateField(required=False, help_text="Custom period only.")
+    end = serializers.DateField(required=False, help_text="Custom period only; not after today.")
+
+
+class DocumentSerializer(serializers.Serializer[Any]):
+    document_id = serializers.UUIDField()
+    kind = serializers.ChoiceField(choices=DocumentKind.choices)
+    status = serializers.ChoiceField(choices=DocumentStatus.choices)
+    period_start = serializers.DateField()
+    period_end = serializers.DateField()
+    created_at = serializers.DateTimeField()
+    expires_at = serializers.DateTimeField(help_text="The PDF is deleted then (24 hours).")
+    download_url = serializers.CharField(
+        allow_null=True,
+        help_text="When ready: a relative link valid for 10 minutes. It is the credential; "
+        "never log or share it.",
+    )
+
+
+def _throttle_statement(member_id: uuid.UUID) -> None:
+    """Statements per member (``STATEMENT_LIMIT_PER_MEMBER``). Redis down: refuse (fail closed)."""
+    limit = Limit("statement-member", *settings.STATEMENT_LIMIT_PER_MEMBER)
+    try:
+        verdict = hit(limit, str(member_id))
+    except RateLimitUnavailable:
+        raise ApiError(
+            "service_unavailable",
+            "Statements are not available right now. Try again later.",
+            status_code=503,
+        ) from None
+    if not verdict.allowed:
+        raise rate_limited(verdict.retry_after)
+
+
+class StatementsView(APIView):
+    """Ask for your own statement as a PDF (fresh PIN, rate limited). Rendered in the background."""
+
+    def get_permissions(self) -> list[Any]:
+        return [RequiresAction.for_(Action.REQUEST_STATEMENT)()]
+
+    @extend_schema(
+        operation_id="chama_statement_request",
+        request=StatementRequestSerializer,
+        responses={
+            202: DocumentSerializer,
+            400: OpenApiResponse(ErrorSerializer, description="validation_error"),
+            401: OpenApiResponse(ErrorSerializer, description="not_authenticated"),
+            403: OpenApiResponse(ErrorSerializer, description="step_up_required, pin_not_set"),
+            404: OpenApiResponse(ErrorSerializer, description="chama_not_available"),
+            429: OpenApiResponse(ErrorSerializer, description="rate_limited"),
+            503: OpenApiResponse(ErrorSerializer, description="service_unavailable"),
+        },
+    )
+    def post(self, request: Request) -> Response:
+        member = current_membership_id(request)
+        chama_id = getattr(request.auth, "active_chama_id", None)
+        if member is None or chama_id is None:
+            raise NotAuthenticated()
+        body = StatementRequestSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        data = body.validated_data
+        period = resolve_period(
+            data["period"], data.get("start"), data.get("end"), statement_today()
+        )
+        if isinstance(period, dict):
+            raise ValidationError(period)
+        _throttle_statement(member)
+        doc = request_statement(chama_id, member, *period)
+        return Response(DocumentSerializer(asdict(doc)).data, status=202)
+
+
+class DocumentView(APIView):
+    """One of your own documents: its status, and a short-lived download link once ready."""
+
+    def get_permissions(self) -> list[Any]:
+        return [RequiresChama()]
+
+    @extend_schema(
+        operation_id="chama_document",
+        responses={
+            200: DocumentSerializer,
+            401: OpenApiResponse(ErrorSerializer, description="not_authenticated"),
+            404: OpenApiResponse(ErrorSerializer, description="not_found, chama_not_available"),
+        },
+    )
+    def get(self, request: Request, document_id: uuid.UUID) -> Response:
+        member = current_membership_id(request)
+        if member is None:
+            raise NotAuthenticated()
+        doc = document_for(member, document_id)
+        if doc is None:
+            raise NotFound()
+        return Response(DocumentSerializer(asdict(doc)).data)
+
+
+class DocumentDownloadView(APIView):
+    """The PDF behind a signed link (``?t=``). The link is the credential: no bearer token, valid
+    10 minutes, never logged (the request log records the path only)."""
+
+    authentication_classes = ()
+    permission_classes = (AllowAny,)
+
+    @extend_schema(
+        operation_id="document_download",
+        parameters=[
+            OpenApiParameter("t", str, required=True, description="The signed link token.")
+        ],
+        responses={
+            (200, "application/pdf"): OpenApiTypes.BINARY,
+            404: OpenApiResponse(ErrorSerializer, description="not_found: unknown or expired"),
+        },
+    )
+    def get(self, request: Request) -> HttpResponse:
+        target = downloadable(request.query_params.get("t", ""))
+        if target is None:
+            raise NotFound()
+        chama_id, document_id = target
+        with chama_context(chama_id):
+            content = pdf_bytes(document_id)
+        if content is None:
+            raise NotFound()
+        response = HttpResponse(content, content_type="application/pdf")
+        response["Content-Disposition"] = 'attachment; filename="chama-statement.pdf"'
+        response["Cache-Control"] = "no-store"
+        response["Referrer-Policy"] = "no-referrer"
+        return response

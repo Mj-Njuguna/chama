@@ -14,9 +14,9 @@ from rest_framework.views import APIView
 
 from apps.contributions.fines import approve_waiver, reject_waiver, request_waiver, waivers
 from apps.contributions.models import ObligationKind, ObligationStatus, WaiverStatus
+from apps.contributions.services import STATEMENT_ACCOUNTS, statement_entries
 from apps.contributions.summaries import collection_rows, current_cycle, obligations_for
-from apps.ledger.services import LedgerAccount, cash_balance, cash_transactions
-from apps.ledger.services import transactions_for_member as ledger_for_member
+from apps.ledger.services import cash_balance, cash_transactions
 from apps.organizations.services import (
     OFFICIALS,
     Action,
@@ -44,12 +44,6 @@ _MEMBER_PARAM = OpenApiParameter(
 )
 
 # Member-facing ledger accounts on a statement; savings are shown as positive credits.
-_STATEMENT_ACCOUNTS = {
-    LedgerAccount.MEMBER_SAVINGS: -1,
-    LedgerAccount.FINES_RECEIVABLE: 1,
-    LedgerAccount.LOANS_RECEIVABLE: 1,
-    LedgerAccount.INTEREST_RECEIVABLE: 1,
-}
 
 
 def _me(request: Request) -> uuid.UUID:
@@ -197,7 +191,7 @@ class StatementEntrySerializer(serializers.Serializer[Any]):
     kind = serializers.CharField()
     memo = serializers.CharField()
     created_at = serializers.DateTimeField()
-    account = serializers.ChoiceField(choices=[a.value for a in _STATEMENT_ACCOUNTS])
+    account = serializers.ChoiceField(choices=[a.value for a in STATEMENT_ACCOUNTS])
     amount_minor = serializers.IntegerField(
         help_text="Savings: positive adds to savings. Fines and loans: positive adds to what "
         "the member owes."
@@ -220,22 +214,7 @@ class StatementView(APIView):
     )
     def get(self, request: Request) -> Response:
         member = _target_member(request)
-        entries = []
-        for txn in ledger_for_member(member, limit=100):
-            for line in txn.lines:
-                sign = _STATEMENT_ACCOUNTS.get(LedgerAccount(line.ledger_account))
-                if sign is None or line.member_id != member:
-                    continue
-                entries.append(
-                    {
-                        "transaction_id": txn.transaction_id,
-                        "kind": txn.kind,
-                        "memo": txn.memo,
-                        "created_at": txn.created_at,
-                        "account": line.ledger_account,
-                        "amount_minor": sign * line.amount_minor,
-                    }
-                )
+        entries = [asdict(e) for e in statement_entries(member, limit=100)]
         return Response(StatementSerializer({"member_id": member, "entries": entries}).data)
 
 

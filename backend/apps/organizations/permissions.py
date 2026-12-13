@@ -36,6 +36,7 @@ class Action(StrEnum):
         "record_expense"  # record, approve or reject an expense (two different officials)
     )
     EXPORT_DATA = "export_data"
+    REQUEST_STATEMENT = "request_statement"  # one's own statement as a PDF (D-M4-08)
     PAYMENT_LINKING = "payment_linking"  # the chama's paybill/till and Daraja credentials
     ALLOCATE_PAYMENT = "allocate_payment"  # assign an unallocated M-Pesa payment to a member
     APPLY_LOAN = "apply_loan"  # apply for, change or cancel one's own loan
@@ -56,6 +57,7 @@ WRITE_ACTIONS = frozenset(
         Action.WAIVE_FINE,
         Action.RECORD_EXPENSE,
         Action.EXPORT_DATA,
+        Action.REQUEST_STATEMENT,
         Action.PAYMENT_LINKING,
         Action.ALLOCATE_PAYMENT,
         Action.APPLY_LOAN,
@@ -82,6 +84,7 @@ ROLE_ACTIONS: dict[Role, dict[Action, bool]] = {
         Action.WAIVE_FINE: ALLOW,
         Action.RECORD_EXPENSE: ALLOW,
         Action.EXPORT_DATA: ALLOW,
+        Action.REQUEST_STATEMENT: ALLOW,
         Action.PAYMENT_LINKING: ALLOW,
         Action.ALLOCATE_PAYMENT: ALLOW,
         Action.APPLY_LOAN: ALLOW,
@@ -102,6 +105,7 @@ ROLE_ACTIONS: dict[Role, dict[Action, bool]] = {
         Action.WAIVE_FINE: ALLOW,
         Action.RECORD_EXPENSE: ALLOW,
         Action.EXPORT_DATA: ALLOW,
+        Action.REQUEST_STATEMENT: ALLOW,
         Action.PAYMENT_LINKING: ALLOW,
         Action.ALLOCATE_PAYMENT: ALLOW,
         Action.APPLY_LOAN: ALLOW,
@@ -122,6 +126,7 @@ ROLE_ACTIONS: dict[Role, dict[Action, bool]] = {
         Action.WAIVE_FINE: ALLOW,
         Action.RECORD_EXPENSE: ALLOW,
         Action.EXPORT_DATA: DENY,
+        Action.REQUEST_STATEMENT: ALLOW,
         Action.PAYMENT_LINKING: DENY,
         Action.ALLOCATE_PAYMENT: ALLOW,
         Action.APPLY_LOAN: ALLOW,
@@ -142,6 +147,7 @@ ROLE_ACTIONS: dict[Role, dict[Action, bool]] = {
         Action.WAIVE_FINE: DENY,
         Action.RECORD_EXPENSE: DENY,
         Action.EXPORT_DATA: DENY,
+        Action.REQUEST_STATEMENT: ALLOW,
         Action.PAYMENT_LINKING: DENY,
         Action.ALLOCATE_PAYMENT: DENY,
         Action.APPLY_LOAN: ALLOW,
