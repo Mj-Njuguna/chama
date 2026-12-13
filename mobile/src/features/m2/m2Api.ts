@@ -22,6 +22,10 @@ export type ExpenseIn = M2Schemas['ExpenseInRequest'];
 export type ExpenseStatus = M2Schemas['DecisionStatusEnum'];
 export type ShareoutPreview = M2Schemas['ShareoutPreview'];
 export type ChamaDocument = M2Schemas['Document'];
+export type Constitution = M2Schemas['ConstitutionOut'];
+export type SecurityEvent = M2Schemas['SecurityEventOut'];
+export type Device = M2Schemas['DeviceOut'];
+export type PendingChange = M2Schemas['PendingChange'];
 export type DocumentPeriod = M2Schemas['StatementRequestRequest']['period'];
 export type FeedPage = M2Schemas['FeedPage'];
 export type FeedEvent = M2Schemas['FeedEvent'];
@@ -59,6 +63,10 @@ export type M2Api = {
   readonly requestStatement: (period: DocumentPeriod) => AuthedCall<ChamaDocument>;
   readonly requestAuditReport: (period: DocumentPeriod) => AuthedCall<ChamaDocument>;
   readonly document: (documentId: string) => AuthedCall<ChamaDocument>;
+  readonly constitution: AuthedCall<Constitution>;
+  readonly securityEvents: AuthedCall<{ events: SecurityEvent[] }>;
+  readonly devices: AuthedCall<{ devices: Device[] }>;
+  readonly pendingChanges: AuthedCall<{ changes: PendingChange[] }>;
   readonly feed: (cursor: string | null) => AuthedCall<FeedPage>;
   readonly membership: AuthedCall<MembershipPreferences>;
   readonly setScheduledStk: (optIn: boolean) => AuthedCall<MembershipPreferences>;
@@ -187,6 +195,12 @@ export function createM2Api(client: M2Client): M2Api {
           params: { path: { document_id: documentId } },
         }),
       ),
+    constitution: (token) =>
+      runCall(() => client.GET('/api/v1/chama/constitution', { headers: bearer(token) })),
+    securityEvents: (token) =>
+      runCall(() => client.GET('/api/v1/chama/security-events', { headers: bearer(token) })),
+    devices: (token) => runCall(() => client.GET('/api/v1/auth/devices', { headers: bearer(token) })),
+    pendingChanges: (token) => runCall(() => client.GET('/api/v1/chama/changes', { headers: bearer(token) })),
     feed: (cursor) => (token) =>
       runCall(() =>
         client.GET('/api/v1/chama/feed', {
