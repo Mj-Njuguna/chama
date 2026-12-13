@@ -458,7 +458,7 @@ export const en = {
   'details.rule.penalty': 'Late fine',
   'details.rule.noPenalty': 'None',
   'details.rule.loanMultiplier': 'Loan limit (times savings)',
-  'details.rule.interest': 'Loan interest',
+  'details.rule.interest': 'Loan interest (a month)',
   'details.rule.reducing': 'reducing balance',
   'details.rule.flat': 'flat',
   'details.rule.maxMonths': 'Longest loan (months)',

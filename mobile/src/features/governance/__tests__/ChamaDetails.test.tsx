@@ -98,7 +98,7 @@ describe('chama details (read-only)', () => {
     const lines = Object.fromEntries(ruleLines(rules));
     expect(lines['Contribution']).toMatch(/1,000.*every month/);
     expect(lines['Loan limit (times savings)']).toBe('3×');
-    expect(lines['Loan interest']).toBe('1.5% reducing balance');
+    expect(lines['Loan interest (a month)']).toBe('1.5% reducing balance');
     expect(lines['Kept back from lending']).toBe('10%');
     expect(lines['No loans while in arrears']).toBe('Yes');
     expect(lines['Grace before a fine']).toBe('3 days');
