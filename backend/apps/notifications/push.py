@@ -63,10 +63,11 @@ def send_push(
 ) -> int:
     """Send ``PushMessage(kind)`` to each ``(token_type, token)``; returns how many were accepted.
     No provider configured (production until one is verified) or outbound messages off: nothing
-    is sent. A failure for
+    is sent, except the account-security alert kinds (outbound.SECURITY_ALERT_PUSH_KINDS). A
+    failure for
     one token never stops the others or raises to the caller."""
     message = PushMessage(kind, data or {})
-    provider = push_provider()
+    provider = push_provider(kind)
     if provider is None:
         return 0
     accepted = 0
@@ -80,8 +81,8 @@ def send_push(
     return accepted
 
 
-def push_provider() -> PushProvider | None:
+def push_provider(kind: str | None = None) -> PushProvider | None:
     """The configured provider, or None: production configures none until one is verified, and
-    none is returned while outbound messages are off."""
-    provider: PushProvider | None = outbound_provider(settings.PUSH_PROVIDER)
+    none is returned while outbound messages are off unless ``kind`` is a security alert."""
+    provider: PushProvider | None = outbound_provider(settings.PUSH_PROVIDER, push_kind=kind)
     return provider
