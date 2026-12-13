@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { BiometricUnlockOutcome, OfflineUnlockOutcome, PinUnlockOutcome } from '../../auth/session';
+import type { BiometricUnlockOutcome, PinUnlockOutcome } from '../../auth/session';
 import { PIN_LENGTH } from '../../auth/StepUpPrompt';
 import { t } from '../../i18n';
 import { useCountdown } from '../../lib/useCountdown';
@@ -12,38 +12,33 @@ import { unlockErrorView } from './unlockMessages';
 
 type Mode = 'checking' | 'biometric' | 'pin' | 'offline';
 
-/** Biometric failures or cancels before switching to the PIN (online) or passcode (offline). */
+/** Biometric failures or cancels before switching to the PIN. */
 export const BIOMETRIC_TRIES = 3;
 type Notice = { readonly tone: 'error' | 'info' | 'offline'; readonly message: string };
 
 /**
- * S2 Unlock.
+ * S2 Unlock (D-M4-23..26). The phone's own PIN, pattern or screen lock is never offered.
  *
- * - Online: the server PIN (POST /auth/unlock). The app never checks the PIN itself. After a
- *   lockout, or when the server wants a code, it offers "Sign in with a code".
- * - Offline (a failed or timed-out request, never a server error): "You're offline" and the
- *   phone's screen lock as an offline-only unlock. Never offered while the server answers.
- *
- * - Opted in to biometrics: tried first (online or offline). After BIOMETRIC_TRIES failures or
- *   cancels, counted on the phone only, it falls back as above. A key that no longer reads
- *   (biometrics changed or removed) turns the setting off and says why.
+ * - Biometrics turned on: tried first, online or offline. After BIOMETRIC_TRIES failures or
+ *   cancels, counted on the phone only, it falls back to the PIN. A key that no longer reads
+ *   (fingerprints or faces changed or removed) says why and asks for the PIN; after the PIN the
+ *   app offers to turn biometrics on again.
+ * - The app's PIN, checked by the server (POST /auth/unlock); the app never checks it itself.
+ *   After a lockout, or when the server wants a code, it offers "Sign in with a code".
+ * - Offline (a failed or timed-out request, never a server error): the PIN needs a connection,
+ *   so "You're offline" with "Try again", plus biometrics when turned on.
  *
  * Never renders signed-in content. The PIN is never shown, stored or logged.
  */
 export function UnlockScreen({
-  backOnline,
   reachable,
   unlockWithPin,
-  unlockOffline,
   signInWithCode,
   biometricEnabled = async () => false,
   unlockWithBiometric = async () => ({ kind: 'invalidated' }),
 }: {
-  /** Locked because the server is reachable again after an offline passcode unlock. */
-  backOnline: boolean;
   reachable: () => Promise<boolean>;
   unlockWithPin: (pin: string) => Promise<PinUnlockOutcome>;
-  unlockOffline: () => Promise<OfflineUnlockOutcome>;
   signInWithCode: () => Promise<void>;
   biometricEnabled?: () => Promise<boolean>;
   unlockWithBiometric?: () => Promise<BiometricUnlockOutcome>;
@@ -51,9 +46,9 @@ export function UnlockScreen({
   const [mode, setMode] = useState<Mode>('checking');
   const [pin, setPin] = useState('');
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<Notice | null>(
-    backOnline ? { tone: 'info', message: t('unlock.backOnline') } : null,
-  );
+  const [notice, setNotice] = useState<Notice | null>(null);
+  /** Biometrics turned on and still valid: also offered on the offline screen. */
+  const [biometricOn, setBiometricOn] = useState(false);
   const [needsCode, setNeedsCode] = useState(false);
   const [lockedWait, setLockedWait] = useState(false);
   const wait = useCountdown();
@@ -69,6 +64,7 @@ export function UnlockScreen({
   async function start(): Promise<void> {
     if (await biometricEnabled()) {
       if (!live.current) return;
+      setBiometricOn(true);
       setMode('biometric');
       await tryBiometric();
       return;
@@ -82,6 +78,7 @@ export function UnlockScreen({
       const outcome = await unlockWithBiometric();
       if (!live.current) return;
       if (outcome.kind === 'invalidated') {
+        setBiometricOn(false);
         setMode('checking');
         await probe();
         setNotice({ tone: 'info', message: t('unlock.biometric.invalidated') });
@@ -152,22 +149,6 @@ export function UnlockScreen({
     if (next.length === PIN_LENGTH) void submit(next);
   }
 
-  async function openWithScreenLock(): Promise<void> {
-    setBusy(true);
-    try {
-      const outcome = await unlockOffline();
-      if (!live.current) return;
-      if (outcome.kind === 'online') {
-        setNotice({ tone: 'info', message: t('unlock.offline.nowOnline') });
-        setMode('pin');
-      } else if (outcome.kind === 'cancelled') {
-        setNotice({ tone: 'error', message: t('unlock.cancelled') });
-      }
-    } finally {
-      if (live.current) setBusy(false);
-    }
-  }
-
   if (mode === 'checking') return <Loading label={t('common.checking')} />;
 
   if (mode === 'biometric') {
@@ -200,20 +181,30 @@ export function UnlockScreen({
         centered
         footer={
           <>
+            {biometricOn ? (
+              <Button
+                label={t('unlock.biometric.button')}
+                icon="fingerprint"
+                busy={busy}
+                onPress={() => void tryBiometric()}
+                testID="unlock-offline-biometric"
+              />
+            ) : null}
             <Button
-              label={t('unlock.offline.useScreenLock')}
-              icon="lock-open"
-              busy={busy}
-              onPress={() => void openWithScreenLock()}
-              testID="unlock-use-screen-lock"
+              variant={biometricOn ? 'quiet' : 'primary'}
+              label={t('common.retry')}
+              disabled={busy}
+              onPress={check}
+              testID="unlock-offline-retry"
             />
-            <Button variant="quiet" label={t('common.retry')} onPress={check} />
           </>
         }
       >
         <HeroIcon name="cloud-off" />
         <Heading level="display">{t('unlock.offline.title')}</Heading>
-        <Text tone="secondary">{t('unlock.offline.explain')}</Text>
+        <Text tone="secondary">
+          {t(biometricOn ? 'unlock.offline.explainBiometric' : 'unlock.offline.explain')}
+        </Text>
         {notice !== null ? <Banner tone={notice.tone} message={notice.message} /> : null}
       </Screen>
     );

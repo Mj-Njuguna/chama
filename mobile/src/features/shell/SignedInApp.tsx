@@ -8,7 +8,7 @@ import type { RunWithStepUp } from '../../auth/StepUpProvider';
 import type { AuthedResult } from '../../auth/tokenManager';
 import { type MessageKey, t } from '../../i18n';
 import { borderWidth, colors, iconSize, radius, size, space } from '../../theme';
-import { AppHeader, Banner, Icon, type IconName, Text } from '../../ui';
+import { AppHeader, Icon, type IconName, Text } from '../../ui';
 import type { ChamaApi } from '../chamas/chamaApi';
 import { ChamaSwitcher } from '../chamas/ChamaSwitcher';
 import { CreateChamaScreen } from '../chamas/CreateChamaScreen';
@@ -88,7 +88,6 @@ export function SignedInApp({
   runWithStepUp,
   onLogout,
   setName,
-  offlineUnlocked = false,
 }: {
   api: ChamaApi;
   m2: M2Api;
@@ -98,10 +97,7 @@ export function SignedInApp({
   onLogout: (scope: 'this_device' | 'everywhere') => Promise<void>;
   /** PATCH /me with a new display name (the profile's "Change name"). */
   setName: (displayName: string) => Promise<AuthedResult<Me>>;
-  /** Opened offline with the phone's screen lock: say that sensitive actions need the PIN online. */
-  offlineUnlocked?: boolean;
 }) {
-  const offlineNotice = offlineUnlocked ? t('offlineUnlocked.notice') : undefined;
   const queryClient = useQueryClient();
   const biometric = useBiometricSetting();
   const me = useAuthedQuery(['me'], api.me, callAuthed);
@@ -144,14 +140,7 @@ export function SignedInApp({
   }
 
   if (me.data === undefined) {
-    return (
-      <NoData
-        loading={me.isPending}
-        error={me.error}
-        onRetry={() => void me.refetch()}
-        {...(offlineNotice === undefined ? {} : { notice: offlineNotice })}
-      />
-    );
+    return <NoData loading={me.isPending} error={me.error} onRetry={() => void me.refetch()} />;
   }
   const memberships = me.data.memberships.filter((m) => m.status === 'active');
   const pending = me.data.memberships.filter((m) => m.status === 'invited');
@@ -289,11 +278,6 @@ export function SignedInApp({
         onAvatarPress={openProfile}
         dot={pending.length > 0}
       />
-      {offlineNotice !== undefined ? (
-        <View style={styles.notice}>
-          <Banner tone="info" message={offlineNotice} testID="offline-unlocked-notice" />
-        </View>
-      ) : null}
       {me.error !== null ? (
         <View style={styles.notice}>
           <StaleNotice error={me.error} />

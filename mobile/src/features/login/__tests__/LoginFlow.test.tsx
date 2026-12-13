@@ -2,7 +2,6 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import type { ApiError } from '../../../api/errors';
-import type { LoginResult } from '../../../auth/session';
 import { LoginFlow } from '../LoginFlow';
 import type { ApiResult, LoginApi, LoginResponse, OtpRequested } from '../loginApi';
 
@@ -48,7 +47,7 @@ function fakeApi(over: Partial<LoginApi> = {}) {
 
 async function renderFlow(
   api: LoginApi,
-  completeLogin: (l: LoginResponse) => Promise<LoginResult> = async () => ({ kind: 'ok' }),
+  completeLogin: (l: LoginResponse) => Promise<void> = async () => undefined,
   extra: { devReadCode?: (phone: string) => Promise<string | null>; notice?: string } = {},
 ) {
   await render(
@@ -121,7 +120,7 @@ describe('S1 sign in: request, code, resend', () => {
 
   it('verifies the code and completes the login', async () => {
     const api = fakeApi();
-    const complete = jest.fn(async () => ({ kind: 'ok' }) as const);
+    const complete = jest.fn(async (_l: LoginResponse) => undefined);
     await renderFlow(api, complete);
     await enterPhone();
     await enterCode('312080');
@@ -137,27 +136,14 @@ describe('S1 sign in: request, code, resend', () => {
     expect(screen.getByTestId('code-input').props.value).toBe('');
   });
 
-  it('a cancelled "confirm it is you" prompt keeps the user on a retry screen', async () => {
-    const complete = jest
-      .fn<Promise<LoginResult>, [LoginResponse]>()
-      .mockResolvedValueOnce({ kind: 'cancelled' })
-      .mockResolvedValueOnce({ kind: 'ok' });
-    const api = fakeApi();
-    await renderFlow(api, complete);
+  it('never asks for the phone screen lock or a "confirm it is you" prompt (D-M4-23)', async () => {
+    const complete = jest.fn(async (_l: LoginResponse) => undefined);
+    await renderFlow(fakeApi(), complete);
     await enterPhone();
     await enterCode();
-    expect(screen.getByText('Please confirm it is you to finish signing in.')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: 'Confirm it is me' }));
-    expect(complete).toHaveBeenCalledTimes(2);
-    expect(api.verifyOtp).toHaveBeenCalledTimes(1); // the code is not re-used
-  });
-
-  it('no screen lock at login asks the user to set one', async () => {
-    await renderFlow(fakeApi(), async () => ({ kind: 'no_screen_lock' }));
-    await enterPhone();
-    await enterCode();
-    expect(screen.getByText('Set a screen lock to protect your chama records.')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Open settings' })).toBeOnTheScreen();
+    expect(complete).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/screen lock/i)).toBeNull();
+    expect(screen.queryByText(/confirm it is/i)).toBeNull();
   });
 
   it('shows why the user was signed out', async () => {
