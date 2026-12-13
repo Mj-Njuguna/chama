@@ -281,13 +281,31 @@ def test_receipt_without_member_lands_in_unallocated(client, world):
         assert account_balance(LedgerAccount.CASH_MPESA) == 5_000_00
 
 
+def test_cash_handed_to_an_official_lands_in_cash_on_hand_and_credits_the_member(client, world):
+    _fresh_pin(client, world["pair"], CHAIR_PHONE)
+    made = _receipt(client, world, channel="cash", reference="RB-0042")
+    assert made.status_code == 201, made.content
+    assert made.json()["channel"] == "cash"
+    with chama_context(world["chama_id"]):
+        from apps.ledger.services import account_balance, cash_balance, member_balance
+
+        assert account_balance(LedgerAccount.CASH_ON_HAND) == 5_000_00
+        assert cash_balance() == 5_000_00
+        assert member_balance(LedgerAccount.MEMBER_SAVINGS, world["member_id"]) == -5_000_00
+    # The same receipt-book number for cash again is a duplicate; the same text on a bank slip
+    # is a different document.
+    assert _receipt(client, world, channel="bank", reference="RB-0042").status_code == 201
+    again = _receipt(client, world, channel="cash", reference="RB-0042")
+    assert again.json()["error"]["reason"] == "duplicate_receipt"
+
+
 @pytest.mark.parametrize(
     ("override", "field"),
     [
         ({"amount_minor": 0}, "amount_minor"),
         ({"reference": "x"}, "reference"),
         ({"received_on": (TODAY + timedelta(days=2)).isoformat()}, "received_on"),
-        ({"channel": "cash"}, "channel"),
+        ({"channel": "cheque"}, "channel"),
     ],
 )
 def test_invalid_receipts_are_refused(client, world, override, field):

@@ -1810,7 +1810,7 @@ export interface components {
              *     * `bank` - Bank
              *     * `cash` - Cash
              */
-            paid_from: components["schemas"]["PaidFromEnum"];
+            paid_from: components["schemas"]["ReceiptChannelEnum"];
             amount_minor: number;
             /**
              * Format: date
@@ -1830,7 +1830,7 @@ export interface components {
             /** Format: uuid */
             expense_id: string;
             category: components["schemas"]["CategoryEnum"];
-            paid_from: components["schemas"]["PaidFromEnum"];
+            paid_from: components["schemas"]["ReceiptChannelEnum"];
             amount_minor: number;
             /** Format: date */
             spent_on: string;
@@ -2278,13 +2278,6 @@ export interface components {
             code: string;
             device: components["schemas"]["DeviceRequest"];
         };
-        /**
-         * @description * `mpesa` - Mpesa
-         *     * `bank` - Bank
-         *     * `cash` - Cash
-         * @enum {string}
-         */
-        PaidFromEnum: "mpesa" | "bank" | "cash";
         PatchedChangeRoleRequest: {
             role?: components["schemas"]["RoleEnum"];
         };
@@ -2536,11 +2529,12 @@ export interface components {
             member_id: string;
         };
         /**
-         * @description * `bank` - Bank
-         *     * `mpesa` - Mpesa
+         * @description * `mpesa` - Mpesa
+         *     * `bank` - Bank
+         *     * `cash` - Cash
          * @enum {string}
          */
-        ReceiptChannelEnum: "bank" | "mpesa";
+        ReceiptChannelEnum: "mpesa" | "bank" | "cash";
         ReceiptInRequest: {
             channel: components["schemas"]["ReceiptChannelEnum"];
             /** @description Bank slip number or M-Pesa code. */

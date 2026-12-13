@@ -55,8 +55,8 @@ def allocate(
 ) -> Allocation:
     """Split one payment for ``member_id``: fines, due loan installments, contributions (each
     oldest first), remainder to savings. ONE ledger transaction keyed ``alloc:{source_key}``.
-    ``debit_account`` is ``cash_mpesa``, ``cash_bank`` or ``unallocated``. Idempotent on
-    ``source_key`` (returns the first split)."""
+    ``debit_account`` is ``cash_mpesa``, ``cash_bank``, ``cash_on_hand`` or ``unallocated``.
+    Idempotent on ``source_key`` (returns the first split)."""
     return _allocate(
         chama_id,
         member_id=member_id,

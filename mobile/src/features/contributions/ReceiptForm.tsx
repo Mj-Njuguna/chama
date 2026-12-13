@@ -33,7 +33,7 @@ export function ReceiptForm({
   nowMs?: () => number;
 }) {
   const queryClient = useQueryClient();
-  const [channel, setChannel] = useState<'bank' | 'mpesa'>('bank');
+  const [channel, setChannel] = useState<'bank' | 'mpesa' | 'cash'>('bank');
   const [reference, setReference] = useState('');
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(() => nairobiToday(nowMs()));
@@ -89,12 +89,13 @@ export function ReceiptForm({
           options={[
             { key: 'bank', label: t('receipt.channel.bank') },
             { key: 'mpesa', label: t('receipt.channel.mpesa') },
+            { key: 'cash', label: t('receipt.channel.cash') },
           ]}
           value={channel}
           onChange={setChannel}
         />
         <TextField
-          label={t('receipt.reference')}
+          label={t(channel === 'cash' ? 'receipt.reference.cash' : 'receipt.reference')}
           value={reference}
           onChangeText={setReference}
           testID="receipt-reference"

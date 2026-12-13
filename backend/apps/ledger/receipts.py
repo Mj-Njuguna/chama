@@ -1,4 +1,5 @@
-"""Manual receipts: money an official records by hand (internal).
+"""Manual receipts: money an official records by hand (internal): a bank slip, an M-Pesa code,
+or cash handed to an official (its receipt-book number), posted to ``cash_on_hand``.
 
 The receipt row and its ledger posting commit together. A receipt for a member goes through
 the payment allocation in ``contributions`` (fines, due loan installments, contributions, then
@@ -37,6 +38,7 @@ RECEIPT_MAX_MINOR = 1_000_000_000
 _CASH = {
     ReceiptChannel.BANK: LedgerAccount.CASH_BANK,
     ReceiptChannel.MPESA: LedgerAccount.CASH_MPESA,
+    ReceiptChannel.CASH: LedgerAccount.CASH_ON_HAND,
 }
 
 
