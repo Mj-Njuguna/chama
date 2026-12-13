@@ -1,18 +1,25 @@
-"""Ledger HTTP API: manual receipts and their resolver (officials)."""
+"""Ledger HTTP API: manual receipts and their resolver, and expenses (officials)."""
 
 import uuid
 from dataclasses import asdict
 from typing import Any
 
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import serializers, status
-from rest_framework.exceptions import NotAuthenticated, NotFound
+from rest_framework.exceptions import NotAuthenticated, NotFound, ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.services import SessionIdentity
-from apps.ledger.models import ReceiptChannel
+from apps.ledger.expenses import (
+    EXPENSE_MAX_MINOR,
+    approve_expense,
+    expenses,
+    record_expense,
+    reject_expense,
+)
+from apps.ledger.models import ExpenseCategory, ExpenseSource, ExpenseStatus, ReceiptChannel
 from apps.ledger.receipts import (
     RECEIPT_MAX_MINOR,
     recent_receipts,
@@ -179,3 +186,149 @@ class AllocateReceiptView(APIView):
         except LookupError:
             raise NotFound() from None
         return Response(ReceiptOutSerializer(asdict(receipt)).data)
+
+
+# ---------------------------------------------------------------- expenses (W4.1)
+
+_EXPENSE_CONFLICT = OpenApiResponse(
+    ErrorSerializer,
+    description="state_conflict: needs_second_official, expense_decided, same_official",
+)
+
+
+def _official(request: Request) -> tuple[uuid.UUID, uuid.UUID]:
+    """(chama id, the caller's membership id), both from the verified session."""
+    session = _session(request)
+    official = current_membership_id(request)
+    if official is None or session.active_chama_id is None:
+        raise NotAuthenticated()
+    return session.active_chama_id, official
+
+
+class ExpenseInSerializer(serializers.Serializer[Any]):
+    category = serializers.ChoiceField(choices=ExpenseCategory.choices)
+    paid_from = serializers.ChoiceField(
+        choices=ExpenseSource.choices, help_text="Where the money left from."
+    )
+    amount_minor = serializers.IntegerField(min_value=1, max_value=EXPENSE_MAX_MINOR)
+    spent_on = serializers.DateField(help_text="When it was spent (Africa/Nairobi).")
+    note = serializers.CharField(
+        max_length=200,
+        required=False,
+        allow_blank=True,
+        default="",
+        help_text="Required for other.",
+    )
+
+
+class ExpenseOutSerializer(serializers.Serializer[Any]):
+    expense_id = serializers.UUIDField()
+    category = serializers.ChoiceField(choices=ExpenseCategory.choices)
+    paid_from = serializers.ChoiceField(choices=ExpenseSource.choices)
+    amount_minor = serializers.IntegerField()
+    spent_on = serializers.DateField()
+    note = serializers.CharField()
+    status = serializers.ChoiceField(choices=ExpenseStatus.choices)
+    recorded_by_member_id = serializers.UUIDField()
+    approved_by_member_id = serializers.UUIDField(allow_null=True)
+    rejected_by_member_id = serializers.UUIDField(allow_null=True)
+    created_at = serializers.DateTimeField()
+    decided_at = serializers.DateTimeField(allow_null=True)
+
+
+class ExpenseListSerializer(serializers.Serializer[Any]):
+    expenses = ExpenseOutSerializer(many=True)
+
+
+class ExpensesView(APIView):
+    """Expenses of the active chama. Officials list them; recording needs a fresh PIN and a
+    second official to approve."""
+
+    def get_permissions(self) -> list[Any]:
+        if self.request.method == "GET":
+            return [RequiresAction.for_(Action.VIEW_GROUP_TOTALS)()]
+        return [RequiresAction.for_(Action.RECORD_EXPENSE)()]
+
+    @extend_schema(
+        operation_id="chama_expenses",
+        parameters=[OpenApiParameter("status", str, enum=ExpenseStatus.values, required=False)],
+        responses={200: ExpenseListSerializer, 401: _UNAUTHORIZED, 403: _DENIED, 404: _NO_CHAMA},
+    )
+    def get(self, request: Request) -> Response:
+        wanted = request.query_params.get("status") or None
+        if wanted is not None and wanted not in ExpenseStatus.values:
+            raise ValidationError({"status": ["invalid"]})
+        rows = [asdict(e) for e in expenses(wanted)]
+        return Response(ExpenseListSerializer({"expenses": rows}).data)
+
+    @extend_schema(
+        operation_id="chama_expense_create",
+        request=ExpenseInSerializer,
+        responses={
+            201: ExpenseOutSerializer,
+            400: _INVALID,
+            401: _UNAUTHORIZED,
+            403: _DENIED,
+            404: _NO_CHAMA,
+            409: _EXPENSE_CONFLICT,
+        },
+    )
+    def post(self, request: Request) -> Response:
+        chama_id, recorder = _official(request)
+        body = ExpenseInSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        data = body.validated_data
+        expense = record_expense(
+            chama_id=chama_id,
+            recorded_by_member_id=recorder,
+            category=data["category"],
+            paid_from=data["paid_from"],
+            amount_minor=data["amount_minor"],
+            spent_on=data["spent_on"],
+            note=data.get("note", ""),
+        )
+        return Response(ExpenseOutSerializer(asdict(expense)).data, status=status.HTTP_201_CREATED)
+
+
+_DECISION_RESPONSES = {
+    200: ExpenseOutSerializer,
+    401: _UNAUTHORIZED,
+    403: _DENIED,
+    404: _NOT_FOUND,
+    409: _EXPENSE_CONFLICT,
+}
+
+
+class ExpenseApproveView(APIView):
+    """Approve a pending expense and post it (a different official than the recorder, fresh
+    PIN)."""
+
+    def get_permissions(self) -> list[Any]:
+        return [RequiresAction.for_(Action.RECORD_EXPENSE)()]
+
+    @extend_schema(
+        operation_id="chama_expense_approve", request=None, responses=_DECISION_RESPONSES
+    )
+    def post(self, request: Request, expense_id: uuid.UUID) -> Response:
+        chama_id, official = _official(request)
+        try:
+            expense = approve_expense(chama_id, expense_id, official)
+        except LookupError:
+            raise NotFound() from None
+        return Response(ExpenseOutSerializer(asdict(expense)).data)
+
+
+class ExpenseRejectView(APIView):
+    """Reject a pending expense (a different official than the recorder, fresh PIN). Final."""
+
+    def get_permissions(self) -> list[Any]:
+        return [RequiresAction.for_(Action.RECORD_EXPENSE)()]
+
+    @extend_schema(operation_id="chama_expense_reject", request=None, responses=_DECISION_RESPONSES)
+    def post(self, request: Request, expense_id: uuid.UUID) -> Response:
+        chama_id, official = _official(request)
+        try:
+            expense = reject_expense(chama_id, expense_id, official)
+        except LookupError:
+            raise NotFound() from None
+        return Response(ExpenseOutSerializer(asdict(expense)).data)

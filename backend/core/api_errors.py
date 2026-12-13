@@ -172,6 +172,9 @@ STATE_CONFLICTS: tuple[str, ...] = (
     "waiver_pending",
     "waiver_decided",
     "same_official",
+    # expenses (apps/ledger/expenses.py); also same_official
+    "expense_decided",
+    "needs_second_official",
     # loans: the state machine and maker-checker (apps/lending/transitions.py)
     "illegal_transition",
     "loan_changed",

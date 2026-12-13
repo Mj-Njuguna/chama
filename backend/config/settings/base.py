@@ -286,6 +286,8 @@ SPECTACULAR_SETTINGS = {
         "PaymentStateEnum": "apps.payments.views.PAYMENT_STATES",
         "MemberCycleStatusEnum": "apps.reports.views.CYCLE_STATUSES",
         "CycleStatusEnum": "apps.contributions.models.CycleStatus",
+        # Fine waivers and expenses share pending / approved / rejected.
+        "DecisionStatusEnum": "apps.ledger.models.ExpenseStatus",
     },
 }
 

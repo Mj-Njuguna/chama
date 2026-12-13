@@ -421,6 +421,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/chama/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Expenses of the active chama. Officials list them; recording needs a fresh PIN and a
+         *     second official to approve.
+         */
+        get: operations["chama_expenses"];
+        put?: never;
+        /**
+         * @description Expenses of the active chama. Officials list them; recording needs a fresh PIN and a
+         *     second official to approve.
+         */
+        post: operations["chama_expense_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chama/expenses/{expense_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Approve a pending expense and post it (a different official than the recorder, fresh
+         *     PIN).
+         */
+        post: operations["chama_expense_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chama/expenses/{expense_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Reject a pending expense (a different official than the recorder, fresh PIN). Final. */
+        post: operations["chama_expense_reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/chama/feed": {
         parameters: {
             query?: never;
@@ -1333,6 +1394,16 @@ export interface components {
             /** @description Money in (positive) or out (negative). */
             cash_minor: number;
         };
+        /**
+         * @description * `welfare_payout` - Welfare Payout
+         *     * `bank_charges` - Bank Charges
+         *     * `meeting_costs` - Meeting Costs
+         *     * `transport` - Transport
+         *     * `stationery` - Stationery
+         *     * `other` - Other
+         * @enum {string}
+         */
+        CategoryEnum: "welfare_payout" | "bank_charges" | "meeting_costs" | "transport" | "stationery" | "other";
         /** @description Values are null until the module that computes them is live. */
         ChamaHome: {
             role: components["schemas"]["RoleEnum"];
@@ -1479,6 +1550,13 @@ export interface components {
          * @enum {string}
          */
         CycleStatusEnum: "open" | "closed";
+        /**
+         * @description * `pending` - Pending
+         *     * `approved` - Approved
+         *     * `rejected` - Rejected
+         * @enum {string}
+         */
+        DecisionStatusEnum: "pending" | "approved" | "rejected";
         DefaultCase: {
             /** Format: uuid */
             default_id: string;
@@ -1649,6 +1727,8 @@ export interface components {
              *     * `waiver_pending` - waiver_pending
              *     * `waiver_decided` - waiver_decided
              *     * `same_official` - same_official
+             *     * `expense_decided` - expense_decided
+             *     * `needs_second_official` - needs_second_official
              *     * `illegal_transition` - illegal_transition
              *     * `loan_changed` - loan_changed
              *     * `not_borrower` - not_borrower
@@ -1702,6 +1782,8 @@ export interface components {
          *     * `waiver_pending` - waiver_pending
          *     * `waiver_decided` - waiver_decided
          *     * `same_official` - same_official
+         *     * `expense_decided` - expense_decided
+         *     * `needs_second_official` - needs_second_official
          *     * `illegal_transition` - illegal_transition
          *     * `loan_changed` - loan_changed
          *     * `not_borrower` - not_borrower
@@ -1718,7 +1800,53 @@ export interface components {
          *     * `policy_version_changed` - policy_version_changed
          * @enum {string}
          */
-        ErrorReasonEnum: "invalid_format" | "invalid_number" | "country_not_allowed" | "not_mobile" | "not_six_digits" | "repeated" | "sequence" | "phone_digits" | "duplicate_receipt" | "member_not_active" | "payments_not_linked" | "payment_already_allocated" | "receipt_already_allocated" | "linking_changed" | "fine_not_open" | "waiver_pending" | "waiver_decided" | "same_official" | "illegal_transition" | "loan_changed" | "not_borrower" | "borrower_cannot_approve" | "guarantor_cannot_approve" | "already_signed_other_step" | "not_step_holder" | "no_eligible_approver" | "not_eligible" | "pledge_not_open" | "code_not_for_this_pledge" | "insufficient_free_savings" | "recheck_failed" | "policy_version_changed";
+        ErrorReasonEnum: "invalid_format" | "invalid_number" | "country_not_allowed" | "not_mobile" | "not_six_digits" | "repeated" | "sequence" | "phone_digits" | "duplicate_receipt" | "member_not_active" | "payments_not_linked" | "payment_already_allocated" | "receipt_already_allocated" | "linking_changed" | "fine_not_open" | "waiver_pending" | "waiver_decided" | "same_official" | "expense_decided" | "needs_second_official" | "illegal_transition" | "loan_changed" | "not_borrower" | "borrower_cannot_approve" | "guarantor_cannot_approve" | "already_signed_other_step" | "not_step_holder" | "no_eligible_approver" | "not_eligible" | "pledge_not_open" | "code_not_for_this_pledge" | "insufficient_free_savings" | "recheck_failed" | "policy_version_changed";
+        ExpenseInRequest: {
+            category: components["schemas"]["CategoryEnum"];
+            /**
+             * @description Where the money left from.
+             *
+             *     * `mpesa` - Mpesa
+             *     * `bank` - Bank
+             *     * `cash` - Cash
+             */
+            paid_from: components["schemas"]["PaidFromEnum"];
+            amount_minor: number;
+            /**
+             * Format: date
+             * @description When it was spent (Africa/Nairobi).
+             */
+            spent_on: string;
+            /**
+             * @description Required for other.
+             * @default
+             */
+            note: string;
+        };
+        ExpenseList: {
+            expenses: components["schemas"]["ExpenseOut"][];
+        };
+        ExpenseOut: {
+            /** Format: uuid */
+            expense_id: string;
+            category: components["schemas"]["CategoryEnum"];
+            paid_from: components["schemas"]["PaidFromEnum"];
+            amount_minor: number;
+            /** Format: date */
+            spent_on: string;
+            note: string;
+            status: components["schemas"]["DecisionStatusEnum"];
+            /** Format: uuid */
+            recorded_by_member_id: string;
+            /** Format: uuid */
+            approved_by_member_id: string | null;
+            /** Format: uuid */
+            rejected_by_member_id: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            decided_at: string | null;
+        };
         FeedEvent: {
             /** Format: uuid */
             event_id: string;
@@ -2150,6 +2278,13 @@ export interface components {
             code: string;
             device: components["schemas"]["DeviceRequest"];
         };
+        /**
+         * @description * `mpesa` - Mpesa
+         *     * `bank` - Bank
+         *     * `cash` - Cash
+         * @enum {string}
+         */
+        PaidFromEnum: "mpesa" | "bank" | "cash";
         PatchedChangeRoleRequest: {
             role?: components["schemas"]["RoleEnum"];
         };
@@ -2309,6 +2444,7 @@ export interface components {
          *     * `edit_constitution` - edit_constitution
          *     * `record_receipt` - record_receipt
          *     * `waive_fine` - waive_fine
+         *     * `record_expense` - record_expense
          *     * `export_data` - export_data
          *     * `payment_linking` - payment_linking
          *     * `allocate_payment` - allocate_payment
@@ -2318,7 +2454,7 @@ export interface components {
          *     * `freeze_chama` - freeze_chama
          * @enum {string}
          */
-        PermissionsEnum: "view_members" | "view_constitution" | "view_group_totals" | "view_security_events" | "view_invitations" | "manage_members" | "change_roles" | "edit_constitution" | "record_receipt" | "waive_fine" | "export_data" | "payment_linking" | "allocate_payment" | "apply_loan" | "sign_loan" | "review_chama_changes" | "freeze_chama";
+        PermissionsEnum: "view_members" | "view_constitution" | "view_group_totals" | "view_security_events" | "view_invitations" | "manage_members" | "change_roles" | "edit_constitution" | "record_receipt" | "waive_fine" | "record_expense" | "export_data" | "payment_linking" | "allocate_payment" | "apply_loan" | "sign_loan" | "review_chama_changes" | "freeze_chama";
         PinChangeRequest: {
             current_pin: string;
             new_pin: string;
@@ -2667,7 +2803,7 @@ export interface components {
             /** Format: uuid */
             member_id: string;
             reason: string;
-            status: components["schemas"]["WaiverStatusEnum"];
+            status: components["schemas"]["DecisionStatusEnum"];
             /** Format: uuid */
             requested_by_member_id: string;
             /** Format: uuid */
@@ -2687,13 +2823,6 @@ export interface components {
         WaiverRequestRequest: {
             reason: string;
         };
-        /**
-         * @description * `pending` - Pending
-         *     * `approved` - Approved
-         *     * `rejected` - Rejected
-         * @enum {string}
-         */
-        WaiverStatusEnum: "pending" | "approved" | "rejected";
     };
     responses: never;
     parameters: never;
@@ -3861,6 +3990,236 @@ export interface operations {
             };
             /** @description chama_not_available, not_found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_expenses: {
+        parameters: {
+            query?: {
+                status?: "approved" | "pending" | "rejected";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseList"];
+                };
+            };
+            /** @description not_authenticated, invalid_token, token_expired, session_revoked, session_expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description permission_denied, step_up_required, pin_not_set, chama_frozen, cooling_off */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_expense_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpenseInRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseOut"];
+                };
+            };
+            /** @description validation_error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_authenticated, invalid_token, token_expired, session_revoked, session_expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description permission_denied, step_up_required, pin_not_set, chama_frozen, cooling_off */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description state_conflict: needs_second_official, expense_decided, same_official */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_expense_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expense_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseOut"];
+                };
+            };
+            /** @description not_authenticated, invalid_token, token_expired, session_revoked, session_expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description permission_denied, step_up_required, pin_not_set, chama_frozen, cooling_off */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found, chama_not_available */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description state_conflict: needs_second_official, expense_decided, same_official */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_expense_reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expense_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseOut"];
+                };
+            };
+            /** @description not_authenticated, invalid_token, token_expired, session_revoked, session_expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description permission_denied, step_up_required, pin_not_set, chama_frozen, cooling_off */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found, chama_not_available */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description state_conflict: needs_second_official, expense_decided, same_official */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

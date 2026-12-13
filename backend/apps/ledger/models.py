@@ -24,6 +24,7 @@ class LedgerAccount(models.TextChoices):
 
     CASH_MPESA = "cash_mpesa"  # asset: the chama's own M-Pesa paybill or till
     CASH_BANK = "cash_bank"  # asset: the chama's own bank account
+    CASH_ON_HAND = "cash_on_hand"  # asset: cash an official holds for the chama (expenses, D-M4-03)
     UNALLOCATED = "unallocated"  # liability: received, not yet linked to a member
     MEMBER_SAVINGS = "member_savings"  # liability: what the chama owes each member (per member)
     FINES_RECEIVABLE = "fines_receivable"  # asset: fines a member owes (per member)
@@ -42,7 +43,7 @@ PER_MEMBER_ACCOUNTS = (
     LedgerAccount.LOANS_RECEIVABLE,
     LedgerAccount.INTEREST_RECEIVABLE,
 )
-CASH_ACCOUNTS = (LedgerAccount.CASH_MPESA, LedgerAccount.CASH_BANK)
+CASH_ACCOUNTS = (LedgerAccount.CASH_MPESA, LedgerAccount.CASH_BANK, LedgerAccount.CASH_ON_HAND)
 
 
 class TransactionKind(models.TextChoices):
@@ -190,6 +191,120 @@ class ReceiptAllocation(models.Model):
         ]
         indexes: ClassVar = [
             models.Index(fields=["chama", "member_id"], name="ledger_ralloc_member_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return str(self.id)
+
+
+class ExpenseCategory(models.TextChoices):
+    """Fixed list (D-M4-03). ``other`` needs a note."""
+
+    WELFARE_PAYOUT = "welfare_payout"
+    BANK_CHARGES = "bank_charges"
+    MEETING_COSTS = "meeting_costs"
+    TRANSPORT = "transport"
+    STATIONERY = "stationery"
+    OTHER = "other"
+
+
+class ExpenseSource(models.TextChoices):
+    """Where the money left from: the chama's own account, or cash an official held."""
+
+    MPESA = "mpesa"
+    BANK = "bank"
+    CASH = "cash"
+
+
+class ExpenseStatus(models.TextChoices):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"  # final
+
+
+class Expense(models.Model):
+    """Money the chama spent, recorded by one official and approved by a DIFFERENT one (W4.1,
+    D-M4-03). A record only: the money moved outside the platform. Nothing is posted until the
+    approval, which posts ``expense:<id>`` (Dr expenses / Cr the source cash account) in the same
+    transaction. The decision columns are the only ones ever updated; rows are never deleted."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    chama = models.ForeignKey("organizations.Chama", on_delete=models.PROTECT, related_name="+")
+    category = models.CharField(max_length=16, choices=ExpenseCategory.choices)
+    paid_from = models.CharField(max_length=8, choices=ExpenseSource.choices)
+    amount_minor = models.BigIntegerField()
+    spent_on = models.DateField()  # Africa/Nairobi date
+    note = models.CharField(max_length=200, blank=True, default="")
+    recorded_by_member_id = models.UUIDField()
+    approved_by_member_id = models.UUIDField(null=True, blank=True)
+    rejected_by_member_id = models.UUIDField(null=True, blank=True)
+    status = models.CharField(
+        max_length=8, choices=ExpenseStatus.choices, default=ExpenseStatus.PENDING
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints: ClassVar = [
+            models.CheckConstraint(
+                condition=models.Q(category__in=ExpenseCategory.values),
+                name="ledger_expense_category_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(paid_from__in=ExpenseSource.values),
+                name="ledger_expense_paid_from_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=ExpenseStatus.values),
+                name="ledger_expense_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(amount_minor__gt=0), name="ledger_expense_amount_positive"
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(category=ExpenseCategory.OTHER) | ~models.Q(note=""),
+                name="ledger_expense_other_note",
+            ),
+            # Maker-checker: the recorder never approves or rejects their own expense.
+            models.CheckConstraint(
+                condition=models.Q(approved_by_member_id__isnull=True)
+                | ~models.Q(approved_by_member_id=models.F("recorded_by_member_id")),
+                name="ledger_expense_two_people",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(rejected_by_member_id__isnull=True)
+                | ~models.Q(rejected_by_member_id=models.F("recorded_by_member_id")),
+                name="ledger_expense_two_people_reject",
+            ),
+            # Each status carries exactly its decider and decision time.
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        status="pending",
+                        approved_by_member_id__isnull=True,
+                        rejected_by_member_id__isnull=True,
+                        decided_at__isnull=True,
+                    )
+                    | models.Q(
+                        status="approved",
+                        approved_by_member_id__isnull=False,
+                        rejected_by_member_id__isnull=True,
+                        decided_at__isnull=False,
+                    )
+                    | models.Q(
+                        status="rejected",
+                        rejected_by_member_id__isnull=False,
+                        approved_by_member_id__isnull=True,
+                        decided_at__isnull=False,
+                    )
+                ),
+                name="ledger_expense_decider",
+            ),
+        ]
+        indexes: ClassVar = [
+            models.Index(
+                fields=["chama", "status", "created_at"], name="ledger_expense_status_idx"
+            ),
         ]
 
     def __str__(self) -> str:

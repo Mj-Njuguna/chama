@@ -902,6 +902,205 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: chama_not_available, not_found
+  /api/v1/chama/expenses:
+    get:
+      operationId: chama_expenses
+      description: |-
+        Expenses of the active chama. Officials list them; recording needs a fresh PIN and a
+        second official to approve.
+      parameters:
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - approved
+          - pending
+          - rejected
+      tags:
+      - chama
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseList'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated, invalid_token, token_expired, session_revoked,
+            session_expired
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: permission_denied, step_up_required, pin_not_set, chama_frozen,
+            cooling_off
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available
+    post:
+      operationId: chama_expense_create
+      description: |-
+        Expenses of the active chama. Officials list them; recording needs a fresh PIN and a
+        second official to approve.
+      tags:
+      - chama
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExpenseInRequest'
+        required: true
+      security:
+      - bearerSession: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseOut'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: validation_error
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated, invalid_token, token_expired, session_revoked,
+            session_expired
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: permission_denied, step_up_required, pin_not_set, chama_frozen,
+            cooling_off
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: 'state_conflict: needs_second_official, expense_decided, same_official'
+  /api/v1/chama/expenses/{expense_id}/approve:
+    post:
+      operationId: chama_expense_approve
+      description: |-
+        Approve a pending expense and post it (a different official than the recorder, fresh
+        PIN).
+      parameters:
+      - in: path
+        name: expense_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - chama
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseOut'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated, invalid_token, token_expired, session_revoked,
+            session_expired
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: permission_denied, step_up_required, pin_not_set, chama_frozen,
+            cooling_off
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_found, chama_not_available
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: 'state_conflict: needs_second_official, expense_decided, same_official'
+  /api/v1/chama/expenses/{expense_id}/reject:
+    post:
+      operationId: chama_expense_reject
+      description: Reject a pending expense (a different official than the recorder,
+        fresh PIN). Final.
+      parameters:
+      - in: path
+        name: expense_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - chama
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseOut'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated, invalid_token, token_expired, session_revoked,
+            session_expired
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: permission_denied, step_up_required, pin_not_set, chama_frozen,
+            cooling_off
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_found, chama_not_available
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: 'state_conflict: needs_second_official, expense_decided, same_official'
   /api/v1/chama/feed:
     get:
       operationId: chama_feed
@@ -3473,6 +3672,22 @@ components:
       - member_id
       - memo
       - transaction_id
+    CategoryEnum:
+      enum:
+      - welfare_payout
+      - bank_charges
+      - meeting_costs
+      - transport
+      - stationery
+      - other
+      type: string
+      description: |-
+        * `welfare_payout` - Welfare Payout
+        * `bank_charges` - Bank Charges
+        * `meeting_costs` - Meeting Costs
+        * `transport` - Transport
+        * `stationery` - Stationery
+        * `other` - Other
     ChamaHome:
       type: object
       description: Values are null until the module that computes them is live.
@@ -3795,6 +4010,16 @@ components:
       description: |-
         * `open` - open
         * `closed` - closed
+    DecisionStatusEnum:
+      enum:
+      - pending
+      - approved
+      - rejected
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `approved` - Approved
+        * `rejected` - Rejected
     DefaultCase:
       type: object
       properties:
@@ -4114,6 +4339,8 @@ components:
             * `waiver_pending` - waiver_pending
             * `waiver_decided` - waiver_decided
             * `same_official` - same_official
+            * `expense_decided` - expense_decided
+            * `needs_second_official` - needs_second_official
             * `illegal_transition` - illegal_transition
             * `loan_changed` - loan_changed
             * `not_borrower` - not_borrower
@@ -4177,6 +4404,8 @@ components:
       - waiver_pending
       - waiver_decided
       - same_official
+      - expense_decided
+      - needs_second_official
       - illegal_transition
       - loan_changed
       - not_borrower
@@ -4211,6 +4440,8 @@ components:
         * `waiver_pending` - waiver_pending
         * `waiver_decided` - waiver_decided
         * `same_official` - same_official
+        * `expense_decided` - expense_decided
+        * `needs_second_official` - needs_second_official
         * `illegal_transition` - illegal_transition
         * `loan_changed` - loan_changed
         * `not_borrower` - not_borrower
@@ -4225,6 +4456,97 @@ components:
         * `insufficient_free_savings` - insufficient_free_savings
         * `recheck_failed` - recheck_failed
         * `policy_version_changed` - policy_version_changed
+    ExpenseInRequest:
+      type: object
+      properties:
+        category:
+          $ref: '#/components/schemas/CategoryEnum'
+        paid_from:
+          allOf:
+          - $ref: '#/components/schemas/PaidFromEnum'
+          description: |-
+            Where the money left from.
+
+            * `mpesa` - Mpesa
+            * `bank` - Bank
+            * `cash` - Cash
+        amount_minor:
+          type: integer
+          maximum: 1000000000
+          minimum: 1
+        spent_on:
+          type: string
+          format: date
+          description: When it was spent (Africa/Nairobi).
+        note:
+          type: string
+          default: ''
+          description: Required for other.
+          maxLength: 200
+      required:
+      - amount_minor
+      - category
+      - paid_from
+      - spent_on
+    ExpenseList:
+      type: object
+      properties:
+        expenses:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExpenseOut'
+      required:
+      - expenses
+    ExpenseOut:
+      type: object
+      properties:
+        expense_id:
+          type: string
+          format: uuid
+        category:
+          $ref: '#/components/schemas/CategoryEnum'
+        paid_from:
+          $ref: '#/components/schemas/PaidFromEnum'
+        amount_minor:
+          type: integer
+        spent_on:
+          type: string
+          format: date
+        note:
+          type: string
+        status:
+          $ref: '#/components/schemas/DecisionStatusEnum'
+        recorded_by_member_id:
+          type: string
+          format: uuid
+        approved_by_member_id:
+          type: string
+          format: uuid
+          nullable: true
+        rejected_by_member_id:
+          type: string
+          format: uuid
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        decided_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - amount_minor
+      - approved_by_member_id
+      - category
+      - created_at
+      - decided_at
+      - expense_id
+      - note
+      - paid_from
+      - recorded_by_member_id
+      - rejected_by_member_id
+      - spent_on
+      - status
     FeedEvent:
       type: object
       properties:
@@ -5257,6 +5579,16 @@ components:
       - challenge_id
       - code
       - device
+    PaidFromEnum:
+      enum:
+      - mpesa
+      - bank
+      - cash
+      type: string
+      description: |-
+        * `mpesa` - Mpesa
+        * `bank` - Bank
+        * `cash` - Cash
     PatchedChangeRoleRequest:
       type: object
       properties:
@@ -5540,6 +5872,7 @@ components:
       - edit_constitution
       - record_receipt
       - waive_fine
+      - record_expense
       - export_data
       - payment_linking
       - allocate_payment
@@ -5559,6 +5892,7 @@ components:
         * `edit_constitution` - edit_constitution
         * `record_receipt` - record_receipt
         * `waive_fine` - waive_fine
+        * `record_expense` - record_expense
         * `export_data` - export_data
         * `payment_linking` - payment_linking
         * `allocate_payment` - allocate_payment
@@ -6308,7 +6642,7 @@ components:
         reason:
           type: string
         status:
-          $ref: '#/components/schemas/WaiverStatusEnum'
+          $ref: '#/components/schemas/DecisionStatusEnum'
         requested_by_member_id:
           type: string
           format: uuid
@@ -6360,16 +6694,6 @@ components:
           maxLength: 200
       required:
       - reason
-    WaiverStatusEnum:
-      enum:
-      - pending
-      - approved
-      - rejected
-      type: string
-      description: |-
-        * `pending` - Pending
-        * `approved` - Approved
-        * `rejected` - Rejected
   securitySchemes:
     bearerSession:
       type: http
