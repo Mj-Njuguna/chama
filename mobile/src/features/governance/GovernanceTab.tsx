@@ -19,6 +19,7 @@ import { type Deps, writeFailure } from '../m2/deps';
 import type { FeedEvent, Waiver } from '../m2/m2Api';
 import { QueryBlock } from '../m2/QueryBlock';
 import { useAuthedQuery } from '../shell/useAuthedQuery';
+import { ChamaDetailsCard } from './ChamaDetails';
 import { PaymentLinkingScreen } from './PaymentLinkingScreen';
 
 const FEED_KINDS: Record<string, MessageKey> = {
@@ -58,6 +59,7 @@ export function GovernanceTab({ deps }: { deps: Deps }) {
         </>
       ) : null}
       <DocumentsCard deps={deps} />
+      <ChamaDetailsCard deps={deps} />
       <Settings deps={deps} />
       <Feed deps={deps} />
     </ScrollView>
