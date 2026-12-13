@@ -5,9 +5,17 @@ import os
 from django.core.exceptions import ImproperlyConfigured
 
 from config.settings.base import *  # noqa: F403
-from config.settings.base import ALLOWED_HOSTS, SECRET_KEY, SILENCED_SYSTEM_CHECKS
+from config.settings.base import (
+    ALLOWED_COUNTRY_CODES,
+    ALLOWED_HOSTS,
+    OTP_SENDERS,
+    SECRET_KEY,
+    SILENCED_SYSTEM_CHECKS,
+    STAGING_OTP_SENDER,
+)
 from core.env import env_bool, env_int
 from core.keys import parse_key_ring
+from core.staging import parse_staging_sign_in
 
 DEBUG = False
 
@@ -37,6 +45,21 @@ for _ring in (
 # Non-OTP outbound messages stay off unless explicitly enabled: there is no STOP opt-out
 # handling yet (D-M4-16). Stated here so a base default change cannot turn them on.
 OUTBOUND_MESSAGES_ENABLED = env_bool("OUTBOUND_MESSAGES_ENABLED", False)
+
+# A deployment is production unless it says otherwise (PRODUCTION=false on a staging server).
+IS_PRODUCTION = env_bool("PRODUCTION", True)
+# Staging-only test sign-in (core.staging): fixed code for up to 10 allowlisted numbers, fake data
+# only. Refused with PRODUCTION set, with an empty allowlist or a code that is not six digits.
+STAGING_TEST_SIGN_IN = env_bool("STAGING_TEST_SIGN_IN", False)
+if STAGING_TEST_SIGN_IN:
+    STAGING_TEST_NUMBERS, STAGING_TEST_CODE = parse_staging_sign_in(
+        production=IS_PRODUCTION,
+        numbers=os.environ.get("STAGING_TEST_NUMBERS", ""),
+        code=os.environ.get("STAGING_TEST_CODE", ""),
+        countries=ALLOWED_COUNTRY_CODES,
+    )
+    # The test numbers' "delivery": nothing is sent; any other number gets no code from it.
+    OTP_SENDERS = {**OTP_SENDERS, "whatsapp": STAGING_OTP_SENDER}
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_SSL_REDIRECT = env_bool("DJANGO_SECURE_SSL_REDIRECT", True)
