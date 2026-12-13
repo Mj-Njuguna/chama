@@ -13,6 +13,7 @@ import { space } from '../../theme';
 import { isOfficial, type Member } from '../chamas/chamaApi';
 import { LineItem } from '../contributions/rows';
 import { ExpensesCard } from '../expenses/Expenses';
+import { ShareoutPreviewScreen } from '../shareout/ShareoutPreviewScreen';
 import { type Deps, writeFailure } from '../m2/deps';
 import type { FeedEvent, Waiver } from '../m2/m2Api';
 import { QueryBlock } from '../m2/QueryBlock';
@@ -32,10 +33,23 @@ const FEED_KINDS: Record<string, MessageKey> = {
 export function GovernanceTab({ deps }: { deps: Deps }) {
   const official = isOfficial(deps.role);
   const [linkingOpen, setLinkingOpen] = useState(false);
+  const [shareoutOpen, setShareoutOpen] = useState(false);
   return (
     <ScrollView contentContainerStyle={styles.content} testID="governance-tab">
       {official ? <PendingWaivers deps={deps} /> : null}
       {official ? <ExpensesCard deps={deps} /> : null}
+      {official ? (
+        <>
+          <Button label={t('shareout.open')} onPress={() => setShareoutOpen(true)} />
+          {shareoutOpen ? (
+            <ShareoutPreviewScreen
+              deps={deps}
+              visible={shareoutOpen}
+              onClose={() => setShareoutOpen(false)}
+            />
+          ) : null}
+        </>
+      ) : null}
       {deps.role === 'chair' ? (
         <>
           <Button label={t('linking.open')} onPress={() => setLinkingOpen(true)} />
