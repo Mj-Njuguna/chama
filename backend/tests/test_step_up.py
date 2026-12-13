@@ -112,6 +112,7 @@ def test_step_up_table():
         Action.CHANGE_ROLES: ("otp",),
         Action.EXPORT_DATA: ("otp", "pin"),
         Action.REQUEST_STATEMENT: ("pin",),
+        Action.REQUEST_AUDIT_REPORT: ("pin",),
         Action.PAYMENT_LINKING: ("otp",),
     }
 

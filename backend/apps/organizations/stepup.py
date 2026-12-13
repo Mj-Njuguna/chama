@@ -20,6 +20,7 @@ manage_members         otp           OTP fresh for 5 min
 change_roles           otp
 export_data            otp, pin
 request_statement      pin           one's own statement PDF; rate limited
+request_audit_report   pin           officials; rate limited
 payment_linking        otp           + cooling-off, alerts, freeze
 =====================  ============  ==========================================
 
@@ -72,6 +73,7 @@ STEP_UP: dict[Action, tuple[str, ...]] = {
     Action.CHANGE_ROLES: ("otp",),
     Action.EXPORT_DATA: ("otp", "pin"),
     Action.REQUEST_STATEMENT: ("pin",),
+    Action.REQUEST_AUDIT_REPORT: ("pin",),
     Action.PAYMENT_LINKING: ("otp",),
 }
 

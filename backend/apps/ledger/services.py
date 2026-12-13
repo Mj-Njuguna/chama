@@ -20,11 +20,12 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from django.db import IntegrityError, transaction
-from django.db.models import Sum
+from django.db.models import Q, Sum
 
 from apps.ledger.models import (
     CASH_ACCOUNTS,
     PER_MEMBER_ACCOUNTS,
+    Expense,
     LedgerAccount,
     LedgerEntry,
     LedgerTransaction,
@@ -32,7 +33,9 @@ from apps.ledger.models import (
 )
 
 __all__ = [
+    "CASH_ACCOUNTS",
     "CashTransaction",
+    "ExpenseRecord",
     "LedgerAccount",
     "Line",
     "MemberMovement",
@@ -44,6 +47,7 @@ __all__ = [
     "balances_by_member",
     "cash_balance",
     "cash_transactions",
+    "expenses_between",
     "member_balance",
     "member_movements",
     "post",
@@ -257,14 +261,17 @@ class CashTransaction:
     cash_minor: int  # money in (positive) or out (negative) of the chama's own accounts
 
 
-def cash_transactions(limit: int = 100) -> list[CashTransaction]:
-    """The chama's cashbook: transactions that moved its cash accounts, newest first."""
-    totals = (
-        LedgerEntry.objects.filter(ledger_account__in=CASH_ACCOUNTS)
-        .values("transaction_id")
-        .annotate(cash=Sum("amount_minor"))
-        .order_by()
-    )
+def cash_transactions(
+    limit: int = 100, *, since: datetime | None = None, before: datetime | None = None
+) -> list[CashTransaction]:
+    """The chama's cashbook: transactions that moved its cash accounts, newest first.
+    ``since`` / ``before``: only those posted in ``[since, before)``."""
+    entries = LedgerEntry.objects.filter(ledger_account__in=CASH_ACCOUNTS)
+    if since is not None:
+        entries = entries.filter(created_at__gte=since)
+    if before is not None:
+        entries = entries.filter(created_at__lt=before)
+    totals = entries.values("transaction_id").annotate(cash=Sum("amount_minor")).order_by()
     cash_by_txn = {row["transaction_id"]: int(row["cash"]) for row in totals}
     rows = LedgerTransaction.objects.filter(id__in=list(cash_by_txn)).order_by(
         "-created_at", "-id"
@@ -274,4 +281,41 @@ def cash_transactions(limit: int = 100) -> list[CashTransaction]:
             t.id, t.kind, t.memo, t.created_at.isoformat(), t.member_id, cash_by_txn[t.id]
         )
         for t in rows
+    ]
+
+
+@dataclass(frozen=True)
+class ExpenseRecord:
+    expense_id: uuid.UUID
+    category: str
+    paid_from: str
+    amount_minor: int
+    spent_on: str
+    note: str
+    status: str
+    recorded_by_member_id: uuid.UUID
+    decided_by_member_id: uuid.UUID | None
+    created_at: datetime
+
+
+def expenses_between(since: datetime, before: datetime) -> list[ExpenseRecord]:
+    """Expenses recorded or decided in ``[since, before)``, oldest first (audit report)."""
+    rows = Expense.objects.filter(
+        Q(created_at__gte=since, created_at__lt=before)
+        | Q(decided_at__gte=since, decided_at__lt=before)
+    ).order_by("created_at", "id")
+    return [
+        ExpenseRecord(
+            e.id,
+            e.category,
+            e.paid_from,
+            e.amount_minor,
+            e.spent_on.isoformat(),
+            e.note,
+            e.status,
+            e.recorded_by_member_id,
+            e.approved_by_member_id or e.rejected_by_member_id,
+            e.created_at,
+        )
+        for e in rows
     ]

@@ -120,11 +120,24 @@ def request_statement(
     chama_id: uuid.UUID, member_id: uuid.UUID, start: date, end: date
 ) -> DocumentView:
     """Create the member's statement document and render it after commit."""
+    return _request(chama_id, DocumentKind.STATEMENT, member_id, start, end)
+
+
+def request_audit_report(
+    chama_id: uuid.UUID, official_id: uuid.UUID, start: date, end: date
+) -> DocumentView:
+    """Create an audit report for the official who asked and render it after commit."""
+    return _request(chama_id, DocumentKind.AUDIT_REPORT, official_id, start, end)
+
+
+def _request(
+    chama_id: uuid.UUID, kind: str, member_id: uuid.UUID, start: date, end: date
+) -> DocumentView:
     from apps.reports.tasks import render_statement
 
     doc = Document.objects.create(
         chama_id=chama_id,
-        kind=DocumentKind.STATEMENT,
+        kind=kind,
         member_id=member_id,
         requested_by_member_id=member_id,
         period_start=start,
@@ -152,16 +165,16 @@ def downloadable(token: str) -> tuple[uuid.UUID, uuid.UUID] | None:
         return None
 
 
-def pdf_bytes(document_id: uuid.UUID) -> bytes | None:
-    """The ready PDF of an unexpired document in the current chama context."""
+def pdf_bytes(document_id: uuid.UUID) -> tuple[str, bytes] | None:
+    """(kind, PDF) of a ready, unexpired document in the current chama context."""
     doc = (
         Document.objects.filter(
             id=document_id, status=DocumentStatus.READY, expires_at__gt=timezone.now()
         )
-        .only("content")
+        .only("kind", "content")
         .first()
     )
-    return None if doc is None or doc.content is None else bytes(doc.content)
+    return None if doc is None or doc.content is None else (doc.kind, bytes(doc.content))
 
 
 # ---------------------------------------------------------------- rendering
@@ -248,9 +261,15 @@ def render(document_id: uuid.UUID) -> str:
     if doc is None or doc.status != DocumentStatus.PENDING:
         return "skipped"
     try:
-        content = HTML(string=statement_html(doc)).write_pdf()
+        if doc.kind == DocumentKind.AUDIT_REPORT:
+            from apps.reports.audit import audit_html
+
+            html = audit_html(doc)
+        else:
+            html = statement_html(doc)
+        content = HTML(string=html).write_pdf()
     except Exception:  # deliberately broad: any render failure is reported, never retried blindly
-        log.exception("statement_render_failed", document_id=str(document_id))
+        log.exception("document_render_failed", document_id=str(document_id))
         Document.objects.filter(id=doc.id).update(status=DocumentStatus.FAILED)
         return DocumentStatus.FAILED
     Document.objects.filter(id=doc.id, status=DocumentStatus.PENDING).update(
