@@ -16,6 +16,8 @@ const preview: ShareoutPreview = {
   reserve_percent: 10,
   interest_income_minor: 15_000,
   fine_income_minor: 20_000,
+  interest_received_minor: 15_000,
+  fines_received_minor: 20_000,
   expenses_minor: 5_000,
   write_offs_minor: 0,
   profit_minor: 30_000,

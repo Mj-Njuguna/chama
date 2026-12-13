@@ -26,7 +26,7 @@ from apps.contributions.models import (
     ObligationPayment,
     ObligationStatus,
 )
-from apps.ledger.services import LedgerAccount, Line, TransactionKind, post
+from apps.ledger.services import LedgerAccount, Line, TransactionKind, post, posted
 
 DEBIT_ACCOUNTS = frozenset(
     {
@@ -64,6 +64,43 @@ def _apply(obligation: Obligation, amount: int, source_key: str) -> None:
         paid_minor=F("paid_minor") + amount,
         status=ObligationStatus.PAID if paid_off else ObligationStatus.OPEN,
     )
+
+
+def settle_fines_from_savings(
+    chama_id: uuid.UUID, *, member_id: uuid.UUID, amount_minor: int, source_key: str
+) -> int:
+    """Pay the member's open fines, oldest first, from their savings, up to ``amount_minor``
+    (the year-end shareout's deductions). One posting ``fines:{source_key}``: Dr member_savings,
+    Cr fines_receivable. Returns what was paid; a repeat call with the same key pays nothing."""
+    key = f"fines:{source_key}"
+    if amount_minor <= 0 or posted(key):
+        return 0
+    paid = 0
+    with transaction.atomic():
+        fines = (
+            Obligation.objects.select_for_update()
+            .filter(member_id=member_id, kind=ObligationKind.FINE, status=ObligationStatus.OPEN)
+            .order_by("due_date", "created_at", "id")
+        )
+        for row in fines:
+            pay = min(amount_minor - paid, row.balance_minor)
+            if pay <= 0:
+                break
+            _apply(row, pay, key)
+            paid += pay
+        if paid:
+            post(
+                chama_id,
+                TransactionKind.SHAREOUT,
+                key,
+                [
+                    Line(LedgerAccount.MEMBER_SAVINGS, paid, member_id),
+                    Line(LedgerAccount.FINES_RECEIVABLE, -paid, member_id),
+                ],
+                member_id=member_id,
+                memo="fines deducted at shareout",
+            )
+    return paid
 
 
 def allocate(

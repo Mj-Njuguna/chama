@@ -6,6 +6,7 @@ from apps.contributions.views import (
     CashbookView,
     CollectionView,
     CurrentCycleView,
+    CyclesCloseView,
     FineWaiveView,
     ObligationsView,
     StatementView,
@@ -16,6 +17,7 @@ from apps.contributions.views import (
 
 urlpatterns = [
     path("chama/cycles/current", CurrentCycleView.as_view(), name="chama-cycle-current"),
+    path("chama/cycles/close", CyclesCloseView.as_view(), name="chama-cycles-close"),
     path("chama/obligations", ObligationsView.as_view(), name="chama-obligations"),
     path("chama/collection", CollectionView.as_view(), name="chama-collection"),
     path("chama/statement", StatementView.as_view(), name="chama-statement"),

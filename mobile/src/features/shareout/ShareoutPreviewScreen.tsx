@@ -110,8 +110,24 @@ function Result({ result }: { result: ShareoutPreview }) {
       ) : null}
       <Card>
         <SectionLabel>{t('shareout.totals')}</SectionLabel>
-        <LineItem title={t('shareout.interestIncome')} amount={formatKes(result.interest_income_minor)} />
-        <LineItem title={t('shareout.fineIncome')} amount={formatKes(result.fine_income_minor)} />
+        <LineItem
+          title={t('shareout.interestIncome')}
+          detail={
+            result.interest_income_minor !== result.interest_received_minor
+              ? t('shareout.charged', { amount: formatKes(result.interest_income_minor) })
+              : undefined
+          }
+          amount={formatKes(result.interest_received_minor)}
+        />
+        <LineItem
+          title={t('shareout.fineIncome')}
+          detail={
+            result.fine_income_minor !== result.fines_received_minor
+              ? t('shareout.charged', { amount: formatKes(result.fine_income_minor) })
+              : undefined
+          }
+          amount={formatKes(result.fines_received_minor)}
+        />
         <LineItem title={t('shareout.expenses')} amount={formatKes(-result.expenses_minor)} />
         <LineItem title={t('shareout.profit')} amount={formatKes(result.profit_minor)} />
         <LineItem

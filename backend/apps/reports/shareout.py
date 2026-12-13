@@ -1,13 +1,15 @@
 """Year-end shareout PREVIEW (W4.3, D-M4-04..07; all rules to confirm with a pilot treasurer).
 
-Read-only: nothing is posted or closed here. Closing the year and posting the shareout, with two
-officials signing off, is the next step.
+Read-only: nothing is posted or closed here (posting: ``apps.reports.shareout_post``).
 
 For a period ``[start, end]`` (Africa/Nairobi dates):
 
-1. Profit = interest income + fine income - expenses posted in the period. Write-offs are not
-   recorded anywhere yet, so they count as 0. Income accounts are credits, so income is the
-   negated movement.
+1. Profit = interest RECEIVED + fines RECEIVED - expenses posted in the period (owner,
+   2026-12-13: interest or fines charged but unpaid are not distributable). "Received" is what
+   settlement postings (payments, repayments, shareout deductions) took off the receivable in the
+   period (``ledger.settled_minor``); charges, waivers and opening balances are not money.
+   Write-offs are not recorded anywhere yet, so they count as 0. The charged figures are shown
+   too.
 2. Reserve = ``reserve_percent`` of a positive profit, rounded down.
 3. The rest is split pro-rata by **time-weighted savings**: each member's weight is the sum of
    their closing savings balance on every day of the period. Shares are rounded down with exact
@@ -37,6 +39,7 @@ from apps.ledger.services import (
     account_movement,
     balances_by_member,
     member_movements,
+    settled_minor,
 )
 from apps.organizations.services import member_names
 
@@ -64,8 +67,10 @@ class ShareoutPreview:
     end: date
     days: int
     reserve_percent: int
-    interest_income_minor: int
-    fine_income_minor: int
+    interest_income_minor: int  # charged in the period
+    fine_income_minor: int  # charged in the period
+    interest_received_minor: int  # counts as profit
+    fines_received_minor: int  # counts as profit
     expenses_minor: int
     write_offs_minor: int
     profit_minor: int  # may be negative
@@ -134,9 +139,11 @@ def preview(start: date, end: date, reserve_percent: int = 0) -> ShareoutPreview
 
     interest_income = -account_movement(LedgerAccount.INTEREST_INCOME, since, close)
     fine_income = -account_movement(LedgerAccount.FINE_INCOME, since, close)
+    interest_received = settled_minor(LedgerAccount.INTEREST_RECEIVABLE, since, close)
+    fines_received = settled_minor(LedgerAccount.FINES_RECEIVABLE, since, close)
     expenses = account_movement(LedgerAccount.EXPENSES, since, close)
     write_offs = 0  # not recorded anywhere yet (an explicit official action, D-M4-07)
-    profit = interest_income + fine_income - expenses - write_offs
+    profit = interest_received + fines_received - expenses - write_offs
 
     reserve = profit * reserve_percent // 100 if profit > 0 else 0
     weights = savings_weights(member_movements(LedgerAccount.MEMBER_SAVINGS, close), start, end)
@@ -191,6 +198,8 @@ def preview(start: date, end: date, reserve_percent: int = 0) -> ShareoutPreview
         reserve_percent=reserve_percent,
         interest_income_minor=interest_income,
         fine_income_minor=fine_income,
+        interest_received_minor=interest_received,
+        fines_received_minor=fines_received,
         expenses_minor=expenses,
         write_offs_minor=write_offs,
         profit_minor=profit,

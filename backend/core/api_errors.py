@@ -175,6 +175,14 @@ STATE_CONFLICTS: tuple[str, ...] = (
     # expenses (apps/ledger/expenses.py); also same_official
     "expense_decided",
     "needs_second_official",
+    # year-end shareout and closing cycles (apps/reports/shareout_post.py)
+    "period_not_ended",
+    "cycles_open",
+    "shareout_loss",
+    "shareout_overlap",
+    "shareout_decided",
+    "plan_changed",
+    "already_signed",
     # loans: the state machine and maker-checker (apps/lending/transitions.py)
     "illegal_transition",
     "loan_changed",

@@ -34,6 +34,10 @@ class LedgerAccount(models.TextChoices):
     INTEREST_INCOME = "interest_income"  # income
     EXPENSES = "expenses"  # expense: welfare payouts, bank charges, ...
     OPENING_EQUITY = "opening_equity"  # equity: balances that existed before the app
+    # Year-end shareout (owner, 2026-12-13):
+    RESERVE = "reserve"  # equity: profit the group keeps; carries forward, never members' savings
+    PROFIT_DISTRIBUTED = "profit_distributed"  # equity (debit): profit shared out at a shareout
+    SHAREOUT_PAYABLE = "shareout_payable"  # liability: payouts owed to members (per member)
 
 
 # Accounts that always say which member they belong to.
@@ -42,6 +46,7 @@ PER_MEMBER_ACCOUNTS = (
     LedgerAccount.FINES_RECEIVABLE,
     LedgerAccount.LOANS_RECEIVABLE,
     LedgerAccount.INTEREST_RECEIVABLE,
+    LedgerAccount.SHAREOUT_PAYABLE,
 )
 CASH_ACCOUNTS = (LedgerAccount.CASH_MPESA, LedgerAccount.CASH_BANK, LedgerAccount.CASH_ON_HAND)
 

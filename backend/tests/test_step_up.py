@@ -113,6 +113,8 @@ def test_step_up_table():
         Action.EXPORT_DATA: ("otp", "pin"),
         Action.REQUEST_STATEMENT: ("pin",),
         Action.REQUEST_AUDIT_REPORT: ("pin",),
+        Action.CLOSE_CYCLES: ("pin",),
+        Action.POST_SHAREOUT: ("pin",),
         Action.PAYMENT_LINKING: ("otp",),
     }
 

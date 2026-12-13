@@ -14,7 +14,7 @@ from rest_framework.views import APIView
 
 from apps.contributions.fines import approve_waiver, reject_waiver, request_waiver, waivers
 from apps.contributions.models import ObligationKind, ObligationStatus, WaiverStatus
-from apps.contributions.services import STATEMENT_ACCOUNTS, statement_entries
+from apps.contributions.services import STATEMENT_ACCOUNTS, close_finished_cycles, statement_entries
 from apps.contributions.summaries import collection_rows, current_cycle, obligations_for
 from apps.ledger.services import cash_balance, cash_transactions
 from apps.organizations.services import (
@@ -356,3 +356,55 @@ class WaiversView(APIView):
             raise ValidationError({"status": ["invalid"]})
         rows = [asdict(w) for w in waivers(wanted)]
         return Response(WaiverListSerializer({"waivers": rows}).data)
+
+
+# ---------------------------------------------------------------- closing cycles (year end)
+
+
+class CyclesCloseInSerializer(serializers.Serializer[Any]):
+    through = serializers.DateField(
+        help_text="Close every open cycle whose grace ended on or before this day (and before "
+        "today). Irreversible."
+    )
+
+
+class ClosedCycleSerializer(serializers.Serializer[Any]):
+    cycle_id = serializers.UUIDField()
+    period_start = serializers.DateField()
+    due_date = serializers.DateField()
+    expected_minor = serializers.IntegerField()
+    paid_minor = serializers.IntegerField()
+    waived_minor = serializers.IntegerField()
+    unpaid_minor = serializers.IntegerField(help_text="Stays open as arrears.")
+    members_in_arrears = serializers.IntegerField()
+
+
+class ClosedCyclesSerializer(serializers.Serializer[Any]):
+    closed = ClosedCycleSerializer(many=True)
+
+
+class CyclesCloseView(APIView):
+    """Close finished contribution cycles (officials, fresh PIN). Irreversible: a closed cycle
+    takes no new obligations; unpaid contributions stay open as arrears."""
+
+    def get_permissions(self) -> list[Any]:
+        return [RequiresAction.for_(Action.CLOSE_CYCLES)()]
+
+    @extend_schema(
+        operation_id="chama_cycles_close",
+        request=CyclesCloseInSerializer,
+        responses={
+            200: ClosedCyclesSerializer,
+            400: _INVALID,
+            401: _UNAUTHORIZED,
+            403: _DENIED,
+            404: _NO_CHAMA,
+        },
+    )
+    def post(self, request: Request) -> Response:
+        body = CyclesCloseInSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        closed = close_finished_cycles(
+            _chama(request), body.validated_data["through"], _me(request)
+        )
+        return Response(ClosedCyclesSerializer({"closed": [asdict(c) for c in closed]}).data)

@@ -8,12 +8,22 @@ from apps.reports.views import (
     DocumentDownloadView,
     DocumentView,
     ShareoutPreviewView,
+    ShareoutSignView,
+    ShareoutsView,
+    ShareoutView,
     StatementsView,
 )
 
 urlpatterns = [
     path("chama/home", ChamaHomeView.as_view(), name="chama-home"),
     path("chama/shareout/preview", ShareoutPreviewView.as_view(), name="chama-shareout-preview"),
+    path("chama/shareouts", ShareoutsView.as_view(), name="chama-shareouts"),
+    path("chama/shareouts/<uuid:shareout_id>", ShareoutView.as_view(), name="chama-shareout"),
+    path(
+        "chama/shareouts/<uuid:shareout_id>/sign",
+        ShareoutSignView.as_view(),
+        name="chama-shareout-sign",
+    ),
     path("chama/statements", StatementsView.as_view(), name="chama-statements"),
     path("chama/audit-reports", AuditReportsView.as_view(), name="chama-audit-reports"),
     path("chama/documents/<uuid:document_id>", DocumentView.as_view(), name="chama-document"),

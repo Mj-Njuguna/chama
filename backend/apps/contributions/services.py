@@ -18,8 +18,9 @@ from datetime import date, datetime
 
 from django.db.models import Q
 
-from apps.contributions.allocation import AllocationResult
+from apps.contributions.allocation import AllocationResult, settle_fines_from_savings
 from apps.contributions.allocation import allocate as _allocate
+from apps.contributions.closing import ClosedCycle, close_finished_cycles
 from apps.contributions.fines import pending_waiver_count
 from apps.contributions.models import Cycle, CycleStatus, FineWaiver
 from apps.contributions.summaries import (
@@ -38,6 +39,7 @@ Allocation = AllocationResult
 
 __all__ = [
     "Allocation",
+    "ClosedCycle",
     "CollectionSummary",
     "MemberCycle",
     "MemberDue",
@@ -45,11 +47,13 @@ __all__ = [
     "WaiverRecord",
     "allocate",
     "arrears",
+    "close_finished_cycles",
     "collection_summary",
     "cycle_summary_for_member",
     "cycles_not_closed",
     "members_with_balance_due",
     "pending_approvals_count",
+    "settle_fines_from_savings",
     "statement_entries",
     "waivers_between",
 ]

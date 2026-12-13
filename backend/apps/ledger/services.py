@@ -53,6 +53,7 @@ __all__ = [
     "post",
     "posted",
     "reverse",
+    "settled_minor",
     "transactions_for_member",
 ]
 
@@ -188,6 +189,30 @@ def account_movement(ledger_account: str, since: datetime | None, before: dateti
     if since is not None:
         rows = rows.filter(created_at__gte=since)
     return int(rows.aggregate(total=Sum("amount_minor"))["total"] or 0)
+
+
+#: Transactions that settle what a member owes with money (a payment or receipt assigned to them,
+#: a loan repayment, a deduction at shareout), as opposed to charging, waiving or opening it.
+SETTLEMENT_KINDS = (
+    TransactionKind.PAYMENT,
+    TransactionKind.RECEIPT,
+    TransactionKind.ALLOCATION,
+    TransactionKind.LOAN_REPAYMENT,
+    TransactionKind.SHAREOUT,
+)
+
+
+def settled_minor(ledger_account: str, since: datetime, before: datetime) -> int:
+    """What was actually received against a receivable account in ``[since, before)``: the
+    credits of settlement transactions (payments, repayments, shareout deductions), net of any
+    debits they made. Charges, waivers and opening balances are not money received."""
+    total = LedgerEntry.objects.filter(
+        ledger_account=LedgerAccount(ledger_account),
+        created_at__gte=since,
+        created_at__lt=before,
+        transaction__kind__in=[k.value for k in SETTLEMENT_KINDS],
+    ).aggregate(total=Sum("amount_minor"))["total"]
+    return -int(total or 0)
 
 
 @dataclass(frozen=True)
