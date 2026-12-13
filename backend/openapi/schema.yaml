@@ -4463,7 +4463,7 @@ components:
           $ref: '#/components/schemas/CategoryEnum'
         paid_from:
           allOf:
-          - $ref: '#/components/schemas/PaidFromEnum'
+          - $ref: '#/components/schemas/ReceiptChannelEnum'
           description: |-
             Where the money left from.
 
@@ -4506,7 +4506,7 @@ components:
         category:
           $ref: '#/components/schemas/CategoryEnum'
         paid_from:
-          $ref: '#/components/schemas/PaidFromEnum'
+          $ref: '#/components/schemas/ReceiptChannelEnum'
         amount_minor:
           type: integer
         spent_on:
@@ -5579,16 +5579,6 @@ components:
       - challenge_id
       - code
       - device
-    PaidFromEnum:
-      enum:
-      - mpesa
-      - bank
-      - cash
-      type: string
-      description: |-
-        * `mpesa` - Mpesa
-        * `bank` - Bank
-        * `cash` - Cash
     PatchedChangeRoleRequest:
       type: object
       properties:
@@ -6076,12 +6066,14 @@ components:
       - member_id
     ReceiptChannelEnum:
       enum:
-      - bank
       - mpesa
+      - bank
+      - cash
       type: string
       description: |-
-        * `bank` - Bank
         * `mpesa` - Mpesa
+        * `bank` - Bank
+        * `cash` - Cash
     ReceiptInRequest:
       type: object
       properties:

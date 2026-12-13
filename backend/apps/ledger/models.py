@@ -132,6 +132,7 @@ class LedgerEntry(models.Model):
 class ReceiptChannel(models.TextChoices):
     BANK = "bank"
     MPESA = "mpesa"
+    CASH = "cash"  # cash handed to an official (receipt-book number as the reference)
 
 
 class Receipt(models.Model):

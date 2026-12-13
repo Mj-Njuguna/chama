@@ -29,7 +29,12 @@ from apps.contributions.models import (
 from apps.ledger.services import LedgerAccount, Line, TransactionKind, post
 
 DEBIT_ACCOUNTS = frozenset(
-    {LedgerAccount.CASH_MPESA, LedgerAccount.CASH_BANK, LedgerAccount.UNALLOCATED}
+    {
+        LedgerAccount.CASH_MPESA,
+        LedgerAccount.CASH_BANK,
+        LedgerAccount.CASH_ON_HAND,
+        LedgerAccount.UNALLOCATED,
+    }
 )
 
 
