@@ -32,6 +32,7 @@ const loose: Receipt = {
   created_at: '2026-11-26T09:00:00Z',
   status: 'unallocated',
   allocated_by_member_id: null,
+  single_official: false,
 };
 
 const stepUpRequired = {
@@ -42,7 +43,12 @@ const stepUpRequired = {
 
 let client: QueryClient;
 
-async function renderList(receipts: Receipt[], allocations: [string, string][], prompts: string[]) {
+async function renderList(
+  receipts: Receipt[],
+  allocations: [string, string][],
+  prompts: string[],
+  refuseAs?: string,
+) {
   let tries = 0;
   const m2 = {
     unallocated: async () => ({ ok: true, status: 200, data: { payments: [] } }),
@@ -52,6 +58,13 @@ async function renderList(receipts: Receipt[], allocations: [string, string][], 
       async () => {
         tries += 1;
         if (tries === 1) return stepUpRequired as CallResult<Receipt>;
+        if (refuseAs !== undefined) {
+          return {
+            ok: false,
+            status: 409,
+            error: { kind: 'api', status: 409, code: 'state_conflict', reason: refuseAs },
+          } as CallResult<Receipt>;
+        }
         allocations.push([receiptId, memberId]);
         return { ok: true, status: 200, data: { ...loose, member_id: memberId, status: 'allocated' } };
       },
@@ -95,6 +108,18 @@ describe('receipts in the resolver', () => {
     expect(await screen.findByText('Receipt assigned.')).toBeTruthy();
     expect(prompts).toEqual(['pin']);
     expect(allocations).toEqual([[loose.receipt_id, member.membership_id]]);
+  });
+
+  it('says why when the official who recorded the receipt tries to assign it', async () => {
+    const allocations: [string, string][] = [];
+    await renderList([loose], allocations, [], 'same_official');
+    await screen.findByText('Receipts recorded without a member');
+    await fireEvent.press(screen.getByTestId(`option-${member.membership_id}`));
+    await fireEvent.press(screen.getByText('Assign to Wanjiru'));
+    expect(
+      await screen.findByText('You recorded this receipt. Another official must assign it.'),
+    ).toBeTruthy();
+    expect(allocations).toEqual([]);
   });
 
   it('shows no receipts section when every receipt has a member', async () => {

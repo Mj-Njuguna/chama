@@ -14,6 +14,7 @@ from apps.ledger.models import LedgerTransaction, Receipt, ReceiptAllocation
 from apps.ledger.receipts import record_receipt, resolve_receipt, unallocated_receipts
 from apps.ledger.services import LedgerAccount, account_balance, member_balance
 from apps.notifications.models import FeedEvent
+from apps.organizations.models import Membership
 from core.api_errors import ApiError
 from core.tenancy import chama_context
 from tests.test_contributions import World, _fine
@@ -95,6 +96,43 @@ def test_the_same_assignment_again_is_a_no_op_and_another_member_a_conflict(cham
             resolve_receipt(chama.chama.id, receipt_id, chama.bob, chama.chair)
         assert other.value.extra["reason"] == "receipt_already_allocated"
         assert ReceiptAllocation.objects.count() == 1
+
+
+def test_the_official_who_recorded_it_cannot_assign_it(chama):
+    with chama.ctx():
+        receipt_id = _loose(chama)  # recorded by the treasurer
+        txns = LedgerTransaction.objects.count()
+        with pytest.raises(ApiError) as refused:
+            resolve_receipt(chama.chama.id, receipt_id, chama.alice, chama.treasurer)
+        assert refused.value.extra["reason"] == "same_official"
+        assert LedgerTransaction.objects.count() == txns
+        assert ReceiptAllocation.objects.count() == 0
+        assert account_balance(LedgerAccount.UNALLOCATED) == -SLIP
+
+        done = resolve_receipt(chama.chama.id, receipt_id, chama.alice, chama.chair)
+        assert (done.allocated_by_member_id, done.single_official) == (chama.chair, False)
+
+
+def test_a_single_official_chama_may_assign_its_own_receipt_with_an_audit_note(chama):
+    with chama.ctx():
+        Membership.objects.filter(id=chama.treasurer).update(role="member")
+        receipt = record_receipt(
+            chama_id=chama.chama.id,
+            recorded_by_member_id=chama.chair,
+            channel="cash",
+            reference="RB0042",
+            amount_minor=SLIP,
+            received_on=date(2026, 11, 20),
+            member_id=None,
+        )
+        done = resolve_receipt(chama.chama.id, receipt.receipt_id, chama.alice, chama.chair)
+        assert (done.status, done.allocated_by_member_id, done.single_official) == (
+            "allocated",
+            chama.chair,
+            True,
+        )
+        assert ReceiptAllocation.objects.get(receipt_id=receipt.receipt_id).single_official
+        assert account_balance(LedgerAccount.UNALLOCATED) == 0
 
 
 def test_a_receipt_recorded_for_a_member_is_not_in_the_resolver(chama):
@@ -192,6 +230,7 @@ def test_officials_resolve_receipts_over_http_with_a_fresh_pin(client):
     }
     [row] = _call(client, "get", "/api/v1/chama/receipts", world["pair"]).json()["receipts"]
     assert row["member_id"] == str(world["member_id"]) and row["allocated_by_member_id"]
+    assert row["single_official"] is True  # the chair is this chama's only official
 
     unknown = _call(
         client, "post", f"/api/v1/chama/receipts/{uuid.uuid4()}/allocate", world["pair"], body
