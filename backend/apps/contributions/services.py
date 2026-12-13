@@ -16,10 +16,12 @@ import uuid
 from dataclasses import dataclass
 from datetime import date, datetime
 
+from django.db.models import Q
+
 from apps.contributions.allocation import AllocationResult
 from apps.contributions.allocation import allocate as _allocate
 from apps.contributions.fines import pending_waiver_count
-from apps.contributions.models import Cycle, CycleStatus
+from apps.contributions.models import Cycle, CycleStatus, FineWaiver
 from apps.contributions.summaries import (
     CollectionSummary,
     MemberCycle,
@@ -40,6 +42,7 @@ __all__ = [
     "MemberCycle",
     "MemberDue",
     "StatementEntry",
+    "WaiverRecord",
     "allocate",
     "arrears",
     "collection_summary",
@@ -48,6 +51,7 @@ __all__ = [
     "members_with_balance_due",
     "pending_approvals_count",
     "statement_entries",
+    "waivers_between",
 ]
 
 
@@ -142,3 +146,36 @@ def statement_entries(
                 )
             )
     return entries
+
+
+@dataclass(frozen=True)
+class WaiverRecord:
+    waiver_id: uuid.UUID
+    member_id: uuid.UUID
+    reason: str
+    status: str
+    amount_minor: int | None
+    requested_by_member_id: uuid.UUID
+    decided_by_member_id: uuid.UUID | None
+    created_at: datetime
+
+
+def waivers_between(since: datetime, before: datetime) -> list[WaiverRecord]:
+    """Fine waivers requested or decided in ``[since, before)``, oldest first (audit report)."""
+    rows = FineWaiver.objects.filter(
+        Q(created_at__gte=since, created_at__lt=before)
+        | Q(decided_at__gte=since, decided_at__lt=before)
+    ).order_by("created_at", "id")
+    return [
+        WaiverRecord(
+            w.id,
+            w.member_id,
+            w.reason,
+            w.status,
+            w.amount_minor,
+            w.requested_by_member_id,
+            w.approved_by_member_id or w.rejected_by_member_id,
+            w.created_at,
+        )
+        for w in rows
+    ]

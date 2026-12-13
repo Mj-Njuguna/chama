@@ -41,6 +41,7 @@ from apps.reports.statements import (
     document_for,
     downloadable,
     pdf_bytes,
+    request_audit_report,
     request_statement,
     resolve_period,
 )
@@ -296,6 +297,45 @@ class StatementsView(APIView):
         return Response(DocumentSerializer(asdict(doc)).data, status=202)
 
 
+class AuditReportsView(APIView):
+    """Ask for the chama's audit report as a PDF (officials, fresh PIN, rate limited)."""
+
+    def get_permissions(self) -> list[Any]:
+        return [RequiresAction.for_(Action.REQUEST_AUDIT_REPORT)()]
+
+    @extend_schema(
+        operation_id="chama_audit_report_request",
+        request=StatementRequestSerializer,
+        responses={
+            202: DocumentSerializer,
+            400: OpenApiResponse(ErrorSerializer, description="validation_error"),
+            401: OpenApiResponse(ErrorSerializer, description="not_authenticated"),
+            403: OpenApiResponse(
+                ErrorSerializer, description="permission_denied, step_up_required, pin_not_set"
+            ),
+            404: OpenApiResponse(ErrorSerializer, description="chama_not_available"),
+            429: OpenApiResponse(ErrorSerializer, description="rate_limited"),
+            503: OpenApiResponse(ErrorSerializer, description="service_unavailable"),
+        },
+    )
+    def post(self, request: Request) -> Response:
+        official = current_membership_id(request)
+        chama_id = getattr(request.auth, "active_chama_id", None)
+        if official is None or chama_id is None:
+            raise NotAuthenticated()
+        body = StatementRequestSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        data = body.validated_data
+        period = resolve_period(
+            data["period"], data.get("start"), data.get("end"), statement_today()
+        )
+        if isinstance(period, dict):
+            raise ValidationError(period)
+        _throttle_statement(official)
+        doc = request_audit_report(chama_id, official, *period)
+        return Response(DocumentSerializer(asdict(doc)).data, status=202)
+
+
 class DocumentView(APIView):
     """One of your own documents: its status, and a short-lived download link once ready."""
 
@@ -343,11 +383,14 @@ class DocumentDownloadView(APIView):
             raise NotFound()
         chama_id, document_id = target
         with chama_context(chama_id):
-            content = pdf_bytes(document_id)
-        if content is None:
+            found = pdf_bytes(document_id)
+        if found is None:
             raise NotFound()
+        kind, content = found
+        audit = kind == DocumentKind.AUDIT_REPORT
+        name = "chama-audit-report.pdf" if audit else "chama-statement.pdf"
         response = HttpResponse(content, content_type="application/pdf")
-        response["Content-Disposition"] = 'attachment; filename="chama-statement.pdf"'
+        response["Content-Disposition"] = f'attachment; filename="{name}"'
         response["Cache-Control"] = "no-store"
         response["Referrer-Policy"] = "no-referrer"
         return response

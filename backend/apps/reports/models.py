@@ -14,6 +14,7 @@ from django.db import models
 
 class DocumentKind(models.TextChoices):
     STATEMENT = "statement"  # a member's own statement
+    AUDIT_REPORT = "audit_report"  # an official's audit report of the chama (M4-04)
 
 
 class DocumentStatus(models.TextChoices):
@@ -26,7 +27,9 @@ class Document(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     chama = models.ForeignKey("organizations.Chama", on_delete=models.PROTECT, related_name="+")
     kind = models.CharField(max_length=16, choices=DocumentKind.choices)
-    member_id = models.UUIDField()  # whose document (statements: the member themself)
+    # Whose document: for a statement the member themself, for an audit report the official
+    # who asked (only they can open it).
+    member_id = models.UUIDField()
     requested_by_member_id = models.UUIDField()
     period_start = models.DateField()
     period_end = models.DateField()

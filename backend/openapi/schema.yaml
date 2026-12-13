@@ -665,6 +665,64 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: service_unavailable
+  /api/v1/chama/audit-reports:
+    post:
+      operationId: chama_audit_report_request
+      description: Ask for the chama's audit report as a PDF (officials, fresh PIN,
+        rate limited).
+      tags:
+      - chama
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatementRequestRequest'
+        required: true
+      security:
+      - bearerSession: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: validation_error
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: permission_denied, step_up_required, pin_not_set
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: rate_limited
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: service_unavailable
   /api/v1/chama/cashbook:
     get:
       operationId: chama_cashbook
@@ -4386,8 +4444,11 @@ components:
     DocumentKindEnum:
       enum:
       - statement
+      - audit_report
       type: string
-      description: '* `statement` - Statement'
+      description: |-
+        * `statement` - Statement
+        * `audit_report` - Audit Report
     DocumentStatusEnum:
       enum:
       - pending
@@ -6114,6 +6175,7 @@ components:
       - record_expense
       - export_data
       - request_statement
+      - request_audit_report
       - payment_linking
       - allocate_payment
       - apply_loan
@@ -6135,6 +6197,7 @@ components:
         * `record_expense` - record_expense
         * `export_data` - export_data
         * `request_statement` - request_statement
+        * `request_audit_report` - request_audit_report
         * `payment_linking` - payment_linking
         * `allocate_payment` - allocate_payment
         * `apply_loan` - apply_loan

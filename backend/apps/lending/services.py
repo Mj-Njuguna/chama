@@ -12,7 +12,7 @@ Boundary rules:
 
 import uuid
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 
 
 @dataclass(frozen=True)
@@ -68,3 +68,31 @@ def record_installment_payment(
         source_key=source_key,
         now=timezone.now(),
     )
+
+
+@dataclass(frozen=True)
+class LoanSignature:
+    """One official's (or alternate checker's) decision on one loan step."""
+
+    loan_id: uuid.UUID
+    borrower_member_id: uuid.UUID
+    step: str
+    member_id: uuid.UUID  # who signed
+    decision: str
+    reason: str
+    created_at: datetime
+
+
+def loan_signatures(since: datetime, before: datetime) -> list[LoanSignature]:
+    """Every loan step signed in ``[since, before)``, oldest first (audit report)."""
+    from apps.lending.models import LoanApproval
+
+    rows = LoanApproval.objects.filter(created_at__gte=since, created_at__lt=before).order_by(
+        "created_at", "id"
+    )
+    return [
+        LoanSignature(
+            a.loan_id, a.borrower_member_id, a.step, a.member_id, a.decision, a.reason, a.created_at
+        )
+        for a in rows
+    ]

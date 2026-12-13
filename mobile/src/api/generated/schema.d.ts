@@ -321,6 +321,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/chama/audit-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Ask for the chama's audit report as a PDF (officials, fresh PIN, rate limited). */
+        post: operations["chama_audit_report_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/chama/cashbook": {
         parameters: {
             query?: never;
@@ -1708,9 +1725,10 @@ export interface components {
         };
         /**
          * @description * `statement` - Statement
+         *     * `audit_report` - Audit Report
          * @enum {string}
          */
-        DocumentKindEnum: "statement";
+        DocumentKindEnum: "statement" | "audit_report";
         /**
          * @description * `pending` - Pending
          *     * `ready` - Ready
@@ -2549,6 +2567,7 @@ export interface components {
          *     * `record_expense` - record_expense
          *     * `export_data` - export_data
          *     * `request_statement` - request_statement
+         *     * `request_audit_report` - request_audit_report
          *     * `payment_linking` - payment_linking
          *     * `allocate_payment` - allocate_payment
          *     * `apply_loan` - apply_loan
@@ -2557,7 +2576,7 @@ export interface components {
          *     * `freeze_chama` - freeze_chama
          * @enum {string}
          */
-        PermissionsEnum: "view_members" | "view_constitution" | "view_group_totals" | "view_security_events" | "view_invitations" | "manage_members" | "change_roles" | "edit_constitution" | "record_receipt" | "waive_fine" | "record_expense" | "export_data" | "request_statement" | "payment_linking" | "allocate_payment" | "apply_loan" | "sign_loan" | "review_chama_changes" | "freeze_chama";
+        PermissionsEnum: "view_members" | "view_constitution" | "view_group_totals" | "view_security_events" | "view_invitations" | "manage_members" | "change_roles" | "edit_constitution" | "record_receipt" | "waive_fine" | "record_expense" | "export_data" | "request_statement" | "request_audit_report" | "payment_linking" | "allocate_payment" | "apply_loan" | "sign_loan" | "review_chama_changes" | "freeze_chama";
         PinChangeRequest: {
             current_pin: string;
             new_pin: string;
@@ -3836,6 +3855,83 @@ export interface operations {
                 };
             };
             /** @description pin_locked, rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description service_unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_audit_report_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatementRequestRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            /** @description validation_error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description permission_denied, step_up_required, pin_not_set */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description rate_limited */
             429: {
                 headers: {
                     [name: string]: unknown;
