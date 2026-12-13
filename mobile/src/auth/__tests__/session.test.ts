@@ -51,19 +51,15 @@ function setup(callRefresh?: (token: string) => Promise<RefreshCallResult>) {
 async function loggedIn() {
   const s = setup();
   await s.session.installationId();
-  await expect(s.session.completeLogin(pair(0), USER)).resolves.toEqual({ kind: 'ok' });
+  await s.session.completeLogin(pair(0), USER);
   return s;
 }
 
 describe('FakeVault contract', () => {
-  it('rotation never prompts; only unlock and the first store do', async () => {
+  it('rotation keeps storing the newest token', async () => {
     const { vault, session } = await loggedIn();
-    expect(vault.prompts).toBe(1); // first store: "confirm it's you"
     for (let k = 0; k < 3; k++) await session.tokens.refresh();
-    expect(vault.prompts).toBe(1);
     await session.lock();
-    await session.unlockOffline(); // still online: refused, no prompt
-    expect(vault.prompts).toBe(1);
     await expect(vault.peek({ userId: USER, installationId: IDS[0]! })).resolves.toEqual({
       kind: 'ok',
       refreshToken: 'chm_rt_refresh3',
@@ -80,9 +76,7 @@ describe('FakeVault contract', () => {
     const { vault, identity } = await loggedIn();
     await vault.lock();
     const installationId = (await identity.getInstallationId())!;
-    await expect(vault.unlock({ userId: OTHER_USER, installationId })).resolves.toEqual({
-      kind: 'unreadable',
-    });
+    await expect(vault.open({ userId: OTHER_USER, installationId })).resolves.toBe('unreadable');
   });
 });
 
@@ -132,45 +126,21 @@ describe('installation_id lifecycle', () => {
 });
 
 describe('Session', () => {
-  it('a cancelled first-store prompt starts no session and stores nothing', async () => {
-    const { session, vault, identity } = setup();
-    vault.prompt = 'cancel';
-    await expect(session.completeLogin(pair(0), USER)).resolves.toEqual({ kind: 'cancelled' });
-    expect(session.tokens.hasSession()).toBe(false);
-    await expect(session.hasStoredSession()).resolves.toBe(false);
-    expect(await identity.getUserId()).toBeNull();
-    vault.prompt = 'approve';
-    await expect(session.completeLogin(pair(0), USER)).resolves.toEqual({ kind: 'ok' });
-  });
-
-  it('no screen lock at login is reported, not stored', async () => {
-    const { session, vault } = setup();
-    vault.prompt = 'no_screen_lock';
-    await expect(session.completeLogin(pair(0), USER)).resolves.toEqual({ kind: 'no_screen_lock' });
-    expect(session.tokens.hasSession()).toBe(false);
-  });
-
-  it('an offline unlock puts only the refresh token in memory; no access token', async () => {
-    const { session, net } = await loggedIn();
-    await session.lock();
-    expect(session.tokens.getAccessToken()).toBeNull();
-    net.online = false;
-    await expect(session.unlockOffline()).resolves.toEqual({ kind: 'ok' });
+  it('a code sign-in stores the session at once: no prompt, no phone screen lock needed', async () => {
+    const { session, identity } = setup();
+    await session.completeLogin(pair(0), USER);
     expect(session.tokens.hasSession()).toBe(true);
-    expect(session.tokens.getAccessToken()).toBeNull();
+    expect(session.tokens.getAccessToken()).toBe('chm_at_access0');
+    await expect(session.hasStoredSession()).resolves.toBe(true);
+    expect(await identity.getUserId()).toBe(USER);
   });
 
-  it('a cancelled offline unlock stays locked and keeps the stored token', async () => {
-    const { session, vault, net } = await loggedIn();
+  it('locking clears the tokens from memory; the stored session stays for the unlock', async () => {
+    const { session } = await loggedIn();
     await session.lock();
-    net.online = false;
-    vault.prompt = 'cancel';
-    await expect(session.unlockOffline()).resolves.toEqual({ kind: 'cancelled' });
+    expect(session.tokens.getAccessToken()).toBeNull();
     expect(session.tokens.hasSession()).toBe(false);
-    expect(session.isOfflineUnlocked()).toBe(false);
     await expect(session.hasStoredSession()).resolves.toBe(true);
-    vault.prompt = 'approve';
-    await expect(session.unlockOffline()).resolves.toEqual({ kind: 'ok' });
   });
 
   it('an unreadable vault wipes everything and signs out', async () => {

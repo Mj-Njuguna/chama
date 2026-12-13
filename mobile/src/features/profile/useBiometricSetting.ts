@@ -42,7 +42,7 @@ export function useBiometricSetting(): BiometricSetting | null {
       void (async () => {
         try {
           if (on) {
-            const result = await enable();
+            const result = await enable(true);
             setEnabled(result === 'ok');
             if (result === 'failed' || result === 'unavailable') setError(t('biometric.failed'));
           } else {

@@ -73,8 +73,6 @@ describe('online unlock with the server PIN', () => {
     expect(s.unlockCalls).toEqual([{ token: 'chm_rt_refresh0', pin: PIN }]);
     expect(s.session.tokens.getAccessToken()).toBe('chm_at_access9');
     await expect(s.vault.load()).resolves.toEqual({ kind: 'ok', refreshToken: 'chm_rt_refresh9' });
-    expect(s.vault.prompts).toBe(1); // only the first store at sign-in: no system prompt
-    expect(s.session.isOfflineUnlocked()).toBe(false);
   });
 
   it('a wrong PIN is refused, stays locked and keeps the token (never retried)', async () => {
@@ -113,55 +111,23 @@ describe('online unlock with the server PIN', () => {
       await expect(s.session.hasStoredSession()).resolves.toBe(false);
     },
   );
-
-  it('a removed screen lock blocks unlocking before anything is sent', async () => {
-    const s = await locked();
-    s.vault.prompt = 'no_screen_lock';
-    await expect(s.session.unlockWithPin(PIN)).resolves.toEqual({ kind: 'no_screen_lock' });
-    expect(s.unlockCalls).toEqual([]);
-  });
 });
 
-describe('offline-only unlock with the device passcode', () => {
-  it('is never offered while the server answers: refused without a prompt', async () => {
+describe('offline (D-M4-24)', () => {
+  it('the PIN needs a connection: no unlock, nothing in memory, the token kept', async () => {
     const s = await locked();
-    const prompts = s.vault.prompts;
-    await expect(s.session.unlockOffline()).resolves.toEqual({ kind: 'online' });
-    expect(s.vault.prompts).toBe(prompts);
+    s.net.online = false;
+    await expect(s.session.unlockWithPin(PIN)).resolves.toEqual({ kind: 'offline' });
     expect(s.session.tokens.hasSession()).toBe(false);
-  });
-
-  it('offline it opens with the passcode, and nothing reaches the server', async () => {
-    const s = await locked();
-    s.net.online = false;
-    await expect(s.session.unlockOffline()).resolves.toEqual({ kind: 'ok' });
-    expect(s.session.isOfflineUnlocked()).toBe(true);
-    await expect(s.session.tokens.refresh()).resolves.toEqual({ kind: 'network' });
+    await expect(s.session.hasStoredSession()).resolves.toBe(true);
     expect(s.refreshCalls).toEqual([]);
   });
 
-  it('when the server answers again, the app is told to ask for the PIN', async () => {
-    const s = await locked();
-    s.net.online = false;
-    await s.session.unlockOffline();
-    const backOnline = jest.fn();
-    s.session.onBackOnline(backOnline);
-    await s.session.tokens.refresh();
-    await Promise.resolve();
-    expect(backOnline).not.toHaveBeenCalled();
-    s.net.online = true;
-    await s.session.tokens.refresh(); // still blocked: answers as offline, then checks
-    await new Promise((r) => setTimeout(r, 0));
-    expect(backOnline).toHaveBeenCalledTimes(1);
-    expect(s.refreshCalls).toEqual([]);
-  });
-
-  it('a lock ends offline mode', async () => {
-    const s = await locked();
-    s.net.online = false;
-    await s.session.unlockOffline();
-    await s.session.lock();
-    expect(s.session.isOfflineUnlocked()).toBe(false);
+  it('the session has no way to open with the phone screen lock', () => {
+    const s = setup();
+    for (const removed of ['unlockOffline', 'hasScreenLock', 'isOfflineUnlocked', 'onBackOnline']) {
+      expect((s.session as unknown as Record<string, unknown>)[removed]).toBeUndefined();
+    }
   });
 });
 

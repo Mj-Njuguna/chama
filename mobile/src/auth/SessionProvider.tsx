@@ -16,13 +16,7 @@ import type { ConsentChannel } from './consentChannel';
 import { IdleTracker, TOUCH_IDLE_CHECK_MS, TouchIdleTracker } from './idle';
 import type { MonotonicClock } from './monotonicClock';
 import { t } from '../i18n';
-import type {
-  BiometricUnlockOutcome,
-  LoginResult,
-  OfflineUnlockOutcome,
-  PinUnlockOutcome,
-  Session,
-} from './session';
+import type { BiometricOffer, BiometricUnlockOutcome, PinUnlockOutcome, Session } from './session';
 import type { Me, SessionApi } from './sessionApi';
 import type { SignedOutReason } from './signedOut';
 import type { SignedOutChannel } from './signedOutChannel';
@@ -31,12 +25,8 @@ import type { SignedOutChannel } from './signedOutChannel';
 export type AuthState =
   | { readonly status: 'starting' }
   | { readonly status: 'signed_out'; readonly reason: SignedOutReason | null }
-  /**
-   * Stored session, not unlocked. `notice`: why it locked when that needs saying (the server is
-   * reachable again after an offline passcode unlock, so the PIN is needed).
-   */
-  | { readonly status: 'locked'; readonly notice: 'back_online' | null }
-  | { readonly status: 'no_screen_lock' }
+  /** Stored session, not unlocked. */
+  | { readonly status: 'locked' }
   | {
       readonly status: 'signed_in';
       readonly membershipCount: number | null;
@@ -51,21 +41,17 @@ export type AuthState =
 export type { PinState } from '../features/onboarding/setup';
 
 export type SessionActions = {
-  completeLogin(login: LoginResponse): Promise<LoginResult>;
+  completeLogin(login: LoginResponse): Promise<void>;
   /** Online unlock: the server checks the PIN (POST /auth/unlock). */
   unlockWithPin(pin: string): Promise<PinUnlockOutcome>;
-  /** Offline-only unlock with the device screen lock (refused while the server answers). */
-  unlockOffline(): Promise<OfflineUnlockOutcome>;
   /** Does the server answer? (A failed or timed-out request is offline; any HTTP status is not.) */
   reachable(): Promise<boolean>;
   /** From the unlock screen: drop the stored session on this device and sign in with a code. */
   signInWithCode(): Promise<void>;
-  /** "Set a screen lock" screen: check again. */
-  retryScreenLock(): Promise<void>;
-  /** Biometric unlock (opted in): reading the hardware-bound key is the check. */
+  /** Biometric unlock (turned on): reading the hardware-bound key is the check. */
   unlockWithBiometric(): Promise<BiometricUnlockOutcome>;
-  /** The one-time biometric offer after the PIN is set is done (either answer). */
-  finishBiometricOffer(): Promise<void>;
+  /** The "fingerprint unlock is on" screen is done; `pinOnly`: the user chose the PIN only. */
+  finishBiometricOffer(pinOnly: boolean): Promise<void>;
   lock(): Promise<void>;
   logout(scope: 'this_device' | 'everywhere'): Promise<void>;
   /** The first server PIN was set (PUT /auth/pin answered 204 or pin_already_set). */
@@ -77,10 +63,8 @@ export type SessionActions = {
 type SessionContextValue = SessionActions & {
   readonly state: AuthState;
   readonly session: Session;
-  /** Signed in with the device passcode while offline: sensitive actions need a connection and the PIN. */
-  readonly offlineUnlocked: boolean;
-  /** Show the one-time "unlock with fingerprint?" offer (after the PIN was set). */
-  readonly offerBiometric: boolean;
+  /** Show the "fingerprint unlock is on" screen (once setup is done), or null. */
+  readonly offerBiometric: BiometricOffer | null;
 };
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -90,11 +74,12 @@ const SessionContext = createContext<SessionContextValue | null>(null);
  *
  *   starting -> locked (stored session; always unlock on cold start) | signed_out
  *   signed_out -> signed_in (login)
- *   locked -> signed_in (server PIN online, or the device passcode offline only)
- *           | no_screen_lock | signed_out (unreadable, session ended, "sign in with a code")
- *   signed_in -> locked (5 min in background; 5 min without a touch while open; back online
- *                after an offline passcode unlock)
+ *   locked -> signed_in (biometrics, online or offline; or the server-checked PIN, online)
+ *           | signed_out (unreadable, session ended, "sign in with a code")
+ *   signed_in -> locked (5 min in background; 5 min without a touch while open)
  *              | signed_out (logout, terminal error)
+ *
+ * The phone's own screen lock is never used or required (D-M4-23).
  *
  * Signed-in content is only rendered in `signed_in`; a cancelled unlock never shows content.
  */
@@ -121,7 +106,7 @@ export function SessionProvider({
   children: ReactNode;
 }) {
   const [state, setState] = useState<AuthState>({ status: 'starting' });
-  const [offerBiometric, setOfferBiometric] = useState(false);
+  const [offerBiometric, setOfferBiometric] = useState<BiometricOffer | null>(null);
   const [tracker] = useState(() => idle ?? new IdleTracker());
   const [touchTracker] = useState(() => touchIdle ?? new TouchIdleTracker());
   const stateRef = useRef(state);
@@ -135,7 +120,7 @@ export function SessionProvider({
     let live = true;
     void session.start().then((stored) => {
       if (!live) return;
-      setState(stored ? { status: 'locked', notice: null } : { status: 'signed_out', reason: null });
+      setState(stored ? { status: 'locked' } : { status: 'signed_out', reason: null });
     });
     return () => {
       live = false;
@@ -174,18 +159,11 @@ export function SessionProvider({
     [consentRequired, loadSummary],
   );
 
-  const lockWith = useCallback(
-    async (notice: 'back_online' | null) => {
-      if (stateRef.current.status !== 'signed_in') return;
-      setState({ status: 'locked', notice }); // hide content first
-      await session.lock();
-    },
-    [session],
-  );
-  const lock = useCallback(() => lockWith(null), [lockWith]);
-
-  // After an offline passcode unlock, the server answering again means the PIN is needed.
-  useEffect(() => session.onBackOnline(() => void lockWith('back_online')), [session, lockWith]);
+  const lock = useCallback(async () => {
+    if (stateRef.current.status !== 'signed_in') return;
+    setState({ status: 'locked' }); // hide content first
+    await session.lock();
+  }, [session]);
 
   // No touch for 5 minutes while open and signed in: lock. Any touch resets the timer; the time in
   // the background is the other tracker's job, so coming back to the foreground restarts this one.
@@ -231,33 +209,26 @@ export function SessionProvider({
     () => ({
       state,
       session,
-      offlineUnlocked: state.status === 'signed_in' && session.isOfflineUnlocked(),
-      offerBiometric: state.status === 'signed_in' && offerBiometric,
+      offerBiometric: state.status === 'signed_in' ? offerBiometric : null,
       lock,
       async completeLogin(login) {
-        const result = await session.completeLogin(login, login.user.id);
-        if (result.kind === 'ok') {
-          setState({ status: 'signed_in', membershipCount: login.memberships.length, setup: CHECKING });
-          // The sign-in response has no consent, name or PIN state: read them from /me.
-          void loadSummary();
-        }
-        return result;
+        await session.completeLogin(login, login.user.id);
+        setOfferBiometric(null);
+        setState({ status: 'signed_in', membershipCount: login.memberships.length, setup: CHECKING });
+        // The sign-in response has no consent, name or PIN state: read them from /me.
+        void loadSummary();
+        // Biometrics on by default, shown once setup is done (a PIN created meanwhile overrides).
+        void session.biometricOffer('sign_in').then(setOfferBiometric);
       },
       async unlockWithPin(pin) {
         const result = await session.unlockWithPin(pin);
-        if (result.kind === 'ok') signedIn();
-        if (result.kind === 'no_screen_lock') setState({ status: 'no_screen_lock' });
+        if (result.kind === 'ok') {
+          signedIn();
+          // After a changed-fingerprints invalidation: offer it again now the PIN was accepted.
+          void session.biometricOffer('pin_unlock').then(setOfferBiometric);
+        }
         if (result.kind === 'signed_out') {
           // Unreadable data or an ended session was reported through `signedOut`.
-          setState((prev) => (prev.status === 'signed_out' ? prev : { status: 'signed_out', reason: null }));
-        }
-        return result;
-      },
-      async unlockOffline() {
-        const result = await session.unlockOffline();
-        if (result.kind === 'ok') signedIn();
-        if (result.kind === 'no_screen_lock') setState({ status: 'no_screen_lock' });
-        if (result.kind === 'signed_out') {
           setState((prev) => (prev.status === 'signed_out' ? prev : { status: 'signed_out', reason: null }));
         }
         return result;
@@ -268,28 +239,24 @@ export function SessionProvider({
         // here, and the old session expires on the server.
         await session.logout();
       },
-      async retryScreenLock() {
-        if (await session.hasScreenLock()) setState({ status: 'locked', notice: null });
-      },
       async unlockWithBiometric() {
         const result = await session.unlockWithBiometric(t('unlock.biometric.prompt'));
         if (result.kind === 'ok') signedIn();
-        if (result.kind === 'no_screen_lock') setState({ status: 'no_screen_lock' });
         if (result.kind === 'signed_out') {
           setState((prev) => (prev.status === 'signed_out' ? prev : { status: 'signed_out', reason: null }));
         }
         return result;
       },
-      async finishBiometricOffer() {
-        await session.markBiometricOffered();
-        setOfferBiometric(false);
+      async finishBiometricOffer(pinOnly) {
+        if (pinOnly) await session.disableBiometric();
+        setOfferBiometric(null);
       },
       pinSet() {
         setState((prev) =>
           prev.status === 'signed_in' ? { ...prev, setup: { ...prev.setup, pin: 'set' } } : prev,
         );
-        // Offered once, only where strong biometrics are enrolled.
-        void session.shouldOfferBiometric().then(setOfferBiometric);
+        // Biometrics on by default right after the PIN is created (strong biometrics only).
+        void session.biometricOffer('pin_set').then(setOfferBiometric);
       },
       applyMe(me) {
         setState((prev) =>

@@ -30,8 +30,8 @@ export function setPinOutcome(result: StepUpResult<null>): 'done' | MessageKey {
 }
 
 /**
- * First-time setup: the user must create the SERVER step-up PIN before using the app,
- * because recording a payment needs it. Shown while GET /me says `has_pin: false`; there is no
+ * First-time setup: the user must create the SERVER PIN before using the app. It opens the app
+ * when biometrics are off or fail (POST /auth/unlock) and confirms sensitive actions. Shown while GET /me says `has_pin: false`; there is no
  * skip. The app only collects the six digits twice and sends them; the server checks the rules
  * (no repeats, no runs, not the phone number's end) and stores only a hash. This is not the
  * phone's screen lock. The PIN is never shown, kept or logged.

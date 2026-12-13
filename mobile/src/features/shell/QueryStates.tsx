@@ -24,7 +24,7 @@ export function NoData({
   loading: boolean;
   error: ReadError | null;
   onRetry: () => void;
-  /** Shown above the error (e.g. opened offline with the phone's screen lock). */
+  /** Shown above the error. */
   notice?: string;
 }) {
   if (loading || error === null) return <Loading label={t('common.loading')} />;

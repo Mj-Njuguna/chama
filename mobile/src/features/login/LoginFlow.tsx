@@ -1,7 +1,6 @@
-import { useRef, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-import type { LoginResult } from '../../auth/session';
 import { t } from '../../i18n';
 import { normalizePhone } from '../../lib/phone';
 import { useCountdown } from '../../lib/useCountdown';
@@ -24,8 +23,8 @@ import { formatWait, loginErrorView, phoneErrorMessage } from './messages';
 type Props = {
   api: LoginApi;
   installationId: () => Promise<string>;
-  /** Stores the session (may show the one "confirm it's you" prompt). */
-  completeLogin: (login: LoginResponse) => Promise<LoginResult>;
+  /** Stores the session and signs in (no prompt, no phone screen lock needed). */
+  completeLogin: (login: LoginResponse) => Promise<void>;
   /** Shown above the form, e.g. why the user was signed out. */
   notice?: string;
   /** Development builds only: reads the code from the backend's fake outbox. */
@@ -47,8 +46,6 @@ export function LoginFlow({ api, installationId, completeLogin, notice, devReadC
   const [message, setMessage] = useState<string | null>(null);
   const [messageTone, setMessageTone] = useState<BannerTone>('error');
   const [phoneError, setPhoneError] = useState<string | undefined>();
-  const [confirm, setConfirm] = useState<'cancelled' | 'no_screen_lock' | null>(null);
-  const pendingLogin = useRef<LoginResponse | null>(null);
   const resend = useCountdown();
   const blocked = useCountdown();
 
@@ -91,16 +88,6 @@ export function LoginFlow({ api, installationId, completeLogin, notice, devReadC
     await sendCode(normalized.e164);
   }
 
-  async function finish(login: LoginResponse): Promise<void> {
-    const stored = await completeLogin(login);
-    if (stored.kind === 'ok') {
-      pendingLogin.current = null;
-      return;
-    }
-    pendingLogin.current = login;
-    setConfirm(stored.kind);
-  }
-
   async function onSubmitCode(): Promise<void> {
     if (challenge === null) return;
     setBusy(true);
@@ -108,23 +95,11 @@ export function LoginFlow({ api, installationId, completeLogin, notice, devReadC
     try {
       const result = await api.verifyOtp(challenge.id, code, await installationId());
       if (result.ok) {
-        await finish(result.data);
+        await completeLogin(result.data);
         return;
       }
       const view = showError(result.error);
       if (view.codeRejected) setCode('');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function onRetryConfirm(): Promise<void> {
-    const login = pendingLogin.current;
-    if (login === null) return;
-    setBusy(true);
-    try {
-      setConfirm(null);
-      await finish(login);
     } finally {
       setBusy(false);
     }
@@ -142,31 +117,6 @@ export function LoginFlow({ api, installationId, completeLogin, notice, devReadC
   const waiting = blocked.secondsLeft > 0;
   const banner =
     message !== null ? <Banner tone={messageTone} message={message} testID="login-message" /> : null;
-
-  if (confirm !== null) {
-    return (
-      <Screen
-        testID="login-confirm"
-        centered
-        footer={<Button label={t('login.confirm.retry')} busy={busy} onPress={() => void onRetryConfirm()} />}
-      >
-        <HeroIcon name="lock-outline" />
-        <Heading level="display">{t('login.title')}</Heading>
-        {confirm === 'no_screen_lock' ? (
-          <>
-            <Text>{t('lock.noScreenLock')}</Text>
-            <Button
-              variant="secondary"
-              label={t('lock.openSettings')}
-              onPress={() => void Linking.openSettings()}
-            />
-          </>
-        ) : (
-          <Text>{t('login.confirm.cancelled')}</Text>
-        )}
-      </Screen>
-    );
-  }
 
   if (challenge === null) {
     return (

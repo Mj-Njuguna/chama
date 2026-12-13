@@ -22,7 +22,7 @@ export type SessionDeps = {
   readonly requests?: { abort(): void };
   /** First launch after a (re)install: stale credentials are wiped (see firstRun.ts). */
   readonly installMarker?: InstallMarker;
-  /** Opt-in biometric unlock key (biometricKey.ts). */
+  /** Biometric unlock key (biometricKey.ts). */
   readonly biometric?: BiometricUnlock;
   readonly newInstallationId: () => string;
   /** Called after every wipe that should show the login screen. */
@@ -33,36 +33,31 @@ export type SessionDeps = {
   readonly sleep?: (ms: number) => Promise<void>;
 };
 
-export type LoginResult = { readonly kind: 'ok' } | { readonly kind: 'cancelled' | 'no_screen_lock' };
-
-export type UnlockOutcome =
-  | { readonly kind: 'ok' }
-  | { readonly kind: 'signed_out' }
-  | { readonly kind: 'cancelled' }
-  | { readonly kind: 'no_screen_lock' };
-
 /** Online unlock with the server PIN. */
 export type PinUnlockOutcome =
   | { readonly kind: 'ok' }
   | { readonly kind: 'signed_out' }
-  | { readonly kind: 'no_screen_lock' }
-  /** No HTTP answer (failed or timed out): the device passcode may be offered. */
+  /** No HTTP answer (failed or timed out): the PIN needs a connection (D-M4-24). */
   | { readonly kind: 'offline' }
   /** The server answered but did not unlock (wrong or locked PIN, a code needed, 5xx...). */
   | { readonly kind: 'refused'; readonly error: ApiError };
 
-/** Offline-only unlock with the device screen lock. */
-export type OfflineUnlockOutcome = UnlockOutcome | { readonly kind: 'online' };
-
-/** Biometric unlock (opted in). */
+/** Biometric unlock (turned on). Works offline. */
 export type BiometricUnlockOutcome =
   | { readonly kind: 'ok' }
   | { readonly kind: 'signed_out' }
-  | { readonly kind: 'no_screen_lock' }
   /** Cancelled or not matched: counts toward the 3 tries (on the phone only). */
   | { readonly kind: 'failed' }
-  /** The key is gone (biometrics changed or removed): the setting was turned off. */
+  /** The key is gone (biometrics changed or removed): the PIN, then an offer to turn it on again. */
   | { readonly kind: 'invalidated' };
+
+/**
+ * The "fingerprint unlock is on" screen (D-M4-23, D-M4-26), shown once setup is done:
+ * - `new_pin`: the PIN was just created in this session (the server has just seen it);
+ * - `sign_in`: a code sign-in with a PIN set earlier: turning it on asks for the PIN first;
+ * - `changed`: the key was invalidated and the PIN has just unlocked the app.
+ */
+export type BiometricOffer = 'new_pin' | 'sign_in' | 'changed';
 
 const TERMINAL_ON_UNLOCK = new Set<string>([
   'refresh_reused',
@@ -82,13 +77,6 @@ export class Session {
   private binding: VaultBinding | null = null;
   /** A lock in progress: an unlock that arrives meanwhile waits for it to finish. */
   private locking: Promise<void> | null = null;
-  /**
-   * Opened with the device passcode while offline. No refresh reaches the server in this mode;
-   * as soon as the server answers again the app locks and asks for the PIN.
-   */
-  private offlineMode = false;
-  private probing = false;
-  private readonly backOnline = new Set<() => void>();
 
   constructor(private readonly deps: SessionDeps) {
     this.tokens = new TokenManager({
@@ -96,8 +84,6 @@ export class Session {
       persistRefreshToken: (token) => this.persist(token),
       onTerminal: (reason) => this.wipeTerminal(reason),
       abortAuthedRequests: () => deps.requests?.abort(),
-      refreshBlocked: () => this.offlineMode,
-      onRefreshBlocked: () => void this.checkBackOnline(),
       ...(deps.onConsentRequired === undefined ? {} : { onConsentRequired: deps.onConsentRequired }),
       now: deps.now ?? Date.now,
       sleep: deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
@@ -110,19 +96,16 @@ export class Session {
   }
 
   /**
-   * After `POST /auth/otp/verify`. Stores the refresh token (the first store may show one
-   * "confirm it's you" prompt). On cancel nothing is stored and no session starts; the caller
-   * may call again with the same pair.
+   * After `POST /auth/otp/verify`: stores the refresh token and starts the session. No prompt and
+   * no phone screen lock needed (D-M4-23).
    */
-  async completeLogin(pair: TokenPair, userId: string): Promise<LoginResult> {
+  async completeLogin(pair: TokenPair, userId: string): Promise<void> {
     const binding: VaultBinding = { userId, installationId: await this.installationId() };
     const stored = await this.deps.vault.store(pair.refresh_token, binding);
-    if (stored.kind === 'cancelled' || stored.kind === 'no_screen_lock') return { kind: stored.kind };
     if (stored.kind !== 'ok') throw new VaultWriteError('vault refused the first store');
     await this.deps.identity.setUserId(userId);
     this.binding = binding;
     this.tokens.startSession({ refreshToken: pair.refresh_token, accessToken: pair.access_token });
-    return { kind: 'ok' };
   }
 
   /**
@@ -145,23 +128,6 @@ export class Session {
     return this.deps.probe();
   }
 
-  hasScreenLock(): Promise<boolean> {
-    return this.deps.vault.hasScreenLock();
-  }
-
-  /** Opened with the device passcode offline: sensitive actions need a connection and the PIN. */
-  isOfflineUnlocked(): boolean {
-    return this.offlineMode;
-  }
-
-  /** Called when the server answers again after an offline passcode unlock. Returns unsubscribe. */
-  onBackOnline(listener: () => void): () => void {
-    this.backOnline.add(listener);
-    return () => {
-      this.backOnline.delete(listener);
-    };
-  }
-
   /**
    * Online unlock: the stored token (read without a prompt) and the PIN go to POST /auth/unlock;
    * the server checks the PIN and only then rotates the token. Never retried: a retry would
@@ -174,7 +140,6 @@ export class Session {
       await this.deps.vault.wipe();
       return { kind: 'signed_out' };
     }
-    if (!(await this.deps.vault.hasScreenLock())) return this.screenLockRemoved();
     const peeked = await this.deps.vault.peek(binding);
     if (peeked.kind === 'empty') {
       await this.deps.identity.clear('user');
@@ -202,7 +167,6 @@ export class Session {
       return { kind: 'signed_out' };
     }
     this.binding = binding;
-    this.offlineMode = false;
     this.tokens.startSession({
       refreshToken: result.pair.refresh_token,
       accessToken: result.pair.access_token,
@@ -210,50 +174,37 @@ export class Session {
     return { kind: 'ok' };
   }
 
-  /**
-   * Offline-only unlock with the device screen lock. Refused (`online`) whenever the server
-   * answers: then the PIN is the way in. The session stays in offline mode until the server is
-   * back, when the app locks and asks for the PIN.
-   */
-  async unlockOffline(): Promise<OfflineUnlockOutcome> {
-    if (await this.deps.probe()) return { kind: 'online' };
-    this.offlineMode = true; // before startSession, so no refresh can slip out
-    const outcome = await this.unlockWithDevicePrompt();
-    if (outcome.kind !== 'ok') this.offlineMode = false;
-    if (outcome.kind === 'no_screen_lock') return this.screenLockRemoved();
-    return outcome;
-  }
-
-  /** Opted in to biometric unlock on this device? */
+  /** Biometric unlock turned on on this device? */
   async biometricEnabled(): Promise<boolean> {
     return (await this.deps.biometric?.isEnabled()) ?? false;
   }
 
-  /** Strong biometrics usable here (otherwise the opt-in is never shown). */
+  /** Strong biometrics usable here (otherwise it is never offered: PIN only). */
   async biometricAvailable(): Promise<boolean> {
     return (await this.deps.biometric?.available()) ?? false;
   }
 
-  /** The one-time offer after the PIN is set: only with strong biometrics, never twice. */
-  async shouldOfferBiometric(): Promise<boolean> {
+  /**
+   * Which "fingerprint unlock is on" screen to show after `event`, or null (strong biometrics
+   * missing, or already on). A changed-fingerprints key is offered again after any of them.
+   */
+  async biometricOffer(event: 'pin_set' | 'sign_in' | 'pin_unlock'): Promise<BiometricOffer | null> {
     const bio = this.deps.biometric;
-    if (bio === undefined || (await bio.wasOffered()) || (await bio.isEnabled())) return false;
-    return bio.available();
-  }
-
-  async markBiometricOffered(): Promise<void> {
-    await this.deps.biometric?.markOffered();
+    if (bio === undefined || (await bio.isEnabled()) || !(await bio.available())) return null;
+    if (await bio.wasChanged()) return 'changed';
+    if (event === 'pin_unlock') return null;
+    return event === 'pin_set' ? 'new_pin' : 'sign_in';
   }
 
   /**
-   * Turn biometric unlock on. The caller has just had the PIN checked by the server
-   * (POST /auth/step-up/pin); this stores the key and reads it once.
+   * Turn biometric unlock on: stores the key and reads it once (one biometric touch). The caller
+   * decides whether the PIN must be checked first (see BiometricOffer and useEnableBiometric).
    */
   async enableBiometric(prompt: string): Promise<'ok' | 'failed' | 'unavailable'> {
     return this.deps.biometric?.enable(prompt) ?? 'unavailable';
   }
 
-  /** Turn biometric unlock off: the key is deleted. */
+  /** Turn biometric unlock off ("Use PIN only", Profile): the key is deleted. */
   async disableBiometric(): Promise<void> {
     await this.deps.biometric?.disable();
   }
@@ -272,10 +223,9 @@ export class Session {
       await this.deps.vault.wipe();
       return { kind: 'signed_out' };
     }
-    if (!(await this.deps.vault.hasScreenLock())) return this.screenLockRemoved();
     const read = await bio.read(prompt);
     if (read.kind === 'invalidated') {
-      await bio.disable();
+      await bio.invalidate();
       return { kind: 'invalidated' };
     }
     if (read.kind === 'failed') return { kind: 'failed' };
@@ -290,7 +240,7 @@ export class Session {
       return { kind: 'signed_out' };
     }
     this.binding = binding;
-    this.offlineMode = false;
+    // The access token is not stored: the first API call refreshes.
     this.tokens.startSession({ refreshToken: loaded.refreshToken, accessToken: null });
     return { kind: 'ok' };
   }
@@ -304,42 +254,6 @@ export class Session {
     return userId !== null && installationId !== null;
   }
 
-  /** The device screen-lock prompt, then the refresh token is in memory (offline path only). */
-  private async unlockWithDevicePrompt(): Promise<UnlockOutcome> {
-    // The unlock screen can appear (and prompt) before an idle re-lock has finished waiting for a
-    // refresh. Unlocking then would load the OLD stored token and start a new session, so the
-    // in-flight rotation would be thrown away and the next refresh would get refresh_reused.
-    if (this.locking !== null) await this.locking;
-    const binding = await this.storedBinding();
-    if (binding === null) {
-      await this.deps.vault.wipe();
-      return { kind: 'signed_out' };
-    }
-    const unlocked = await this.deps.vault.unlock(binding);
-    switch (unlocked.kind) {
-      case 'cancelled':
-      case 'no_screen_lock':
-        return { kind: unlocked.kind };
-      case 'empty':
-        await this.deps.identity.clear('user');
-        return { kind: 'signed_out' };
-      case 'unreadable':
-        await this.wipeTerminal('unreadable_credentials');
-        return { kind: 'signed_out' };
-      case 'ok':
-        break;
-    }
-    const loaded = await this.deps.vault.load();
-    if (loaded.kind !== 'ok') {
-      await this.wipeTerminal('unreadable_credentials');
-      return { kind: 'signed_out' };
-    }
-    this.binding = binding;
-    // The access token is not stored: the first API call refreshes.
-    this.tokens.startSession({ refreshToken: loaded.refreshToken, accessToken: null });
-    return { kind: 'ok' };
-  }
-
   /**
    * Idle re-lock or explicit lock. Waits for an in-flight refresh first and lets no new one
    * start: locking the vault mid-rotation would lose the new refresh token and force a
@@ -349,7 +263,6 @@ export class Session {
     this.locking ??= (async () => {
       await this.tokens.closeForLock();
       this.binding = null;
-      this.offlineMode = false;
       await this.deps.vault.lock();
     })().finally(() => {
       this.locking = null;
@@ -361,17 +274,10 @@ export class Session {
   async logout(): Promise<void> {
     this.tokens.clear();
     this.binding = null;
-    this.offlineMode = false;
     await this.deps.vault.wipe();
     await this.deps.biometric?.disable();
     await this.deps.identity.clear('user');
     this.deps.onSignedOut('user_logout');
-  }
-
-  /** The phone's screen lock is gone: biometrics off and the key deleted; ask for a lock again. */
-  private async screenLockRemoved(): Promise<{ readonly kind: 'no_screen_lock' }> {
-    await this.deps.biometric?.disable();
-    return { kind: 'no_screen_lock' };
   }
 
   private async storedBinding(): Promise<VaultBinding | null> {
@@ -380,17 +286,6 @@ export class Session {
       this.deps.identity.getInstallationId(),
     ]);
     return userId === null || installationId === null ? null : { userId, installationId };
-  }
-
-  /** After an offline passcode unlock: is the server back? Then the app must ask for the PIN. */
-  private async checkBackOnline(): Promise<void> {
-    if (this.probing || !this.offlineMode) return;
-    this.probing = true;
-    try {
-      if ((await this.deps.probe()) && this.offlineMode) this.backOnline.forEach((listener) => listener());
-    } finally {
-      this.probing = false;
-    }
   }
 
   private async persist(refreshToken: string): Promise<void> {
@@ -402,7 +297,6 @@ export class Session {
   private async wipeTerminal(reason: TerminalReason | 'unreadable_credentials'): Promise<void> {
     this.tokens.clear();
     this.binding = null;
-    this.offlineMode = false;
     await this.deps.vault.wipe();
     await this.deps.biometric?.disable(); // any session end, the 90-day cap included
     await this.deps.identity.clear('all');
