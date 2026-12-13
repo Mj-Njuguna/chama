@@ -934,6 +934,53 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: chama_not_available
+  /api/v1/chama/cycles/close:
+    post:
+      operationId: chama_cycles_close
+      description: |-
+        Close finished contribution cycles (officials, fresh PIN). Irreversible: a closed cycle
+        takes no new obligations; unpaid contributions stay open as arrears.
+      tags:
+      - chama
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CyclesCloseInRequest'
+        required: true
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClosedCycles'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: validation_error
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: permission_denied, step_up_required, pin_not_set, chama_frozen
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available, not_found
   /api/v1/chama/cycles/current:
     get:
       operationId: chama_cycle_current
@@ -3260,6 +3307,193 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: chama_not_available
+  /api/v1/chama/shareouts:
+    get:
+      operationId: chama_shareouts
+      description: 'Year-end shareouts: list them (officials), or create a plan (officials,
+        fresh PIN).'
+      tags:
+      - chama
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShareoutList'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: permission_denied
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available
+    post:
+      operationId: chama_shareout_create
+      description: 'Year-end shareouts: list them (officials), or create a plan (officials,
+        fresh PIN).'
+      tags:
+      - chama
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShareoutCreateRequest'
+        required: true
+      security:
+      - bearerSession: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shareout'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: validation_error
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: permission_denied, step_up_required, pin_not_set
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: 'state_conflict: period_not_ended, cycles_open, shareout_loss,
+            shareout_overlap, needs_second_official, shareout_decided, plan_changed,
+            already_signed'
+  /api/v1/chama/shareouts/{shareout_id}:
+    get:
+      operationId: chama_shareout
+      parameters:
+      - in: path
+        name: shareout_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - chama
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shareout'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: permission_denied
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available, not_found
+  /api/v1/chama/shareouts/{shareout_id}/sign:
+    post:
+      operationId: chama_shareout_sign
+      description: Sign a plan's hash (officials, fresh PIN). The second official's
+        signature posts it.
+      parameters:
+      - in: path
+        name: shareout_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - chama
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShareoutSignRequest'
+        required: true
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shareout'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: validation_error
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: permission_denied, step_up_required, pin_not_set
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available, not_found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: 'state_conflict: period_not_ended, cycles_open, shareout_loss,
+            shareout_overlap, needs_second_official, shareout_decided, plan_changed,
+            already_signed'
   /api/v1/chama/statement:
     get:
       operationId: chama_statement
@@ -3983,6 +4217,47 @@ components:
       - name
       - role
       - status
+    ClosedCycle:
+      type: object
+      properties:
+        cycle_id:
+          type: string
+          format: uuid
+        period_start:
+          type: string
+          format: date
+        due_date:
+          type: string
+          format: date
+        expected_minor:
+          type: integer
+        paid_minor:
+          type: integer
+        waived_minor:
+          type: integer
+        unpaid_minor:
+          type: integer
+          description: Stays open as arrears.
+        members_in_arrears:
+          type: integer
+      required:
+      - cycle_id
+      - due_date
+      - expected_minor
+      - members_in_arrears
+      - paid_minor
+      - period_start
+      - unpaid_minor
+      - waived_minor
+    ClosedCycles:
+      type: object
+      properties:
+        closed:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClosedCycle'
+      required:
+      - closed
     Collection:
       type: object
       properties:
@@ -4255,6 +4530,16 @@ components:
       description: |-
         * `open` - open
         * `closed` - closed
+    CyclesCloseInRequest:
+      type: object
+      properties:
+        through:
+          type: string
+          format: date
+          description: Close every open cycle whose grace ended on or before this
+            day (and before today). Irreversible.
+      required:
+      - through
     DecisionStatusEnum:
       enum:
       - pending
@@ -4641,6 +4926,13 @@ components:
             * `same_official` - same_official
             * `expense_decided` - expense_decided
             * `needs_second_official` - needs_second_official
+            * `period_not_ended` - period_not_ended
+            * `cycles_open` - cycles_open
+            * `shareout_loss` - shareout_loss
+            * `shareout_overlap` - shareout_overlap
+            * `shareout_decided` - shareout_decided
+            * `plan_changed` - plan_changed
+            * `already_signed` - already_signed
             * `illegal_transition` - illegal_transition
             * `loan_changed` - loan_changed
             * `not_borrower` - not_borrower
@@ -4706,6 +4998,13 @@ components:
       - same_official
       - expense_decided
       - needs_second_official
+      - period_not_ended
+      - cycles_open
+      - shareout_loss
+      - shareout_overlap
+      - shareout_decided
+      - plan_changed
+      - already_signed
       - illegal_transition
       - loan_changed
       - not_borrower
@@ -4742,6 +5041,13 @@ components:
         * `same_official` - same_official
         * `expense_decided` - expense_decided
         * `needs_second_official` - needs_second_official
+        * `period_not_ended` - period_not_ended
+        * `cycles_open` - cycles_open
+        * `shareout_loss` - shareout_loss
+        * `shareout_overlap` - shareout_overlap
+        * `shareout_decided` - shareout_decided
+        * `plan_changed` - plan_changed
+        * `already_signed` - already_signed
         * `illegal_transition` - illegal_transition
         * `loan_changed` - loan_changed
         * `not_borrower` - not_borrower
@@ -6176,6 +6482,8 @@ components:
       - export_data
       - request_statement
       - request_audit_report
+      - close_cycles
+      - post_shareout
       - payment_linking
       - allocate_payment
       - apply_loan
@@ -6198,6 +6506,8 @@ components:
         * `export_data` - export_data
         * `request_statement` - request_statement
         * `request_audit_report` - request_audit_report
+        * `close_cycles` - close_cycles
+        * `post_shareout` - post_shareout
         * `payment_linking` - payment_linking
         * `allocate_payment` - allocate_payment
         * `apply_loan` - apply_loan
@@ -6590,6 +6900,83 @@ components:
             $ref: '#/components/schemas/SecurityEventOut'
       required:
       - events
+    Shareout:
+      type: object
+      properties:
+        shareout_id:
+          type: string
+          format: uuid
+        period_start:
+          type: string
+          format: date
+        period_end:
+          type: string
+          format: date
+        reserve_percent:
+          type: integer
+        status:
+          $ref: '#/components/schemas/ShareoutStatusEnum'
+        plan_hash:
+          type: string
+          description: SHA-256 of the plan. Officials sign this.
+        plan:
+          $ref: '#/components/schemas/ShareoutPlan'
+        created_by_member_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        decided_at:
+          type: string
+          format: date-time
+          nullable: true
+        signatures:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShareoutSignature'
+      required:
+      - created_at
+      - created_by_member_id
+      - decided_at
+      - period_end
+      - period_start
+      - plan
+      - plan_hash
+      - reserve_percent
+      - shareout_id
+      - signatures
+      - status
+    ShareoutCreateRequest:
+      type: object
+      description: The period must have ended before today (``period_not_ended`` otherwise).
+      properties:
+        start:
+          type: string
+          format: date
+          description: First day of the period (Africa/Nairobi).
+        end:
+          type: string
+          format: date
+          description: Last day of the period, not after today.
+        reserve_percent:
+          type: integer
+          maximum: 100
+          minimum: 0
+          default: 0
+          description: Of the profit, 0-100.
+      required:
+      - end
+      - start
+    ShareoutList:
+      type: object
+      properties:
+        shareouts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Shareout'
+      required:
+      - shareouts
     ShareoutMember:
       type: object
       properties:
@@ -6632,6 +7019,114 @@ components:
       - profit_share_minor
       - savings_minor
       - uncovered_minor
+    ShareoutPlan:
+      type: object
+      properties:
+        version:
+          type: integer
+        start:
+          type: string
+          format: date
+        end:
+          type: string
+          format: date
+        as_of:
+          type: string
+          format: date
+          description: The day the numbers were computed; sign that day.
+        reserve_percent:
+          type: integer
+        interest_received_minor:
+          type: integer
+        fines_received_minor:
+          type: integer
+        expenses_minor:
+          type: integer
+        profit_minor:
+          type: integer
+        reserve_minor:
+          type: integer
+        rounding_remainder_minor:
+          type: integer
+        distributed_profit_minor:
+          type: integer
+        total_payout_minor:
+          type: integer
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShareoutPlanMember'
+      required:
+      - as_of
+      - distributed_profit_minor
+      - end
+      - expenses_minor
+      - fines_received_minor
+      - interest_received_minor
+      - members
+      - profit_minor
+      - reserve_minor
+      - reserve_percent
+      - rounding_remainder_minor
+      - start
+      - total_payout_minor
+      - version
+    ShareoutPlanLoan:
+      type: object
+      properties:
+        loan_id:
+          type: string
+          format: uuid
+        payoff_minor:
+          type: integer
+          description: Payoff today, interest by days included.
+        deducted_minor:
+          type: integer
+      required:
+      - deducted_minor
+      - loan_id
+      - payoff_minor
+    ShareoutPlanMember:
+      type: object
+      properties:
+        member_id:
+          type: string
+          format: uuid
+        savings_at_close_minor:
+          type: integer
+        savings_paid_out_minor:
+          type: integer
+        savings_kept_minor:
+          type: integer
+          description: 'Savings held at close that stay: pledged for someone else''s
+            loan, or spent.'
+        profit_share_minor:
+          type: integer
+        fines_deducted_minor:
+          type: integer
+        loans:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShareoutPlanLoan'
+        loans_deducted_minor:
+          type: integer
+        payout_minor:
+          type: integer
+          description: Owed to the member; paid outside the app.
+        still_owed_minor:
+          type: integer
+          description: What the payout could not cover.
+      required:
+      - fines_deducted_minor
+      - loans
+      - loans_deducted_minor
+      - member_id
+      - payout_minor
+      - profit_share_minor
+      - savings_at_close_minor
+      - savings_kept_minor
+      - savings_paid_out_minor
+      - still_owed_minor
     ShareoutPreview:
       type: object
       properties:
@@ -6647,8 +7142,16 @@ components:
           type: integer
         interest_income_minor:
           type: integer
+          description: Charged in the period.
         fine_income_minor:
           type: integer
+          description: Charged in the period.
+        interest_received_minor:
+          type: integer
+          description: 'Received: counts as profit.'
+        fines_received_minor:
+          type: integer
+          description: 'Received: counts as profit.'
         expenses_minor:
           type: integer
         write_offs_minor:
@@ -6694,7 +7197,9 @@ components:
       - end
       - expenses_minor
       - fine_income_minor
+      - fines_received_minor
       - interest_income_minor
+      - interest_received_minor
       - loss_minor
       - members
       - open_cycles
@@ -6707,6 +7212,38 @@ components:
       - total_savings_minor
       - total_uncovered_minor
       - write_offs_minor
+    ShareoutSignRequest:
+      type: object
+      properties:
+        plan_hash:
+          type: string
+          minLength: 1
+          description: The hash you were shown.
+          pattern: ^[0-9a-f]{64}$
+      required:
+      - plan_hash
+    ShareoutSignature:
+      type: object
+      properties:
+        member_id:
+          type: string
+          format: uuid
+        signed_at:
+          type: string
+          format: date-time
+      required:
+      - member_id
+      - signed_at
+    ShareoutStatusEnum:
+      enum:
+      - pending
+      - posted
+      - stale
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `posted` - Posted
+        * `stale` - Stale
     SourceEnum:
       enum:
       - c2b

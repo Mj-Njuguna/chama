@@ -35,6 +35,10 @@ class Cycle(models.Model):
     grace_until = models.DateField()  # last day without a fine
     amount_minor = models.BigIntegerField()
     status = models.CharField(max_length=8, choices=CycleStatus.choices, default=CycleStatus.OPEN)
+    # Closing is irreversible (a database trigger refuses closed -> open) and freezes the cycle:
+    # no new obligations in it. Unpaid contributions stay open, as arrears (owner, 2026-12-13).
+    closed_at = models.DateTimeField(null=True, blank=True)
+    closed_by_member_id = models.UUIDField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -53,6 +57,17 @@ class Cycle(models.Model):
             ),
             models.CheckConstraint(
                 condition=models.Q(status__in=CycleStatus.values), name="contrib_cycle_status_valid"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(status=CycleStatus.OPEN, closed_at__isnull=True)
+                    | models.Q(
+                        status=CycleStatus.CLOSED,
+                        closed_at__isnull=False,
+                        closed_by_member_id__isnull=False,
+                    )
+                ),
+                name="contrib_cycle_closed_consistent",
             ),
         ]
         indexes: ClassVar = [

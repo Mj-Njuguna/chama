@@ -32,6 +32,9 @@ READ_ONLY_TABLES = {
     "ledger_expense": {"SELECT", "INSERT", "UPDATE"},
     # Generated PDFs are deleted after 24 hours.
     "reports_document": {"SELECT", "INSERT", "UPDATE", "DELETE"},
+    # Shareout plans change status but are never deleted; signatures are append-only.
+    "reports_shareout": {"SELECT", "INSERT", "UPDATE"},
+    "reports_shareoutsignature": {"SELECT", "INSERT"},
     # Payments are append-only; callback routes are written once.
     "payments_payment": {"SELECT", "INSERT"},
     "payments_paymentallocation": {"SELECT", "INSERT"},

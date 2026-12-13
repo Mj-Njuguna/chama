@@ -422,6 +422,26 @@ export interface paths {
         patch: operations["chama_constitution_update"];
         trace?: never;
     };
+    "/api/v1/chama/cycles/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Close finished contribution cycles (officials, fresh PIN). Irreversible: a closed cycle
+         *     takes no new obligations; unpaid contributions stay open as arrears.
+         */
+        post: operations["chama_cycles_close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/chama/cycles/current": {
         parameters: {
             query?: never;
@@ -1213,6 +1233,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/chama/shareouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Year-end shareouts: list them (officials), or create a plan (officials, fresh PIN). */
+        get: operations["chama_shareouts"];
+        put?: never;
+        /** @description Year-end shareouts: list them (officials), or create a plan (officials, fresh PIN). */
+        post: operations["chama_shareout_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chama/shareouts/{shareout_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["chama_shareout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chama/shareouts/{shareout_id}/sign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Sign a plan's hash (officials, fresh PIN). The second official's signature posts it. */
+        post: operations["chama_shareout_sign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/chama/statement": {
         parameters: {
             query?: never;
@@ -1511,6 +1582,23 @@ export interface components {
             role: components["schemas"]["RoleEnum"];
             status: components["schemas"]["MembershipStatusEnum"];
         };
+        ClosedCycle: {
+            /** Format: uuid */
+            cycle_id: string;
+            /** Format: date */
+            period_start: string;
+            /** Format: date */
+            due_date: string;
+            expected_minor: number;
+            paid_minor: number;
+            waived_minor: number;
+            /** @description Stays open as arrears. */
+            unpaid_minor: number;
+            members_in_arrears: number;
+        };
+        ClosedCycles: {
+            closed: components["schemas"]["ClosedCycle"][];
+        };
         Collection: {
             /** Format: uuid */
             cycle_id: string | null;
@@ -1638,6 +1726,13 @@ export interface components {
          * @enum {string}
          */
         CycleStatusEnum: "open" | "closed";
+        CyclesCloseInRequest: {
+            /**
+             * Format: date
+             * @description Close every open cycle whose grace ended on or before this day (and before today). Irreversible.
+             */
+            through: string;
+        };
         /**
          * @description * `pending` - Pending
          *     * `approved` - Approved
@@ -1849,6 +1944,13 @@ export interface components {
              *     * `same_official` - same_official
              *     * `expense_decided` - expense_decided
              *     * `needs_second_official` - needs_second_official
+             *     * `period_not_ended` - period_not_ended
+             *     * `cycles_open` - cycles_open
+             *     * `shareout_loss` - shareout_loss
+             *     * `shareout_overlap` - shareout_overlap
+             *     * `shareout_decided` - shareout_decided
+             *     * `plan_changed` - plan_changed
+             *     * `already_signed` - already_signed
              *     * `illegal_transition` - illegal_transition
              *     * `loan_changed` - loan_changed
              *     * `not_borrower` - not_borrower
@@ -1904,6 +2006,13 @@ export interface components {
          *     * `same_official` - same_official
          *     * `expense_decided` - expense_decided
          *     * `needs_second_official` - needs_second_official
+         *     * `period_not_ended` - period_not_ended
+         *     * `cycles_open` - cycles_open
+         *     * `shareout_loss` - shareout_loss
+         *     * `shareout_overlap` - shareout_overlap
+         *     * `shareout_decided` - shareout_decided
+         *     * `plan_changed` - plan_changed
+         *     * `already_signed` - already_signed
          *     * `illegal_transition` - illegal_transition
          *     * `loan_changed` - loan_changed
          *     * `not_borrower` - not_borrower
@@ -1920,7 +2029,7 @@ export interface components {
          *     * `policy_version_changed` - policy_version_changed
          * @enum {string}
          */
-        ErrorReasonEnum: "invalid_format" | "invalid_number" | "country_not_allowed" | "not_mobile" | "not_six_digits" | "repeated" | "sequence" | "phone_digits" | "duplicate_receipt" | "member_not_active" | "payments_not_linked" | "payment_already_allocated" | "receipt_already_allocated" | "linking_changed" | "fine_not_open" | "waiver_pending" | "waiver_decided" | "same_official" | "expense_decided" | "needs_second_official" | "illegal_transition" | "loan_changed" | "not_borrower" | "borrower_cannot_approve" | "guarantor_cannot_approve" | "already_signed_other_step" | "not_step_holder" | "no_eligible_approver" | "not_eligible" | "pledge_not_open" | "code_not_for_this_pledge" | "insufficient_free_savings" | "recheck_failed" | "policy_version_changed";
+        ErrorReasonEnum: "invalid_format" | "invalid_number" | "country_not_allowed" | "not_mobile" | "not_six_digits" | "repeated" | "sequence" | "phone_digits" | "duplicate_receipt" | "member_not_active" | "payments_not_linked" | "payment_already_allocated" | "receipt_already_allocated" | "linking_changed" | "fine_not_open" | "waiver_pending" | "waiver_decided" | "same_official" | "expense_decided" | "needs_second_official" | "period_not_ended" | "cycles_open" | "shareout_loss" | "shareout_overlap" | "shareout_decided" | "plan_changed" | "already_signed" | "illegal_transition" | "loan_changed" | "not_borrower" | "borrower_cannot_approve" | "guarantor_cannot_approve" | "already_signed_other_step" | "not_step_holder" | "no_eligible_approver" | "not_eligible" | "pledge_not_open" | "code_not_for_this_pledge" | "insufficient_free_savings" | "recheck_failed" | "policy_version_changed";
         ExpenseInRequest: {
             category: components["schemas"]["CategoryEnum"];
             /**
@@ -2568,6 +2677,8 @@ export interface components {
          *     * `export_data` - export_data
          *     * `request_statement` - request_statement
          *     * `request_audit_report` - request_audit_report
+         *     * `close_cycles` - close_cycles
+         *     * `post_shareout` - post_shareout
          *     * `payment_linking` - payment_linking
          *     * `allocate_payment` - allocate_payment
          *     * `apply_loan` - apply_loan
@@ -2576,7 +2687,7 @@ export interface components {
          *     * `freeze_chama` - freeze_chama
          * @enum {string}
          */
-        PermissionsEnum: "view_members" | "view_constitution" | "view_group_totals" | "view_security_events" | "view_invitations" | "manage_members" | "change_roles" | "edit_constitution" | "record_receipt" | "waive_fine" | "record_expense" | "export_data" | "request_statement" | "request_audit_report" | "payment_linking" | "allocate_payment" | "apply_loan" | "sign_loan" | "review_chama_changes" | "freeze_chama";
+        PermissionsEnum: "view_members" | "view_constitution" | "view_group_totals" | "view_security_events" | "view_invitations" | "manage_members" | "change_roles" | "edit_constitution" | "record_receipt" | "waive_fine" | "record_expense" | "export_data" | "request_statement" | "request_audit_report" | "close_cycles" | "post_shareout" | "payment_linking" | "allocate_payment" | "apply_loan" | "sign_loan" | "review_chama_changes" | "freeze_chama";
         PinChangeRequest: {
             current_pin: string;
             new_pin: string;
@@ -2759,6 +2870,47 @@ export interface components {
         SecurityEvents: {
             events: components["schemas"]["SecurityEventOut"][];
         };
+        Shareout: {
+            /** Format: uuid */
+            shareout_id: string;
+            /** Format: date */
+            period_start: string;
+            /** Format: date */
+            period_end: string;
+            reserve_percent: number;
+            status: components["schemas"]["ShareoutStatusEnum"];
+            /** @description SHA-256 of the plan. Officials sign this. */
+            plan_hash: string;
+            plan: components["schemas"]["ShareoutPlan"];
+            /** Format: uuid */
+            created_by_member_id: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            decided_at: string | null;
+            signatures: components["schemas"]["ShareoutSignature"][];
+        };
+        /** @description The period must have ended before today (``period_not_ended`` otherwise). */
+        ShareoutCreateRequest: {
+            /**
+             * Format: date
+             * @description First day of the period (Africa/Nairobi).
+             */
+            start: string;
+            /**
+             * Format: date
+             * @description Last day of the period, not after today.
+             */
+            end: string;
+            /**
+             * @description Of the profit, 0-100.
+             * @default 0
+             */
+            reserve_percent: number;
+        };
+        ShareoutList: {
+            shareouts: components["schemas"]["Shareout"][];
+        };
         ShareoutMember: {
             /** Format: uuid */
             member_id: string;
@@ -2779,6 +2931,51 @@ export interface components {
             /** @description Deductions the payout could not cover; they stay owed. */
             uncovered_minor: number;
         };
+        ShareoutPlan: {
+            version: number;
+            /** Format: date */
+            start: string;
+            /** Format: date */
+            end: string;
+            /**
+             * Format: date
+             * @description The day the numbers were computed; sign that day.
+             */
+            as_of: string;
+            reserve_percent: number;
+            interest_received_minor: number;
+            fines_received_minor: number;
+            expenses_minor: number;
+            profit_minor: number;
+            reserve_minor: number;
+            rounding_remainder_minor: number;
+            distributed_profit_minor: number;
+            total_payout_minor: number;
+            members: components["schemas"]["ShareoutPlanMember"][];
+        };
+        ShareoutPlanLoan: {
+            /** Format: uuid */
+            loan_id: string;
+            /** @description Payoff today, interest by days included. */
+            payoff_minor: number;
+            deducted_minor: number;
+        };
+        ShareoutPlanMember: {
+            /** Format: uuid */
+            member_id: string;
+            savings_at_close_minor: number;
+            savings_paid_out_minor: number;
+            /** @description Savings held at close that stay: pledged for someone else's loan, or spent. */
+            savings_kept_minor: number;
+            profit_share_minor: number;
+            fines_deducted_minor: number;
+            loans: components["schemas"]["ShareoutPlanLoan"][];
+            loans_deducted_minor: number;
+            /** @description Owed to the member; paid outside the app. */
+            payout_minor: number;
+            /** @description What the payout could not cover. */
+            still_owed_minor: number;
+        };
         ShareoutPreview: {
             /** Format: date */
             start: string;
@@ -2786,8 +2983,14 @@ export interface components {
             end: string;
             days: number;
             reserve_percent: number;
+            /** @description Charged in the period. */
             interest_income_minor: number;
+            /** @description Charged in the period. */
             fine_income_minor: number;
+            /** @description Received: counts as profit. */
+            interest_received_minor: number;
+            /** @description Received: counts as profit. */
+            fines_received_minor: number;
             expenses_minor: number;
             /** @description Not recorded yet: always 0 for now. */
             write_offs_minor: number;
@@ -2808,6 +3011,23 @@ export interface components {
             open_cycles: string[];
             members: components["schemas"]["ShareoutMember"][];
         };
+        ShareoutSignRequest: {
+            /** @description The hash you were shown. */
+            plan_hash: string;
+        };
+        ShareoutSignature: {
+            /** Format: uuid */
+            member_id: string;
+            /** Format: date-time */
+            signed_at: string;
+        };
+        /**
+         * @description * `pending` - Pending
+         *     * `posted` - Posted
+         *     * `stale` - Stale
+         * @enum {string}
+         */
+        ShareoutStatusEnum: "pending" | "posted" | "stale";
         /**
          * @description * `c2b` - c2b
          *     * `stk` - stk
@@ -4214,6 +4434,65 @@ export interface operations {
                 };
             };
             /** @description chama_not_available */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_cycles_close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CyclesCloseInRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosedCycles"];
+                };
+            };
+            /** @description validation_error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description permission_denied, step_up_required, pin_not_set, chama_frozen */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available, not_found */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -7069,6 +7348,238 @@ export interface operations {
             };
             /** @description chama_not_available */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_shareouts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareoutList"];
+                };
+            };
+            /** @description not_authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description permission_denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_shareout_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareoutCreateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shareout"];
+                };
+            };
+            /** @description validation_error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description permission_denied, step_up_required, pin_not_set */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description state_conflict: period_not_ended, cycles_open, shareout_loss, shareout_overlap, needs_second_official, shareout_decided, plan_changed, already_signed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_shareout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shareout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shareout"];
+                };
+            };
+            /** @description not_authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description permission_denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available, not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_shareout_sign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shareout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareoutSignRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shareout"];
+                };
+            };
+            /** @description validation_error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description permission_denied, step_up_required, pin_not_set */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available, not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description state_conflict: period_not_ended, cycles_open, shareout_loss, shareout_overlap, needs_second_official, shareout_decided, plan_changed, already_signed */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

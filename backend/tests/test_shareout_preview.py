@@ -95,19 +95,41 @@ def _book(w: World, debit: Line, credit: Line, kind: str = "fine_assessed") -> N
     post(w.chama.id, kind, f"test:{uuid.uuid4()}", [debit, credit])
 
 
-def _income_and_costs(w: World) -> None:
-    """Fine income 200, interest income 150 (both still owed), expenses 50: profit 300."""
+def _owed(w: World, member: uuid.UUID, fine: int = 200_00, interest: int = 150_00) -> None:
+    """A fine and loan interest charged to ``member`` and still unpaid."""
     _book(
         w,
-        Line(LedgerAccount.FINES_RECEIVABLE, 200_00, w.bob),
-        Line(LedgerAccount.FINE_INCOME, -200_00),
+        Line(LedgerAccount.FINES_RECEIVABLE, fine, member),
+        Line(LedgerAccount.FINE_INCOME, -fine),
     )
-    _book(
-        w,
-        Line(LedgerAccount.INTEREST_RECEIVABLE, 150_00, w.bob),
-        Line(LedgerAccount.INTEREST_INCOME, -150_00),
-        "interest_charged",
+    if interest:
+        _book(
+            w,
+            Line(LedgerAccount.INTEREST_RECEIVABLE, interest, member),
+            Line(LedgerAccount.INTEREST_INCOME, -interest),
+            "interest_charged",
+        )
+
+
+def _paid(w: World, member: uuid.UUID, fine: int = 200_00, interest: int = 150_00) -> None:
+    """``member`` pays their fine and interest (a payment allocated to them)."""
+    post(
+        w.chama.id,
+        "allocation",
+        f"test:{uuid.uuid4()}",
+        [
+            Line(LedgerAccount.CASH_BANK, fine + interest),
+            Line(LedgerAccount.FINES_RECEIVABLE, -fine, member),
+            Line(LedgerAccount.INTEREST_RECEIVABLE, -interest, member),
+        ],
     )
+
+
+def _income_and_costs(w: World, payer: uuid.UUID | None = None) -> None:
+    """Fines 200 and interest 150 charged and RECEIVED, expenses 50: profit 300."""
+    payer = payer or w.bob
+    _owed(w, payer)
+    _paid(w, payer)
     _book(w, Line(LedgerAccount.EXPENSES, 50_00), Line(LedgerAccount.CASH_BANK, -50_00), "expense")
 
 
@@ -125,6 +147,7 @@ def test_profit_reserve_split_and_payouts(chama):
             200_00,
             50_00,
         )
+        assert (result.interest_received_minor, result.fines_received_minor) == (150_00, 200_00)
         assert result.profit_minor == 300_00 and result.loss_minor == 0
         # 10% reserve (3,000) then 27,000 split 2:1 by weight (a one-day period: savings).
         rows = {r.member_id: r for r in result.members}
@@ -141,7 +164,8 @@ def test_the_rounding_remainder_goes_to_the_reserve(chama):
     with chama.ctx():
         for member in (chama.alice, chama.treasurer, chama.chair):
             _save(chama, member, 1_000_00)
-        _book(chama, Line(LedgerAccount.CASH_BANK, 100), Line(LedgerAccount.FINE_INCOME, -100))
+        _owed(chama, chama.bob, fine=100, interest=0)
+        _paid(chama, chama.bob, fine=100, interest=0)
         result = preview(TODAY, TODAY)
         assert [r.profit_share_minor for r in result.members] == [33, 33, 33]
         assert (result.rounding_remainder_minor, result.reserve_minor) == (1, 1)
@@ -151,7 +175,8 @@ def test_the_rounding_remainder_goes_to_the_reserve(chama):
 def test_deductions_larger_than_the_payout_leave_zero_and_the_rest_stays_owed(chama):
     with chama.ctx():
         _save(chama, chama.bob, 100_00)
-        _income_and_costs(chama)  # bob owes the 200 fine and 150 interest
+        _income_and_costs(chama, payer=chama.alice)  # profit 300, received from alice
+        _owed(chama, chama.bob)  # bob owes a 200 fine and 150 interest
         _book(
             chama,
             Line(LedgerAccount.LOANS_RECEIVABLE, 1_000_00, chama.bob),
@@ -166,6 +191,37 @@ def test_deductions_larger_than_the_payout_leave_zero_and_the_rest_stays_owed(ch
             200_00,
         )
         assert bob.payout_minor == 0 and bob.uncovered_minor == 950_00
+
+
+def test_interest_and_fines_charged_but_unpaid_are_not_profit(chama):
+    with chama.ctx():
+        _save(chama, chama.alice, 1_000_00)
+        _owed(chama, chama.bob)  # charged 350, nothing received
+        _paid(chama, chama.bob, fine=50_00, interest=0)  # 50 of the fine received
+        result = preview(TODAY, TODAY)
+        assert (result.fine_income_minor, result.interest_income_minor) == (200_00, 150_00)
+        assert (result.fines_received_minor, result.interest_received_minor) == (50_00, 0)
+        assert result.profit_minor == 50_00
+        assert result.distributed_profit_minor + result.reserve_minor == 50_00
+
+
+def test_a_waiver_or_an_opening_balance_is_not_money_received(chama):
+    with chama.ctx():
+        _save(chama, chama.alice, 1_000_00)
+        _book(
+            chama,
+            Line(LedgerAccount.FINES_RECEIVABLE, 300_00, chama.bob),
+            Line(LedgerAccount.OPENING_EQUITY, -300_00),
+            "opening_balance",
+        )
+        _owed(chama, chama.bob, fine=100_00, interest=0)
+        _book(
+            chama,
+            Line(LedgerAccount.FINE_INCOME, 100_00),
+            Line(LedgerAccount.FINES_RECEIVABLE, -100_00, chama.bob),
+            "fine_waived",
+        )
+        assert preview(TODAY, TODAY).profit_minor == 0
 
 
 def test_a_loss_is_reported_and_nobody_gets_a_profit_share(chama):
@@ -212,7 +268,9 @@ def test_cash_at_close_and_cycles_not_closed_are_shown(chama):
         result = preview(first, TODAY)
         assert result.cash_minor == 1_000_00
         assert result.open_cycles == [first]
-        Cycle.objects.filter(period_start=first).update(status=CycleStatus.CLOSED)
+        Cycle.objects.filter(period_start=first).update(
+            status=CycleStatus.CLOSED, closed_at=_at(TODAY), closed_by_member_id=chama.chair
+        )
         assert preview(first, TODAY).open_cycles == []
 
 

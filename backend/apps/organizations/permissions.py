@@ -38,6 +38,8 @@ class Action(StrEnum):
     EXPORT_DATA = "export_data"
     REQUEST_STATEMENT = "request_statement"  # one's own statement as a PDF (D-M4-08)
     REQUEST_AUDIT_REPORT = "request_audit_report"  # the chama's audit report PDF (officials)
+    CLOSE_CYCLES = "close_cycles"  # close contribution cycles once grace ended (irreversible)
+    POST_SHAREOUT = "post_shareout"  # create a year-end shareout plan or sign it (two officials)
     PAYMENT_LINKING = "payment_linking"  # the chama's paybill/till and Daraja credentials
     ALLOCATE_PAYMENT = "allocate_payment"  # assign an unallocated M-Pesa payment to a member
     APPLY_LOAN = "apply_loan"  # apply for, change or cancel one's own loan
@@ -60,6 +62,8 @@ WRITE_ACTIONS = frozenset(
         Action.EXPORT_DATA,
         Action.REQUEST_STATEMENT,
         Action.REQUEST_AUDIT_REPORT,
+        Action.CLOSE_CYCLES,
+        Action.POST_SHAREOUT,
         Action.PAYMENT_LINKING,
         Action.ALLOCATE_PAYMENT,
         Action.APPLY_LOAN,
@@ -88,6 +92,8 @@ ROLE_ACTIONS: dict[Role, dict[Action, bool]] = {
         Action.EXPORT_DATA: ALLOW,
         Action.REQUEST_STATEMENT: ALLOW,
         Action.REQUEST_AUDIT_REPORT: ALLOW,
+        Action.CLOSE_CYCLES: ALLOW,
+        Action.POST_SHAREOUT: ALLOW,
         Action.PAYMENT_LINKING: ALLOW,
         Action.ALLOCATE_PAYMENT: ALLOW,
         Action.APPLY_LOAN: ALLOW,
@@ -110,6 +116,8 @@ ROLE_ACTIONS: dict[Role, dict[Action, bool]] = {
         Action.EXPORT_DATA: ALLOW,
         Action.REQUEST_STATEMENT: ALLOW,
         Action.REQUEST_AUDIT_REPORT: ALLOW,
+        Action.CLOSE_CYCLES: ALLOW,
+        Action.POST_SHAREOUT: ALLOW,
         Action.PAYMENT_LINKING: ALLOW,
         Action.ALLOCATE_PAYMENT: ALLOW,
         Action.APPLY_LOAN: ALLOW,
@@ -132,6 +140,8 @@ ROLE_ACTIONS: dict[Role, dict[Action, bool]] = {
         Action.EXPORT_DATA: DENY,
         Action.REQUEST_STATEMENT: ALLOW,
         Action.REQUEST_AUDIT_REPORT: ALLOW,
+        Action.CLOSE_CYCLES: ALLOW,
+        Action.POST_SHAREOUT: ALLOW,
         Action.PAYMENT_LINKING: DENY,
         Action.ALLOCATE_PAYMENT: ALLOW,
         Action.APPLY_LOAN: ALLOW,
@@ -154,6 +164,8 @@ ROLE_ACTIONS: dict[Role, dict[Action, bool]] = {
         Action.EXPORT_DATA: DENY,
         Action.REQUEST_STATEMENT: ALLOW,
         Action.REQUEST_AUDIT_REPORT: DENY,
+        Action.CLOSE_CYCLES: DENY,
+        Action.POST_SHAREOUT: DENY,
         Action.PAYMENT_LINKING: DENY,
         Action.ALLOCATE_PAYMENT: DENY,
         Action.APPLY_LOAN: ALLOW,

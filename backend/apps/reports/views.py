@@ -33,9 +33,12 @@ from apps.organizations.services import (
     current_membership_id,
     current_role,
 )
-from apps.reports.models import DocumentKind, DocumentStatus
+from apps.reports.models import DocumentKind, DocumentStatus, ShareoutStatus
 from apps.reports.shareout import MAX_PERIOD_DAYS
 from apps.reports.shareout import preview as shareout_preview
+from apps.reports.shareout_post import create_shareout, sign_shareout
+from apps.reports.shareout_post import shareout as get_shareout
+from apps.reports.shareout_post import shareouts as list_shareouts
 from apps.reports.statements import (
     PERIODS,
     document_for,
@@ -176,8 +179,10 @@ class ShareoutPreviewSerializer(serializers.Serializer[Any]):
     end = serializers.DateField()
     days = serializers.IntegerField()
     reserve_percent = serializers.IntegerField()
-    interest_income_minor = serializers.IntegerField()
-    fine_income_minor = serializers.IntegerField()
+    interest_income_minor = serializers.IntegerField(help_text="Charged in the period.")
+    fine_income_minor = serializers.IntegerField(help_text="Charged in the period.")
+    interest_received_minor = serializers.IntegerField(help_text="Received: counts as profit.")
+    fines_received_minor = serializers.IntegerField(help_text="Received: counts as profit.")
     expenses_minor = serializers.IntegerField()
     write_offs_minor = serializers.IntegerField(help_text="Not recorded yet: always 0 for now.")
     profit_minor = serializers.IntegerField(help_text="May be negative.")
@@ -219,6 +224,185 @@ class ShareoutPreviewView(APIView):
         data = query.validated_data
         result = shareout_preview(data["start"], data["end"], data["reserve_percent"])
         return Response(ShareoutPreviewSerializer(asdict(result)).data)
+
+
+# ---------------------------------------------------------------- shareout: close and post
+
+
+class ShareoutCreateSerializer(ShareoutPreviewQuerySerializer):
+    """The period must have ended before today (``period_not_ended`` otherwise)."""
+
+
+class ShareoutPlanLoanSerializer(serializers.Serializer[Any]):
+    loan_id = serializers.UUIDField()
+    payoff_minor = serializers.IntegerField(help_text="Payoff today, interest by days included.")
+    deducted_minor = serializers.IntegerField()
+
+
+class ShareoutPlanMemberSerializer(serializers.Serializer[Any]):
+    member_id = serializers.UUIDField()
+    savings_at_close_minor = serializers.IntegerField()
+    savings_paid_out_minor = serializers.IntegerField()
+    savings_kept_minor = serializers.IntegerField(
+        help_text="Savings held at close that stay: pledged for someone else's loan, or spent."
+    )
+    profit_share_minor = serializers.IntegerField()
+    fines_deducted_minor = serializers.IntegerField()
+    loans = ShareoutPlanLoanSerializer(many=True)
+    loans_deducted_minor = serializers.IntegerField()
+    payout_minor = serializers.IntegerField(help_text="Owed to the member; paid outside the app.")
+    still_owed_minor = serializers.IntegerField(help_text="What the payout could not cover.")
+
+
+class ShareoutPlanSerializer(serializers.Serializer[Any]):
+    version = serializers.IntegerField()
+    start = serializers.DateField()
+    end = serializers.DateField()
+    as_of = serializers.DateField(help_text="The day the numbers were computed; sign that day.")
+    reserve_percent = serializers.IntegerField()
+    interest_received_minor = serializers.IntegerField()
+    fines_received_minor = serializers.IntegerField()
+    expenses_minor = serializers.IntegerField()
+    profit_minor = serializers.IntegerField()
+    reserve_minor = serializers.IntegerField()
+    rounding_remainder_minor = serializers.IntegerField()
+    distributed_profit_minor = serializers.IntegerField()
+    total_payout_minor = serializers.IntegerField()
+    members = ShareoutPlanMemberSerializer(many=True)
+
+
+class ShareoutSignatureSerializer(serializers.Serializer[Any]):
+    member_id = serializers.UUIDField()
+    signed_at = serializers.DateTimeField()
+
+
+class ShareoutSerializer(serializers.Serializer[Any]):
+    shareout_id = serializers.UUIDField()
+    period_start = serializers.DateField()
+    period_end = serializers.DateField()
+    reserve_percent = serializers.IntegerField()
+    status = serializers.ChoiceField(choices=ShareoutStatus.choices)
+    plan_hash = serializers.CharField(help_text="SHA-256 of the plan. Officials sign this.")
+    plan = ShareoutPlanSerializer()
+    created_by_member_id = serializers.UUIDField()
+    created_at = serializers.DateTimeField()
+    decided_at = serializers.DateTimeField(allow_null=True)
+    signatures = ShareoutSignatureSerializer(many=True)
+
+
+class ShareoutListSerializer(serializers.Serializer[Any]):
+    shareouts = ShareoutSerializer(many=True)
+
+
+class ShareoutSignSerializer(serializers.Serializer[Any]):
+    plan_hash = serializers.RegexField(r"^[0-9a-f]{64}$", help_text="The hash you were shown.")
+
+
+_SHAREOUT_CONFLICT = OpenApiResponse(
+    ErrorSerializer,
+    description=(
+        "state_conflict: period_not_ended, cycles_open, shareout_loss, shareout_overlap, "
+        "needs_second_official, shareout_decided, plan_changed, already_signed"
+    ),
+)
+_SHAREOUT_DENIED = OpenApiResponse(
+    ErrorSerializer, description="permission_denied, step_up_required, pin_not_set"
+)
+
+
+def _official_and_chama(request: Request) -> tuple[uuid.UUID, uuid.UUID]:
+    official = current_membership_id(request)
+    chama_id = getattr(request.auth, "active_chama_id", None)
+    if official is None or chama_id is None:
+        raise NotAuthenticated()
+    return official, chama_id
+
+
+class ShareoutsView(APIView):
+    """Year-end shareouts: list them (officials), or create a plan (officials, fresh PIN)."""
+
+    def get_permissions(self) -> list[Any]:
+        if self.request.method == "GET":
+            return [RequiresAction.for_(Action.VIEW_GROUP_TOTALS)()]
+        return [RequiresAction.for_(Action.POST_SHAREOUT)()]
+
+    @extend_schema(
+        operation_id="chama_shareouts",
+        responses={
+            200: ShareoutListSerializer,
+            401: OpenApiResponse(ErrorSerializer, description="not_authenticated"),
+            403: OpenApiResponse(ErrorSerializer, description="permission_denied"),
+            404: OpenApiResponse(ErrorSerializer, description="chama_not_available"),
+        },
+    )
+    def get(self, request: Request) -> Response:
+        rows = [asdict(s) for s in list_shareouts()]
+        return Response(ShareoutListSerializer({"shareouts": rows}).data)
+
+    @extend_schema(
+        operation_id="chama_shareout_create",
+        request=ShareoutCreateSerializer,
+        responses={
+            201: ShareoutSerializer,
+            400: OpenApiResponse(ErrorSerializer, description="validation_error"),
+            401: OpenApiResponse(ErrorSerializer, description="not_authenticated"),
+            403: _SHAREOUT_DENIED,
+            404: OpenApiResponse(ErrorSerializer, description="chama_not_available"),
+            409: _SHAREOUT_CONFLICT,
+        },
+    )
+    def post(self, request: Request) -> Response:
+        official, chama_id = _official_and_chama(request)
+        body = ShareoutCreateSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        data = body.validated_data
+        made = create_shareout(
+            chama_id, official, data["start"], data["end"], data["reserve_percent"]
+        )
+        return Response(ShareoutSerializer(asdict(made)).data, status=201)
+
+
+class ShareoutView(APIView):
+    def get_permissions(self) -> list[Any]:
+        return [RequiresAction.for_(Action.VIEW_GROUP_TOTALS)()]
+
+    @extend_schema(
+        operation_id="chama_shareout",
+        responses={
+            200: ShareoutSerializer,
+            401: OpenApiResponse(ErrorSerializer, description="not_authenticated"),
+            403: OpenApiResponse(ErrorSerializer, description="permission_denied"),
+            404: OpenApiResponse(ErrorSerializer, description="chama_not_available, not_found"),
+        },
+    )
+    def get(self, request: Request, shareout_id: uuid.UUID) -> Response:
+        return Response(ShareoutSerializer(asdict(get_shareout(shareout_id))).data)
+
+
+class ShareoutSignView(APIView):
+    """Sign a plan's hash (officials, fresh PIN). The second official's signature posts it."""
+
+    def get_permissions(self) -> list[Any]:
+        return [RequiresAction.for_(Action.POST_SHAREOUT)()]
+
+    @extend_schema(
+        operation_id="chama_shareout_sign",
+        request=ShareoutSignSerializer,
+        responses={
+            200: ShareoutSerializer,
+            400: OpenApiResponse(ErrorSerializer, description="validation_error"),
+            401: OpenApiResponse(ErrorSerializer, description="not_authenticated"),
+            403: _SHAREOUT_DENIED,
+            404: OpenApiResponse(ErrorSerializer, description="chama_not_available, not_found"),
+            409: _SHAREOUT_CONFLICT,
+        },
+    )
+    def post(self, request: Request, shareout_id: uuid.UUID) -> Response:
+        official, chama_id = _official_and_chama(request)
+        body = ShareoutSignSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        signed = sign_shareout(chama_id, shareout_id, official, body.validated_data["plan_hash"])
+        return Response(ShareoutSerializer(asdict(signed)).data)
 
 
 # ---------------------------------------------------------------- statement PDFs (D-M4-08)
