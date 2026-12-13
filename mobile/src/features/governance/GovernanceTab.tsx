@@ -12,6 +12,7 @@ import { c, CONTENT_BOTTOM } from '../app/theme';
 import { space } from '../../theme';
 import { isOfficial, type Member } from '../chamas/chamaApi';
 import { LineItem } from '../contributions/rows';
+import { ExpensesCard } from '../expenses/Expenses';
 import { type Deps, writeFailure } from '../m2/deps';
 import type { FeedEvent, Waiver } from '../m2/m2Api';
 import { QueryBlock } from '../m2/QueryBlock';
@@ -26,14 +27,15 @@ const FEED_KINDS: Record<string, MessageKey> = {
   member_joined: 'feed.kind.member_joined',
 };
 
-/** Governance & Alerts: group activity feed, my settings, and for officials fine waivers and
- * (chair) the M-Pesa account. */
+/** Governance & Alerts: group activity feed, my settings, and for officials fine waivers,
+ * expenses and (chair) the M-Pesa account. */
 export function GovernanceTab({ deps }: { deps: Deps }) {
   const official = isOfficial(deps.role);
   const [linkingOpen, setLinkingOpen] = useState(false);
   return (
     <ScrollView contentContainerStyle={styles.content} testID="governance-tab">
       {official ? <PendingWaivers deps={deps} /> : null}
+      {official ? <ExpensesCard deps={deps} /> : null}
       {deps.role === 'chair' ? (
         <>
           <Button label={t('linking.open')} onPress={() => setLinkingOpen(true)} />

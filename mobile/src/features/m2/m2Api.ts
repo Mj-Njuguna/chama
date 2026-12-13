@@ -17,6 +17,9 @@ export type StatementEntry = M2Schemas['StatementEntry'];
 export type Cashbook = M2Schemas['Cashbook'];
 export type CashbookTransaction = M2Schemas['CashbookEntry'];
 export type Waiver = M2Schemas['Waiver'];
+export type Expense = M2Schemas['ExpenseOut'];
+export type ExpenseIn = M2Schemas['ExpenseInRequest'];
+export type ExpenseStatus = M2Schemas['DecisionStatusEnum'];
 export type FeedPage = M2Schemas['FeedPage'];
 export type FeedEvent = M2Schemas['FeedEvent'];
 export type MembershipPreferences = M2Schemas['MembershipPreferences'];
@@ -41,6 +44,10 @@ export type M2Api = {
   readonly pendingWaivers: AuthedCall<{ waivers: Waiver[] }>;
   readonly approveWaiver: (waiverId: string) => AuthedCall<Waiver>;
   readonly rejectWaiver: (waiverId: string) => AuthedCall<Waiver>;
+  readonly expenses: (status: ExpenseStatus | null) => AuthedCall<{ expenses: Expense[] }>;
+  readonly createExpense: (body: ExpenseIn) => AuthedCall<Expense>;
+  readonly approveExpense: (expenseId: string) => AuthedCall<Expense>;
+  readonly rejectExpense: (expenseId: string) => AuthedCall<Expense>;
   readonly feed: (cursor: string | null) => AuthedCall<FeedPage>;
   readonly membership: AuthedCall<MembershipPreferences>;
   readonly setScheduledStk: (optIn: boolean) => AuthedCall<MembershipPreferences>;
@@ -126,6 +133,29 @@ export function createM2Api(client: M2Client): M2Api {
         client.POST('/api/v1/chama/waivers/{waiver_id}/reject', {
           headers: bearer(token),
           params: { path: { waiver_id: waiverId } },
+        }),
+      ),
+    expenses: (status) => (token) =>
+      runCall(() =>
+        client.GET('/api/v1/chama/expenses', {
+          headers: bearer(token),
+          params: { query: status === null ? {} : { status } },
+        }),
+      ),
+    createExpense: (body) => (token) =>
+      runCall(() => client.POST('/api/v1/chama/expenses', { headers: bearer(token), body })),
+    approveExpense: (expenseId) => (token) =>
+      runCall(() =>
+        client.POST('/api/v1/chama/expenses/{expense_id}/approve', {
+          headers: bearer(token),
+          params: { path: { expense_id: expenseId } },
+        }),
+      ),
+    rejectExpense: (expenseId) => (token) =>
+      runCall(() =>
+        client.POST('/api/v1/chama/expenses/{expense_id}/reject', {
+          headers: bearer(token),
+          params: { path: { expense_id: expenseId } },
         }),
       ),
     feed: (cursor) => (token) =>
