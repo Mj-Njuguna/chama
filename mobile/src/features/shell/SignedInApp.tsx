@@ -7,6 +7,7 @@ import type { ApiError } from '../../api/errors';
 import type { RunWithStepUp } from '../../auth/StepUpProvider';
 import type { AuthedResult } from '../../auth/tokenManager';
 import { type MessageKey, t } from '../../i18n';
+import { initials } from '../../lib/initials';
 import { borderWidth, colors, iconSize, radius, size, space } from '../../theme';
 import { AppHeader, Icon, type IconName, Text } from '../../ui';
 import type { ChamaApi } from '../chamas/chamaApi';
@@ -63,18 +64,8 @@ function invitationError(
   return 'invitations.failed';
 }
 
-/** Up to two initials for the profile button; a neutral mark when there is no name yet. */
-export function initials(name: string | null): string {
-  const parts = (name ?? '')
-    .trim()
-    .split(/\s+/)
-    .filter((part) => part.length > 0);
-  if (parts.length === 0) return '•';
-  return parts
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join('');
-}
+/** Up to two initials for the profile button (shared with the member lists). */
+export { initials };
 
 /**
  * Signed-in app: chama picker and the four tabs of the role-based shell. The active chama is the
@@ -291,6 +282,9 @@ export function SignedInApp({
             callAuthed={callAuthed}
             chamaId={current.chama_id}
             onPay={(prefill) => setPayPrefill(prefill)}
+            onOpenLoans={() => setTab('loans')}
+            onOpenApprovals={() => setTab('governance')}
+            onOpenOverdue={() => setTab('ledger')}
           />
         ) : null}
         {tab === 'ledger' ? <ContributionsTab key={current.chama_id} deps={deps} /> : null}
