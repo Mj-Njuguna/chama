@@ -1,29 +1,43 @@
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Button, Segmented } from '../../components/ui';
+import { Segmented } from '../../components/ui';
 import { t } from '../../i18n';
+import { initials } from '../../lib/initials';
 import { formatKes } from '../../lib/money';
 import { formatDate } from '../../lib/nairobiTime';
-import { Badge, Card, ProgressBar, Row, SectionLabel, StatCard } from '../app/kit';
-import { c, CONTENT_BOTTOM } from '../app/theme';
+import { colors, iconSize, space } from '../../theme';
+import {
+  Avatar,
+  Button,
+  Card,
+  CountBadge,
+  Dock,
+  Icon,
+  IconWell,
+  ListGroup,
+  ListRow,
+  MiniFigure,
+  MoneyHero,
+  ProgressBar,
+  SectionTitle,
+  StatusPill,
+  Text,
+} from '../../ui';
 import { type ChamaApi, type ChamaHome, isOfficial } from '../chamas/chamaApi';
 import { useChamaUi } from '../chamas/store';
 import type { M2Api } from '../m2/m2Api';
 import { NoData, StaleNotice } from '../shell/QueryStates';
 import { type CallAuthed, useAuthedQuery } from '../shell/useAuthedQuery';
 
-/** "Not available yet" for values the server does not compute until a later phase. */
+/** "Not available yet" for values the server does not compute. */
 function money(minor: number | null): string {
   return minor === null ? t('home.notYet') : formatKes(minor);
 }
 
-function count(value: number | null): string {
-  return value === null ? t('home.notYet') : String(value);
-}
-
 /**
- * Home tab. Members see their own position; officials can switch to the group view. Every figure
- * comes from GET /chama/home: the app formats, it never computes balances or rates.
+ * Home tab. Members see their own position with Pay fixed at the bottom (the thumb zone);
+ * officials can switch to the group view. Every figure comes from GET /chama/home: the app
+ * formats, it never computes balances, statuses or rates.
  */
 export function HomeScreen({
   api,
@@ -31,6 +45,9 @@ export function HomeScreen({
   callAuthed,
   chamaId,
   onPay,
+  onOpenLoans,
+  onOpenApprovals,
+  onOpenOverdue,
 }: {
   api: ChamaApi;
   m2: M2Api;
@@ -38,6 +55,11 @@ export function HomeScreen({
   chamaId: string;
   /** Opens the M-Pesa payment modal, prefilled with the server's "still to pay" figure. */
   onPay: (prefillMinor: number | null) => void;
+  onOpenLoans?: () => void;
+  /** Where officials decide what is waiting for approval. */
+  onOpenApprovals?: () => void;
+  /** Where officials see who is overdue in the cycle. */
+  onOpenOverdue?: () => void;
 }) {
   const query = useAuthedQuery(['chama-home', chamaId], api.home, callAuthed);
   const viewMode = useChamaUi((s) => s.viewMode);
@@ -55,66 +77,146 @@ export function HomeScreen({
   const home = query.data;
   const official = isOfficial(home.role) && home.official !== null;
   const showOfficial = official && viewMode === 'official';
+  const member = home.member;
 
   return (
-    <ScrollView
-      contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={query.isFetching} onRefresh={() => void query.refetch()} />}
-      testID="home"
-    >
-      <StaleNotice error={query.error} />
-      {official ? (
-        <Segmented
-          options={[
-            { key: 'official', label: t('home.view.official') },
-            { key: 'member', label: t('home.view.member') },
-          ]}
-          value={viewMode}
-          onChange={setViewMode}
-        />
+    <View style={styles.flex}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={query.isFetching}
+            onRefresh={() => void query.refetch()}
+            tintColor={colors.textPrimary}
+            colors={[colors.textPrimary]}
+            progressBackgroundColor={colors.surface}
+          />
+        }
+        testID="home"
+      >
+        <StaleNotice error={query.error} />
+        {official ? (
+          <Segmented
+            options={[
+              { key: 'official', label: t('home.view.official') },
+              { key: 'member', label: t('home.view.member') },
+            ]}
+            value={viewMode}
+            onChange={setViewMode}
+          />
+        ) : null}
+        {showOfficial && home.official !== null ? (
+          <OfficialHome
+            data={home.official}
+            m2={m2}
+            callAuthed={callAuthed}
+            chamaId={chamaId}
+            onOpenApprovals={onOpenApprovals}
+            onOpenOverdue={onOpenOverdue}
+          />
+        ) : (
+          <MemberHome data={member} onOpenLoans={onOpenLoans} />
+        )}
+      </ScrollView>
+      {!showOfficial && member !== null ? (
+        <Dock testID="home-dock">
+          <Button
+            icon="phone-android"
+            label={
+              member.cycle_balance_minor !== null && member.cycle_balance_minor > 0
+                ? t('home.member.payAmount', { amount: formatKes(member.cycle_balance_minor) })
+                : t('home.member.pay')
+            }
+            onPress={() => onPay(member.cycle_balance_minor)}
+            testID="home-pay"
+          />
+        </Dock>
       ) : null}
-      {showOfficial && home.official !== null ? (
-        <OfficialHome data={home.official} m2={m2} callAuthed={callAuthed} chamaId={chamaId} />
-      ) : (
-        <MemberHome data={home.member} onPay={onPay} />
-      )}
-    </ScrollView>
+    </View>
   );
 }
 
-function MemberHome({
-  data,
-  onPay,
-}: {
-  data: ChamaHome['member'];
-  onPay: (prefillMinor: number | null) => void;
-}) {
+function MemberHome({ data, onOpenLoans }: { data: ChamaHome['member']; onOpenLoans?: () => void }) {
   if (data === null) {
-    return <Text style={styles.empty}>{t('home.member.empty')}</Text>;
+    return (
+      <Text tone="secondary" align="center" style={styles.empty}>
+        {t('home.member.empty')}
+      </Text>
+    );
   }
+  const loan = data.active_loan_balance_minor;
   return (
     <View style={styles.stack} testID="member-home">
-      <StatCard label={t('home.member.savings')} value={money(data.savings_minor)} testID="member-savings" />
-      <Card>
-        <SectionLabel>{t('home.member.cycle')}</SectionLabel>
-        <Row
-          label={t('home.member.cycleStatus')}
-          value={data.cycle_status === null ? t('home.notYet') : t(`cycle.${data.cycle_status}`)}
-          tone={data.cycle_status === 'overdue' ? 'alert' : 'normal'}
-        />
-        {data.cycle_due_date !== null ? (
-          <Row label={t('home.member.dueDate')} value={formatDate(data.cycle_due_date)} />
-        ) : null}
-        {data.cycle_balance_minor !== null ? (
-          <Row label={t('home.member.cycleBalance')} value={formatKes(data.cycle_balance_minor)} />
-        ) : null}
-      </Card>
-      <Card>
-        <SectionLabel>{t('home.member.loan')}</SectionLabel>
-        <Row label={t('home.member.loanBalance')} value={money(data.active_loan_balance_minor)} />
-      </Card>
-      <Button label={t('home.member.pay')} onPress={() => onPay(data.cycle_balance_minor)} />
+      <MoneyHero label={t('home.member.savings')} value={money(data.savings_minor)} testID="member-savings">
+        {loan === 0 ? null : (
+          <MiniFigure
+            label={t('home.member.loanBalance')}
+            value={money(loan)}
+            icon="handshake"
+            {...(loan !== null && onOpenLoans !== undefined ? { onPress: onOpenLoans } : {})}
+            testID="member-loan"
+          />
+        )}
+      </MoneyHero>
+
+      <SectionTitle>{t('home.member.cycle')}</SectionTitle>
+      <CycleCard data={data} />
+      {data.cycle_status === 'due' || data.cycle_status === 'overdue' ? (
+        <Card>
+          <View style={styles.note}>
+            <Icon name="info-outline" size={iconSize.sm} color={colors.info} />
+            <Text variant="small" tone="secondary" style={styles.flexShrink}>
+              {t('home.member.allocationNote')}
+            </Text>
+          </View>
+        </Card>
+      ) : null}
     </View>
+  );
+}
+
+/** The member's cycle: what is due and when, or a calm "up to date"; status from the server. */
+function CycleCard({ data }: { data: NonNullable<ChamaHome['member']> }) {
+  const status = data.cycle_status;
+  const owing = status === 'due' || status === 'overdue';
+  return (
+    <Card testID="member-cycle">
+      <View style={styles.cycle}>
+        <IconWell name={status === 'paid' ? 'task-alt' : owing ? 'event' : 'event-available'} />
+        <View style={styles.flexShrink}>
+          {owing ? (
+            <>
+              <Text variant="heading" style={styles.figure}>
+                {money(data.cycle_balance_minor)}
+              </Text>
+              {data.cycle_due_date !== null ? (
+                <Text variant="small" tone="secondary">
+                  {t('home.member.dueOn', { date: formatDate(data.cycle_due_date) })}
+                </Text>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <Text variant="bodyStrong">
+                {status === 'paid'
+                  ? t('home.member.upToDate')
+                  : status === 'none'
+                    ? t('cycle.none')
+                    : t('home.notYet')}
+              </Text>
+              {status === 'paid' || status === 'none' ? (
+                <Text variant="small" tone="secondary">
+                  {status === 'paid' ? t('home.member.nothingMore') : t('home.member.noneOpen')}
+                </Text>
+              ) : null}
+            </>
+          )}
+        </View>
+        {status === 'due' ? <StatusPill tone="warning" label={t('cycle.due')} /> : null}
+        {status === 'overdue' ? <StatusPill tone="danger" label={t('cycle.overdue')} /> : null}
+        {status === 'paid' ? <StatusPill tone="success" label={t('cycle.paid')} /> : null}
+      </View>
+    </Card>
   );
 }
 
@@ -123,56 +225,85 @@ function OfficialHome({
   m2,
   callAuthed,
   chamaId,
+  onOpenApprovals,
+  onOpenOverdue,
 }: {
   data: NonNullable<ChamaHome['official']>;
   m2: M2Api;
   callAuthed: CallAuthed;
   chamaId: string;
+  onOpenApprovals?: () => void;
+  onOpenOverdue?: () => void;
 }) {
+  const rate = data.collection_rate_percent;
   return (
     <View style={styles.stack} testID="official-home">
-      <StatCard
+      <MoneyHero
         label={t('home.official.liquidity')}
         value={money(data.liquidity_minor)}
         testID="official-liquidity"
-      />
-      <Card>
-        <SectionLabel>{t('home.official.collection')}</SectionLabel>
-        {data.collection_rate_percent === null ? (
-          <Text style={styles.note}>{t('home.notYet')}</Text>
-        ) : (
-          <>
-            <ProgressBar
-              percent={data.collection_rate_percent}
-              label={t('home.official.collectionRate', { percent: data.collection_rate_percent })}
-            />
-            <Text style={styles.note}>
-              {t('home.official.collectionRate', { percent: data.collection_rate_percent })}
-            </Text>
-          </>
-        )}
-      </Card>
-      <Card>
-        <View style={styles.rowWithBadge}>
-          <Text style={styles.cardTitle}>{t('home.official.approvals')}</Text>
-          {data.pending_approvals !== null && data.pending_approvals > 0 ? (
-            <Badge
-              count={data.pending_approvals}
-              label={t('home.official.approvalsBadge', { count: data.pending_approvals })}
-            />
-          ) : (
-            <Text style={styles.note}>{count(data.pending_approvals)}</Text>
-          )}
+      >
+        <View style={styles.between}>
+          <Text variant="small" tone="secondary" style={styles.flexShrink}>
+            {t('home.official.collection')}
+          </Text>
+          <Text variant="bodyStrong">
+            {rate === null ? t('home.notYet') : t('home.official.collectionRate', { percent: rate })}
+          </Text>
         </View>
-        <Row
-          label={t('home.official.overdue')}
-          value={count(data.overdue_count)}
-          tone={data.overdue_count !== null && data.overdue_count > 0 ? 'alert' : 'normal'}
+        {rate !== null ? (
+          <ProgressBar percent={rate} label={t('home.official.collectionRate', { percent: rate })} />
+        ) : null}
+      </MoneyHero>
+
+      <SectionTitle>{t('home.official.needsYou')}</SectionTitle>
+      <ListGroup testID="needs-you">
+        <ListRow
+          leading={<IconWell name="how-to-reg" />}
+          title={t('home.official.approvals')}
+          trailing={
+            <Count
+              value={data.pending_approvals}
+              label={(n) => t('home.official.approvalsBadge', { count: n })}
+            />
+          }
+          {...(onOpenApprovals !== undefined ? { onPress: onOpenApprovals } : {})}
+          testID="needs-approvals"
         />
-      </Card>
+        <ListRow
+          leading={<IconWell name="schedule" />}
+          title={t('home.official.overdue')}
+          trailing={
+            <Count value={data.overdue_count} label={(n) => t('home.official.overdueBadge', { count: n })} />
+          }
+          {...(onOpenOverdue !== undefined ? { onPress: onOpenOverdue } : {})}
+          testID="needs-overdue"
+          last
+        />
+      </ListGroup>
+
       <OverdueList m2={m2} callAuthed={callAuthed} chamaId={chamaId} />
     </View>
   );
+}
+
+/** A count as a badge when there is something to do, plain text otherwise. */
+function Count({ value, label }: { value: number | null; label: (n: number) => string }) {
+  if (value === null) {
+    return (
+      <Text variant="small" tone="secondary">
+        {t('home.notYet')}
+      </Text>
+    );
+  }
+  if (value === 0) {
+    return (
+      <Text variant="bodyStrong" tone="secondary">
+        {String(value)}
+      </Text>
+    );
+  }
+  return <CountBadge count={value} label={label(value)} />;
 }
 
 /** Members the server marks overdue in the current cycle (from GET /chama/collection). */
@@ -181,24 +312,41 @@ function OverdueList({ m2, callAuthed, chamaId }: { m2: M2Api; callAuthed: CallA
   if (query.data === undefined) return null;
   const overdue = query.data.members.filter((m) => m.status === 'overdue');
   return (
-    <Card testID="overdue-list">
-      <SectionLabel>{t('home.official.overdueList')}</SectionLabel>
+    <View style={styles.stack} testID="overdue-list">
+      <SectionTitle>{t('home.official.overdueList')}</SectionTitle>
       {overdue.length === 0 ? (
-        <Text style={styles.note}>{t('home.official.noOverdue')}</Text>
+        <Card>
+          <Text tone="secondary">{t('home.official.noOverdue')}</Text>
+        </Card>
       ) : (
-        overdue.map((m) => (
-          <Row key={m.member_id} label={m.name} value={formatKes(m.balance_minor)} tone="alert" />
-        ))
+        <ListGroup>
+          {overdue.map((m, i) => (
+            <ListRow
+              key={m.member_id}
+              leading={<Avatar initials={initials(m.name)} />}
+              title={m.name}
+              trailing={
+                <Text variant="bodyStrong" style={styles.figure}>
+                  {formatKes(m.balance_minor)}
+                </Text>
+              }
+              last={i === overdue.length - 1}
+            />
+          ))}
+        </ListGroup>
       )}
-    </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 12, paddingBottom: CONTENT_BOTTOM },
-  stack: { gap: 12 },
-  empty: { fontSize: 15, color: c.muted, textAlign: 'center', marginTop: 32 },
-  note: { fontSize: 13, color: c.muted },
-  cardTitle: { fontSize: 15, fontWeight: '600', color: c.ink },
-  rowWithBadge: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  flex: { flex: 1 },
+  flexShrink: { flex: 1, minWidth: 0 },
+  content: { padding: space.md, gap: space.md, paddingBottom: space.lg },
+  stack: { gap: space.md },
+  empty: { marginTop: space.xl },
+  cycle: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  figure: { fontVariant: ['tabular-nums'] },
+  note: { flexDirection: 'row', alignItems: 'flex-start', gap: space.xs },
+  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
 });
