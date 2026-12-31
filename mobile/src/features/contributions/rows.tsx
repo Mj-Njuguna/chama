@@ -1,12 +1,16 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { t } from '../../i18n';
 import { formatKes } from '../../lib/money';
 import { formatDate, formatDayMonth } from '../../lib/nairobiTime';
-import { c } from '../app/theme';
+import { borderWidth, colors, iconSize, size, space } from '../../theme';
+import { Icon, IconWell, StatusPill, Text } from '../../ui';
 import type { CashbookTransaction, Obligation, Payment, StatementEntry } from '../m2/m2Api';
 
-/** One list row: a title, a muted detail line and an amount on the right. */
+/**
+ * One list row: a title, a secondary detail line and an amount on the right. `alert` adds a
+ * warning mark next to the amount (never colour alone, never red text). Use inside a Card.
+ */
 export function LineItem({
   title,
   detail,
@@ -23,26 +27,55 @@ export function LineItem({
   return (
     <View style={styles.row} testID={testID} accessible accessibilityLabel={`${title}, ${amount}`}>
       <View style={styles.left}>
-        <Text style={styles.title}>{title}</Text>
-        {detail !== undefined ? <Text style={styles.detail}>{detail}</Text> : null}
+        <Text variant="bodyStrong">{title}</Text>
+        {detail !== undefined ? (
+          <Text variant="small" tone="secondary">
+            {detail}
+          </Text>
+        ) : null}
       </View>
-      <Text style={[styles.amount, tone === 'alert' && styles.alert, tone === 'good' && styles.good]}>
-        {amount}
-      </Text>
+      {tone === 'alert' ? <Icon name="error-outline" size={iconSize.sm} color={colors.warning} /> : null}
+      {amount === '' ? null : (
+        <Text variant="bodyStrong" style={styles.figure}>
+          {amount}
+        </Text>
+      )}
     </View>
   );
 }
 
+/**
+ * One obligation: what it is and when it was due, then what is still owed (open) or how it was
+ * settled (paid, waived), all from the server.
+ */
 export function ObligationRow({ item }: { item: Obligation }) {
   const open = item.status === 'open';
+  const title = t(`obligation.${item.kind}`);
+  const detail = t('obligation.due', { date: formatDate(item.due_date) });
+  const status = t(`obligation.status.${item.status}`);
+  const amount = open ? formatKes(item.balance_minor) : formatKes(item.amount_minor);
   return (
-    <LineItem
-      title={t(`obligation.${item.kind}`)}
-      detail={`${t('obligation.due', { date: formatDate(item.due_date) })} · ${t(`obligation.status.${item.status}`)}`}
-      amount={open ? formatKes(item.balance_minor) : formatKes(item.amount_minor)}
-      tone={open && item.kind === 'fine' ? 'alert' : 'normal'}
+    <View
+      style={styles.obligation}
+      accessible
+      accessibilityLabel={`${title}, ${detail}, ${open ? amount : `${amount}, ${status}`}`}
       testID={`obligation-${item.obligation_id}`}
-    />
+    >
+      <IconWell name={item.kind === 'fine' ? 'gavel' : 'savings'} />
+      <View style={styles.left}>
+        <Text variant="bodyStrong">{title}</Text>
+        <Text variant="small" tone="secondary">
+          {open ? detail : `${detail} · ${amount}`}
+        </Text>
+      </View>
+      {open ? (
+        <Text variant="bodyStrong" style={styles.figure}>
+          {amount}
+        </Text>
+      ) : (
+        <StatusPill tone={item.status === 'paid' ? 'success' : 'neutral'} label={status} />
+      )}
+    </View>
   );
 }
 
@@ -52,7 +85,7 @@ export function PaymentRow({ item, name }: { item: Payment; name?: string }) {
       title={name ?? t(`payment.source.${item.source}`)}
       detail={`${formatDayMonth(item.received_at)} · ${item.mpesa_receipt} · ${t(`payment.status.${item.status}`)}`}
       amount={formatKes(item.amount_minor)}
-      tone="good"
+      tone={item.status === 'unallocated' ? 'alert' : 'normal'}
       testID={`payment-${item.payment_id}`}
     />
   );
@@ -82,7 +115,6 @@ export function CashbookRow({ item }: { item: CashbookTransaction }) {
       title={item.memo === '' ? item.kind : item.memo}
       detail={formatDayMonth(item.created_at)}
       amount={formatKes(item.cash_minor)}
-      tone={item.cash_minor < 0 ? 'alert' : 'good'}
     />
   );
 }
@@ -92,16 +124,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: c.line,
-    gap: 12,
-    minHeight: 48,
+    gap: space.sm,
+    minHeight: size.touch,
+    paddingVertical: space.sm,
+    borderBottomWidth: borderWidth.hairline,
+    borderBottomColor: colors.border,
   },
-  left: { flex: 1, gap: 2 },
-  title: { fontSize: 15, fontWeight: '600', color: c.ink },
-  detail: { fontSize: 13, color: c.muted },
-  amount: { fontSize: 15, fontWeight: '600', color: c.ink },
-  alert: { color: c.alertText },
-  good: { color: c.green },
+  obligation: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    minHeight: size.touch + space.xs,
+    paddingVertical: space.xs,
+  },
+  left: { flex: 1, minWidth: 0, gap: space.xxs / 2 },
+  figure: { fontVariant: ['tabular-nums'] },
 });

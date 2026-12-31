@@ -1,10 +1,10 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Button, Loading } from '../../components/ui';
 import { t } from '../../i18n';
-import { c } from '../app/theme';
+import { space } from '../../theme';
+import { Banner, Button, Loading, Text } from '../../ui';
 import { StaleNotice } from '../shell/QueryStates';
 import type { ReadError } from '../shell/useAuthedQuery';
 
@@ -25,12 +25,14 @@ export function QueryBlock<T>({
 }) {
   if (query.data === undefined) {
     if (query.error === null) return <Loading label={t('common.loading')} />;
+    const offline = query.error.failure === 'offline';
     return (
-      <View style={styles.box} testID="block-error">
-        <Text style={styles.text}>
-          {t(query.error.failure === 'offline' ? 'common.offlineEmpty' : 'common.failed')}
-        </Text>
-        <Button label={t('common.retry')} onPress={() => void query.refetch()} />
+      <View style={styles.stack} testID="block-error">
+        <Banner
+          tone={offline ? 'offline' : 'error'}
+          message={t(offline ? 'common.offlineEmpty' : 'common.failed')}
+        />
+        <Button variant="secondary" label={t('common.retry')} onPress={() => void query.refetch()} />
       </View>
     );
   }
@@ -39,7 +41,9 @@ export function QueryBlock<T>({
     <View style={styles.stack}>
       <StaleNotice error={query.error} />
       {isEmpty?.(data) === true && emptyText !== undefined ? (
-        <Text style={styles.text}>{emptyText}</Text>
+        <Text tone="secondary" style={styles.empty}>
+          {emptyText}
+        </Text>
       ) : (
         children(data)
       )}
@@ -48,7 +52,6 @@ export function QueryBlock<T>({
 }
 
 const styles = StyleSheet.create({
-  box: { gap: 12, paddingVertical: 16 },
-  stack: { gap: 12 },
-  text: { fontSize: 15, color: c.muted },
+  stack: { gap: space.sm },
+  empty: { paddingVertical: space.xs },
 });

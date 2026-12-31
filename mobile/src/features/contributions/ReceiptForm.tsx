@@ -1,12 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text } from 'react-native';
+import { Modal, ScrollView, StyleSheet } from 'react-native';
 
-import { Body, Button, LinkButton, Segmented, TextField, Title } from '../../components/ui';
+import { Segmented } from '../../components/ui';
 import { t } from '../../i18n';
 import { parseKesInput } from '../../lib/money';
 import { nairobiToday } from '../../lib/nairobiTime';
-import { c } from '../app/theme';
+import { colors, space } from '../../theme';
+import { Banner, Button, Heading, Text, TextField } from '../../ui';
 import type { Member } from '../chamas/chamaApi';
 import { type Deps, writeFailure } from '../m2/deps';
 import { OptionList } from './MemberPicker';
@@ -84,7 +85,7 @@ export function ReceiptForm({
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <ScrollView contentContainerStyle={styles.screen} testID="receipt-form">
-        <Title>{t('receipt.title')}</Title>
+        <Heading>{t('receipt.title')}</Heading>
         <Segmented
           options={[
             { key: 'bank', label: t('receipt.channel.bank') },
@@ -126,25 +127,18 @@ export function ReceiptForm({
         />
         <TextField label={t('receipt.note')} value={note} onChangeText={setNote} maxLength={200} />
         {message !== null ? (
-          <Text
-            style={[styles.message, message.ok ? styles.ok : styles.bad]}
-            accessibilityLiveRegion="polite"
-            testID="receipt-message"
-          >
-            {message.text}
-          </Text>
+          <Banner tone={message.ok ? 'success' : 'error'} message={message.text} testID="receipt-message" />
         ) : null}
         <Button label={t('receipt.submit')} busy={busy} onPress={() => void submit()} />
-        <LinkButton label={t('common.close')} onPress={onClose} />
-        <Body tone="muted">{t('receipt.reason')}</Body>
+        <Button variant="quiet" label={t('common.close')} onPress={onClose} />
+        <Text variant="small" tone="secondary">
+          {t('receipt.reason')}
+        </Text>
       </ScrollView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { padding: 24, gap: 16, backgroundColor: c.white },
-  message: { fontSize: 15 },
-  ok: { color: c.green },
-  bad: { color: c.alertText },
+  screen: { flexGrow: 1, padding: space.lg, gap: space.md, backgroundColor: colors.background },
 });

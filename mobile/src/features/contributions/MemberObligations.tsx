@@ -1,10 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Button, LinkButton, TextField, Title } from '../../components/ui';
 import { t } from '../../i18n';
-import { c } from '../app/theme';
+import { colors, space } from '../../theme';
+import { Banner, Button, Card, Heading, TextField } from '../../ui';
 import { type Deps, writeFailure } from '../m2/deps';
 import type { Obligation } from '../m2/m2Api';
 import { QueryBlock } from '../m2/QueryBlock';
@@ -31,22 +31,24 @@ export function MemberObligations({
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
       <ScrollView contentContainerStyle={styles.screen} testID="member-obligations">
-        <Title>{t('member.obligations', { name })}</Title>
+        <Heading>{t('member.obligations', { name })}</Heading>
         <QueryBlock
           query={query}
           isEmpty={(d) => d.obligations.length === 0}
           emptyText={t('ledger.empty.obligations')}
         >
-          {(data) =>
-            data.obligations.map((o) => (
-              <View key={o.obligation_id}>
-                <ObligationRow item={o} />
-                {o.kind === 'fine' && o.status === 'open' ? <WaiverRequest deps={deps} fine={o} /> : null}
-              </View>
-            ))
-          }
+          {(data) => (
+            <Card>
+              {data.obligations.map((o) => (
+                <View key={o.obligation_id}>
+                  <ObligationRow item={o} />
+                  {o.kind === 'fine' && o.status === 'open' ? <WaiverRequest deps={deps} fine={o} /> : null}
+                </View>
+              ))}
+            </Card>
+          )}
         </QueryBlock>
-        <LinkButton label={t('common.close')} onPress={onClose} />
+        <Button variant="quiet" label={t('common.close')} onPress={onClose} />
       </ScrollView>
     </Modal>
   );
@@ -78,11 +80,7 @@ function WaiverRequest({ deps, fine }: { deps: Deps; fine: Obligation }) {
 
   return (
     <View style={styles.waiver}>
-      {message !== null ? (
-        <Text style={{ color: message.ok ? c.green : c.alertText }} accessibilityLiveRegion="polite">
-          {message.text}
-        </Text>
-      ) : null}
+      {message !== null ? <Banner tone={message.ok ? 'success' : 'error'} message={message.text} /> : null}
       {open ? (
         <>
           <TextField
@@ -99,13 +97,13 @@ function WaiverRequest({ deps, fine }: { deps: Deps; fine: Obligation }) {
           />
         </>
       ) : message?.ok === true ? null : (
-        <LinkButton label={t('waiver.request')} onPress={() => setOpen(true)} />
+        <Button variant="quiet" label={t('waiver.request')} onPress={() => setOpen(true)} />
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { padding: 24, gap: 12, backgroundColor: c.white },
-  waiver: { gap: 8, paddingBottom: 8 },
+  screen: { flexGrow: 1, padding: space.lg, gap: space.md, backgroundColor: colors.background },
+  waiver: { gap: space.xs, paddingBottom: space.xs },
 });

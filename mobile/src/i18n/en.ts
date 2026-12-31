@@ -321,6 +321,13 @@ export const en = {
   'pay.error': 'The request could not be sent. Try again.',
   'pay.again': 'Try again',
   'pay.done': 'Done',
+  // Draft wording (UI pass U4), for owner review.
+  'pay.checkPhone': 'Check your phone',
+  'pay.step.sent': 'M-Pesa prompt sent',
+  'pay.step.pin': 'Enter your M-Pesa PIN on the prompt',
+  'pay.step.confirm': 'We confirm it here',
+  'pay.noPrompt': 'No prompt on your phone? Close this and try again in a minute.',
+  'pay.updatedNote': 'Your savings update on Home.',
 
   // Phase 2: contributions tab
   'ledger.view.obligations': 'What I owe',
@@ -340,6 +347,9 @@ export const en = {
   'ledger.cycle.due': 'Due {date}',
   'ledger.cycle.amount': 'Contribution',
   'ledger.cycle.none': 'No contribution cycle has started yet.',
+  // Draft wording (UI pass U4), for owner review.
+  'ledger.toPay': 'To pay',
+  'ledger.earlier': 'Earlier',
   'obligation.contribution': 'Contribution',
   'obligation.fine': 'Late fine',
   'obligation.due': 'Due {date}',

@@ -1,13 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Button } from '../../components/ui';
 import { t } from '../../i18n';
 import { formatKes } from '../../lib/money';
 import { formatDayMonth } from '../../lib/nairobiTime';
-import { Card, SectionLabel } from '../app/kit';
-import { c } from '../app/theme';
+import { space } from '../../theme';
+import { Banner, Button, Card, IconWell, SectionTitle, Text } from '../../ui';
 import type { Member } from '../chamas/chamaApi';
 import type { StepUpResult } from '../../auth/stepUp';
 import { type Deps, writeFailure } from '../m2/deps';
@@ -45,7 +44,7 @@ export function UnallocatedList({ deps, members }: { deps: Deps; members: readon
         {(data) =>
           data.receipts.length === 0 ? null : (
             <>
-              <SectionLabel>{t('resolver.receipts')}</SectionLabel>
+              <SectionTitle>{t('resolver.receipts')}</SectionTitle>
               {data.receipts.map((r) => (
                 <ReceiptCard key={r.receipt_id} deps={deps} receipt={r} members={members} />
               ))}
@@ -172,23 +171,21 @@ function AssignCard({
 
   return (
     <Card testID={testID}>
-      <Text style={styles.amount}>{formatKes(amountMinor)}</Text>
-      {lines.map((line) => (
-        <Text key={line} style={styles.detail}>
-          {line}
-        </Text>
-      ))}
+      <View style={styles.head}>
+        <IconWell name="call-received" />
+        <View style={styles.grow}>
+          <Text variant="figure">{formatKes(amountMinor)}</Text>
+          {lines.map((line) => (
+            <Text key={line} variant="small" tone="secondary">
+              {line}
+            </Text>
+          ))}
+        </View>
+      </View>
       <View style={styles.pick}>
         <OptionList label={t('receipt.member')} value={choice} onChange={setChoice} options={options} />
       </View>
-      {message !== null ? (
-        <Text
-          style={[styles.detail, { color: message.ok ? c.green : c.alertText }]}
-          accessibilityLiveRegion="polite"
-        >
-          {message.text}
-        </Text>
-      ) : null}
+      {message !== null ? <Banner tone={message.ok ? 'success' : 'error'} message={message.text} /> : null}
       {chosen !== undefined ? (
         <Button
           label={t('resolver.assign', { name: nameOf(chosen.key) })}
@@ -201,7 +198,7 @@ function AssignCard({
 }
 
 const styles = StyleSheet.create({
-  amount: { fontSize: 20, fontWeight: '700', color: c.ink },
-  detail: { fontSize: 14, color: c.muted },
-  pick: { marginVertical: 8 },
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  grow: { flex: 1, minWidth: 0, gap: space.xxs / 2 },
+  pick: { marginVertical: space.xs },
 });
