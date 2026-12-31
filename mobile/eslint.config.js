@@ -103,6 +103,12 @@ module.exports = defineConfig([
     rules: { 'no-restricted-imports': 'off' },
   },
   {
+    // UI-only preferences (the eye toggle, D-UI-07): booleans about how the app is drawn, never
+    // figures, tokens or PIN-gated data; reset on sign-out. See the file's own comment.
+    files: ['src/lib/uiPreferences.ts'],
+    rules: { 'no-restricted-imports': 'off' },
+  },
+  {
     files: ['app/**/*.tsx', 'src/**/*.tsx'],
     ignores: ['**/__tests__/**', '**/*.test.tsx'],
     rules: { 'local/no-raw-ui-text': 'error' },
