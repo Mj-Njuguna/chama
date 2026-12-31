@@ -1,13 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Body, Button, Segmented, TextField } from '../../components/ui';
+import { Segmented } from '../../components/ui';
 import { t } from '../../i18n';
 import { parseKesInput } from '../../lib/money';
 import { space } from '../../theme';
-import { Toggle } from '../../ui';
-import { c } from '../app/theme';
+import { Banner, Button, Text, TextField, Toggle } from '../../ui';
 import { type Deps, writeFailure } from '../m2/deps';
 import type { Constitution, ConstitutionUpdate } from '../m2/m2Api';
 
@@ -146,8 +145,8 @@ export function RulesEditor({
 
   return (
     <View style={styles.form} testID="rules-editor">
-      <Body tone="muted">{t('rules.explain')}</Body>
-      <Text style={styles.label}>{t('rules.frequency')}</Text>
+      <Text tone="secondary">{t('rules.explain')}</Text>
+      <Text variant="bodyStrong">{t('rules.frequency')}</Text>
       <Segmented
         options={[
           { key: 'monthly', label: t('details.rule.monthly') },
@@ -175,7 +174,7 @@ export function RulesEditor({
         onChangeText={set('graceDays')}
         keyboardType="number-pad"
       />
-      <Text style={styles.label}>{t('details.rule.penalty')}</Text>
+      <Text variant="bodyStrong">{t('details.rule.penalty')}</Text>
       <Segmented
         options={[
           { key: 'flat', label: t('rules.penaltyFlat') },
@@ -235,18 +234,16 @@ export function RulesEditor({
         keyboardType="number-pad"
       />
       <View style={styles.row}>
-        <Text style={[styles.label, styles.grow]}>{t('details.rule.arrears')}</Text>
+        <Text variant="bodyStrong" style={styles.grow}>
+          {t('details.rule.arrears')}
+        </Text>
         <Toggle
           label={t('details.rule.arrears')}
           value={d.blockIfArrears}
           onValueChange={set('blockIfArrears')}
         />
       </View>
-      {error !== null ? (
-        <Text style={styles.bad} accessibilityLiveRegion="polite">
-          {error}
-        </Text>
-      ) : null}
+      {error !== null ? <Banner tone="error" message={error} /> : null}
       <Button label={t('rules.save')} busy={busy} onPress={() => void save()} />
     </View>
   );
@@ -256,6 +253,4 @@ const styles = StyleSheet.create({
   form: { gap: space.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   grow: { flex: 1 },
-  label: { fontSize: 15, color: c.ink },
-  bad: { fontSize: 14, color: c.alertText },
 });

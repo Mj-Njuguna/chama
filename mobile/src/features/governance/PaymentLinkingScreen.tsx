@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text } from 'react-native';
+import { Modal, ScrollView, StyleSheet } from 'react-native';
 
-import { Body, Button, LinkButton, Segmented, TextField, Title } from '../../components/ui';
+import { Segmented } from '../../components/ui';
 import { t } from '../../i18n';
-import { Card, Row } from '../app/kit';
-import { c } from '../app/theme';
+import { colors, space } from '../../theme';
+import { Banner, Button, Card, Heading, Text, TextField } from '../../ui';
+import { LineItem } from '../contributions/rows';
 import { type Deps, writeFailure } from '../m2/deps';
 import { QueryBlock } from '../m2/QueryBlock';
 import { useAuthedQuery } from '../shell/useAuthedQuery';
@@ -70,15 +71,15 @@ export function PaymentLinkingScreen({ deps, onClose }: { deps: Deps; onClose: (
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
       <ScrollView contentContainerStyle={styles.screen} testID="payment-linking">
-        <Title>{t('linking.title')}</Title>
+        <Heading>{t('linking.title')}</Heading>
         <QueryBlock query={query}>
           {(linking) => (
             <Card>
-              <Row label={t('linking.title')} value={t(`linking.status.${linking.status}`)} />
+              <LineItem title={t('linking.title')} amount={t(`linking.status.${linking.status}`)} />
               {linking.shortcode !== null ? (
-                <Row label={t('linking.shortcode')} value={linking.shortcode} />
+                <LineItem title={t('linking.shortcode')} amount={linking.shortcode} />
               ) : null}
-              {linking.credentials_set ? <Row label={t('linking.credentialsSet')} value="✓" /> : null}
+              {linking.credentials_set ? <LineItem title={t('linking.credentialsSet')} amount="✓" /> : null}
             </Card>
           )}
         </QueryBlock>
@@ -90,7 +91,7 @@ export function PaymentLinkingScreen({ deps, onClose }: { deps: Deps; onClose: (
           value={channel}
           onChange={setChannel}
         />
-        {channel === 'till' ? <Body tone="muted">{t('linking.tillNote')}</Body> : null}
+        {channel === 'till' ? <Banner tone="info" message={t('linking.tillNote')} /> : null}
         <TextField
           label={t('linking.shortcode')}
           value={shortcode}
@@ -128,23 +129,19 @@ export function PaymentLinkingScreen({ deps, onClose }: { deps: Deps; onClose: (
           value={environment}
           onChange={setEnvironment}
         />
-        <Body tone="muted">{t('linking.secretsNote')}</Body>
+        <Text variant="small" tone="secondary">
+          {t('linking.secretsNote')}
+        </Text>
         {message !== null ? (
-          <Text
-            style={{ color: message.ok ? c.green : c.alertText }}
-            accessibilityLiveRegion="polite"
-            testID="linking-message"
-          >
-            {message.text}
-          </Text>
+          <Banner tone={message.ok ? 'success' : 'error'} message={message.text} testID="linking-message" />
         ) : null}
         <Button label={t('linking.save')} busy={busy} onPress={() => void save()} />
-        <LinkButton label={t('common.close')} onPress={onClose} />
+        <Button variant="quiet" label={t('common.close')} onPress={onClose} />
       </ScrollView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { padding: 24, gap: 16, backgroundColor: c.white },
+  screen: { flexGrow: 1, padding: space.lg, gap: space.md, backgroundColor: colors.background },
 });

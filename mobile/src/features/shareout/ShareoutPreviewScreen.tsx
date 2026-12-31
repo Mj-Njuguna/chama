@@ -1,13 +1,11 @@
 import { useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Body, Button, LinkButton, TextField, Title } from '../../components/ui';
 import { t } from '../../i18n';
 import { formatKes } from '../../lib/money';
 import { formatDayMonth, nairobiToday } from '../../lib/nairobiTime';
-import { space } from '../../theme';
-import { Card, SectionLabel } from '../app/kit';
-import { c } from '../app/theme';
+import { colors, space } from '../../theme';
+import { Banner, Button, Card, Heading, MoneyHero, SectionTitle, Text, TextField } from '../../ui';
 import { LineItem } from '../contributions/rows';
 import { type Deps, writeFailure } from '../m2/deps';
 import type { ShareoutPreview } from '../m2/m2Api';
@@ -60,8 +58,8 @@ export function ShareoutPreviewScreen({
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <ScrollView contentContainerStyle={styles.screen} testID="shareout-preview">
-        <Title>{t('shareout.title')}</Title>
-        <Body tone="muted">{t('shareout.explain')}</Body>
+        <Heading>{t('shareout.title')}</Heading>
+        <Text tone="secondary">{t('shareout.explain')}</Text>
         <TextField
           label={t('shareout.start')}
           value={start}
@@ -84,14 +82,10 @@ export function ShareoutPreviewScreen({
           maxLength={3}
           testID="shareout-reserve"
         />
-        {error !== null ? (
-          <Text style={styles.bad} accessibilityLiveRegion="polite">
-            {error}
-          </Text>
-        ) : null}
+        {error !== null ? <Banner tone="error" message={error} /> : null}
         <Button label={t('shareout.calculate')} busy={busy} onPress={() => void calculate()} />
         {result !== null ? <Result result={result} /> : null}
-        <LinkButton label={t('common.close')} onPress={onClose} />
+        <Button variant="quiet" label={t('common.close')} onPress={onClose} />
       </ScrollView>
     </Modal>
   );
@@ -101,15 +95,23 @@ function Result({ result }: { result: ShareoutPreview }) {
   return (
     <View style={styles.result} testID="shareout-result">
       {result.open_cycles.length > 0 ? (
-        <Text style={styles.warn}>
-          {t('shareout.openCycles', { months: result.open_cycles.map((d) => formatDayMonth(d)).join(', ') })}
-        </Text>
+        <Banner
+          tone="warning"
+          message={t('shareout.openCycles', {
+            months: result.open_cycles.map((d) => formatDayMonth(d)).join(', '),
+          })}
+        />
       ) : null}
       {result.loss_minor > 0 ? (
-        <Text style={styles.warn}>{t('shareout.loss', { amount: formatKes(result.loss_minor) })}</Text>
+        <Banner tone="warning" message={t('shareout.loss', { amount: formatKes(result.loss_minor) })} />
       ) : null}
+      <MoneyHero
+        label={t('shareout.totalPayout')}
+        value={formatKes(result.total_payout_minor)}
+        testID="shareout-total"
+      />
+      <SectionTitle>{t('shareout.totals')}</SectionTitle>
       <Card>
-        <SectionLabel>{t('shareout.totals')}</SectionLabel>
         <LineItem title={t('shareout.interestIncome')} amount={formatKes(result.interest_income_minor)} />
         <LineItem title={t('shareout.fineIncome')} amount={formatKes(result.fine_income_minor)} />
         <LineItem title={t('shareout.expenses')} amount={formatKes(-result.expenses_minor)} />
@@ -124,12 +126,11 @@ function Result({ result }: { result: ShareoutPreview }) {
           amount={formatKes(result.reserve_minor)}
         />
         <LineItem title={t('shareout.distributed')} amount={formatKes(result.distributed_profit_minor)} />
-        <LineItem title={t('shareout.totalPayout')} amount={formatKes(result.total_payout_minor)} />
         <LineItem title={t('shareout.cash')} amount={formatKes(result.cash_minor)} />
       </Card>
+      <SectionTitle>{t('shareout.members')}</SectionTitle>
       <Card>
-        <SectionLabel>{t('shareout.members')}</SectionLabel>
-        {result.members.length === 0 ? <Body tone="muted">{t('shareout.noMembers')}</Body> : null}
+        {result.members.length === 0 ? <Text tone="secondary">{t('shareout.noMembers')}</Text> : null}
         {result.members.map((m) => {
           const owed = m.loan_principal_minor + m.loan_interest_minor + m.fines_minor;
           const parts = [
@@ -157,8 +158,6 @@ function Result({ result }: { result: ShareoutPreview }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { padding: space.lg, gap: space.md, backgroundColor: c.white },
-  result: { gap: space.sm },
-  warn: { fontSize: 14, color: c.alertText },
-  bad: { fontSize: 14, color: c.alertText },
+  screen: { flexGrow: 1, padding: space.lg, gap: space.md, backgroundColor: colors.background },
+  result: { gap: space.md },
 });

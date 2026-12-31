@@ -1,15 +1,25 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Body, LinkButton, Title } from '../../components/ui';
 import { type MessageKey, t } from '../../i18n';
+import { initials } from '../../lib/initials';
 import { formatKes } from '../../lib/money';
 import { formatDayMonth } from '../../lib/nairobiTime';
-import { space } from '../../theme';
-import { Button as UiButton } from '../../ui';
-import { Card, SectionLabel } from '../app/kit';
-import { c } from '../app/theme';
+import { colors, space } from '../../theme';
+import {
+  Avatar,
+  Banner,
+  Card,
+  Heading,
+  IconWell,
+  type IconName,
+  ListGroup,
+  ListRow,
+  SectionTitle,
+  Text,
+  Button as UiButton,
+} from '../../ui';
 import { isOfficial, type Member } from '../chamas/chamaApi';
 import { LineItem } from '../contributions/rows';
 import { type Deps, writeFailure } from '../m2/deps';
@@ -36,39 +46,47 @@ const ROLE_LABEL: Record<string, MessageKey> = {
 export function ChamaDetailsCard({ deps }: { deps: Deps }) {
   const [open, setOpen] = useState<DetailsView | null>(null);
   const official = isOfficial(deps.role);
-  const views: [DetailsView, MessageKey][] = [
-    ['rules', 'details.rules'],
-    ['members', 'details.members'],
-    ['devices', 'details.devices'],
+  const views: [DetailsView, MessageKey, IconName][] = [
+    ['rules', 'details.rules', 'description'],
+    ['members', 'details.members', 'groups'],
+    ['devices', 'details.devices', 'smartphone'],
     ...(official
       ? ([
-          ['security', 'details.security'],
-          ['changes', 'details.changes'],
-          ['freeze', 'details.freeze'],
-        ] as [DetailsView, MessageKey][])
+          ['security', 'details.security', 'security'],
+          ['changes', 'details.changes', 'pending-actions'],
+          ['freeze', 'details.freeze', 'ac-unit'],
+        ] as [DetailsView, MessageKey, IconName][])
       : []),
   ];
   return (
-    <Card testID="chama-details">
-      <SectionLabel>{t('details.title')}</SectionLabel>
-      {views.map(([view, label]) => (
-        <UiButton key={view} variant="quiet" label={t(label)} onPress={() => setOpen(view)} />
-      ))}
+    <View style={styles.section}>
+      <SectionTitle>{t('details.title')}</SectionTitle>
+      <ListGroup testID="chama-details">
+        {views.map(([view, label, icon], i) => (
+          <ListRow
+            key={view}
+            leading={<IconWell name={icon} />}
+            title={t(label)}
+            onPress={() => setOpen(view)}
+            last={i === views.length - 1}
+          />
+        ))}
+      </ListGroup>
       {open !== null ? (
         <Modal visible animationType="slide" onRequestClose={() => setOpen(null)}>
           <ScrollView contentContainerStyle={styles.screen} testID={`details-${open}`}>
-            <Title>{t(views.find(([v]) => v === open)?.[1] ?? 'details.title')}</Title>
+            <Heading>{t(views.find(([v]) => v === open)?.[1] ?? 'details.title')}</Heading>
             {open === 'rules' ? <Rules deps={deps} /> : null}
             {open === 'members' ? <Members deps={deps} /> : null}
             {open === 'devices' ? <Devices deps={deps} /> : null}
             {open === 'security' ? <SecurityLog deps={deps} /> : null}
             {open === 'changes' ? <Changes deps={deps} /> : null}
             {open === 'freeze' ? <Freeze deps={deps} /> : null}
-            <LinkButton label={t('common.close')} onPress={() => setOpen(null)} />
+            <UiButton variant="quiet" label={t('common.close')} onPress={() => setOpen(null)} />
           </ScrollView>
         </Modal>
       ) : null}
-    </Card>
+    </View>
   );
 }
 
@@ -130,10 +148,12 @@ function Rules({ deps }: { deps: Deps }) {
           />
         ) : (
           <>
-            {saved ? <Text style={styles.ok}>{t('rules.saved')}</Text> : null}
-            {ruleLines(rules).map(([label, value]) => (
-              <LineItem key={label} title={label} amount={value} />
-            ))}
+            {saved ? <Banner tone="success" message={t('rules.saved')} /> : null}
+            <Card>
+              {ruleLines(rules).map(([label, value]) => (
+                <LineItem key={label} title={label} amount={value} />
+              ))}
+            </Card>
             {isOfficial(deps.role) ? (
               <UiButton variant="secondary" label={t('rules.edit')} onPress={() => setEditing(true)} />
             ) : null}
@@ -151,36 +171,45 @@ function Members({ deps }: { deps: Deps }) {
   return (
     <>
       <QueryBlock query={query} isEmpty={(d) => d.members.length === 0} emptyText={t('details.none')}>
-        {(data) =>
-          [...data.members]
-            .sort((a: Member, b: Member) => a.name.localeCompare(b.name))
-            .map((m: Member) => (
-              <View key={m.membership_id}>
-                <LineItem
-                  title={m.name}
-                  detail={[
-                    t(ROLE_LABEL[m.role] ?? 'details.role.member'),
-                    m.member_code,
-                    m.status === 'active' ? '' : m.status,
-                  ]
-                    .filter((part) => part !== '')
-                    .join(' · ')}
-                  amount=""
-                />
-                {official && m.user_id !== deps.myUserId ? (
-                  managing === m.membership_id ? (
-                    <MemberActions deps={deps} member={m} />
-                  ) : (
-                    <UiButton
-                      variant="quiet"
-                      label={t('members.manage')}
-                      onPress={() => setManaging(m.membership_id)}
-                    />
-                  )
-                ) : null}
-              </View>
-            ))
-        }
+        {(data) => (
+          <Card>
+            {[...data.members]
+              .sort((a: Member, b: Member) => a.name.localeCompare(b.name))
+              .map((m: Member) => {
+                const detail = [
+                  t(ROLE_LABEL[m.role] ?? 'details.role.member'),
+                  m.member_code,
+                  m.status === 'active' ? '' : m.status,
+                ]
+                  .filter((part) => part !== '')
+                  .join(' · ');
+                return (
+                  <View key={m.membership_id} style={styles.member}>
+                    <View style={styles.memberRow} accessible accessibilityLabel={`${m.name}, ${detail}`}>
+                      <Avatar initials={initials(m.name)} />
+                      <View style={styles.grow}>
+                        <Text variant="bodyStrong">{m.name}</Text>
+                        <Text variant="small" tone="secondary">
+                          {detail}
+                        </Text>
+                      </View>
+                    </View>
+                    {official && m.user_id !== deps.myUserId ? (
+                      managing === m.membership_id ? (
+                        <MemberActions deps={deps} member={m} />
+                      ) : (
+                        <UiButton
+                          variant="quiet"
+                          label={t('members.manage')}
+                          onPress={() => setManaging(m.membership_id)}
+                        />
+                      )
+                    ) : null}
+                  </View>
+                );
+              })}
+          </Card>
+        )}
       </QueryBlock>
       {official ? (
         <>
@@ -196,21 +225,23 @@ function Devices({ deps }: { deps: Deps }) {
   const query = useAuthedQuery(['devices'], deps.m2.devices, deps.callAuthed);
   return (
     <QueryBlock query={query} isEmpty={(d) => d.devices.length === 0} emptyText={t('details.none')}>
-      {(data) =>
-        data.devices.map((d: Device) => (
-          <LineItem
-            key={d.id}
-            title={d.name === '' ? d.platform : d.name}
-            detail={[
-              t('details.device.lastSeen', { date: formatDayMonth(d.last_seen_at) }),
-              d.current ? t('details.device.thisPhone') : '',
-            ]
-              .filter((part) => part !== '')
-              .join(' · ')}
-            amount=""
-          />
-        ))
-      }
+      {(data) => (
+        <Card>
+          {data.devices.map((d: Device) => (
+            <LineItem
+              key={d.id}
+              title={d.name === '' ? d.platform : d.name}
+              detail={[
+                t('details.device.lastSeen', { date: formatDayMonth(d.last_seen_at) }),
+                d.current ? t('details.device.thisPhone') : '',
+              ]
+                .filter((part) => part !== '')
+                .join(' · ')}
+              amount=""
+            />
+          ))}
+        </Card>
+      )}
     </QueryBlock>
   );
 }
@@ -224,11 +255,13 @@ function SecurityLog({ deps }: { deps: Deps }) {
   const query = useAuthedQuery(['security-events', deps.chamaId], deps.m2.securityEvents, deps.callAuthed);
   return (
     <QueryBlock query={query} isEmpty={(d) => d.events.length === 0} emptyText={t('details.none')}>
-      {(data) =>
-        data.events.map((e: SecurityEvent) => (
-          <LineItem key={e.id} title={humanize(e.kind)} detail={formatDayMonth(e.occurred_at)} amount="" />
-        ))
-      }
+      {(data) => (
+        <Card>
+          {data.events.map((e: SecurityEvent) => (
+            <LineItem key={e.id} title={humanize(e.kind)} detail={formatDayMonth(e.occurred_at)} amount="" />
+          ))}
+        </Card>
+      )}
     </QueryBlock>
   );
 }
@@ -253,11 +286,11 @@ function Changes({ deps }: { deps: Deps }) {
 
   return (
     <>
-      <Body tone="muted">{t('details.changesExplain')}</Body>
+      <Text tone="secondary">{t('details.changesExplain')}</Text>
       <QueryBlock query={query} isEmpty={(d) => d.changes.length === 0} emptyText={t('details.noChanges')}>
         {(data) =>
           data.changes.map((ch: PendingChange) => (
-            <View key={ch.id} style={styles.change}>
+            <Card key={ch.id}>
               <LineItem
                 title={t('details.change.paymentDetails')}
                 detail={t('details.change.effective', { date: formatDayMonth(ch.effective_at) })}
@@ -268,15 +301,11 @@ function Changes({ deps }: { deps: Deps }) {
                 label={t('details.change.stop')}
                 onPress={() => void stop(ch)}
               />
-            </View>
+            </Card>
           ))
         }
       </QueryBlock>
-      {message !== null ? (
-        <Text style={message.ok ? styles.ok : styles.bad} accessibilityLiveRegion="polite">
-          {message.text}
-        </Text>
-      ) : null}
+      {message !== null ? <Banner tone={message.ok ? 'success' : 'error'} message={message.text} /> : null}
     </>
   );
 }
@@ -301,14 +330,12 @@ function Freeze({ deps }: { deps: Deps }) {
 
   return (
     <>
-      <Body>{t('details.freeze.explain')}</Body>
+      <Text>{t('details.freeze.explain')}</Text>
       {message !== null ? (
-        <Text style={message.ok ? styles.ok : styles.bad} accessibilityLiveRegion="polite">
-          {message.text}
-        </Text>
+        <Banner tone={message.ok ? 'success' : 'error'} message={message.text} />
       ) : confirming ? (
         <>
-          <Body tone="muted">{t('details.freeze.sure')}</Body>
+          <Text tone="secondary">{t('details.freeze.sure')}</Text>
           <UiButton
             variant="destructive"
             label={t('details.freeze.confirm')}
@@ -329,9 +356,9 @@ function Freeze({ deps }: { deps: Deps }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { padding: space.lg, gap: space.sm, backgroundColor: c.white },
-  note: { fontSize: 13, color: c.muted },
-  change: { gap: space.xs },
-  ok: { fontSize: 14, color: c.green },
-  bad: { fontSize: 14, color: c.alertText },
+  screen: { flexGrow: 1, padding: space.lg, gap: space.md, backgroundColor: colors.background },
+  section: { gap: space.sm },
+  member: { gap: space.xxs, paddingVertical: space.xs },
+  memberRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  grow: { flex: 1, minWidth: 0 },
 });
