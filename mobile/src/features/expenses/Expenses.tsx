@@ -1,16 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Body, Button, LinkButton, Segmented, TextField, Title } from '../../components/ui';
+import { Segmented } from '../../components/ui';
 import type { ApiError } from '../../api/errors';
 import { type MessageKey, t } from '../../i18n';
 import { formatKes, parseKesInput } from '../../lib/money';
 import { formatDayMonth, nairobiToday } from '../../lib/nairobiTime';
-import { space } from '../../theme';
-import { Button as UiButton } from '../../ui';
-import { Card, SectionLabel } from '../app/kit';
-import { c } from '../app/theme';
+import { colors, space } from '../../theme';
+import { Banner, Button, Card, Heading, SectionTitle, Text, TextField } from '../../ui';
 import type { Member } from '../chamas/chamaApi';
 import { OptionList } from '../contributions/MemberPicker';
 import { LineItem } from '../contributions/rows';
@@ -71,18 +69,25 @@ export function ExpensesCard({ deps }: { deps: Deps }) {
   const list = members.data?.members ?? [];
   const mine = list.find((m) => m.user_id === deps.myUserId)?.membership_id ?? null;
   return (
-    <Card testID="expenses">
-      <SectionLabel>{t('expense.pending')}</SectionLabel>
-      <QueryBlock query={query} isEmpty={(d) => d.expenses.length === 0} emptyText={t('expense.none')}>
-        {(data) =>
-          data.expenses.map((e) => (
-            <ExpenseRow key={e.expense_id} deps={deps} expense={e} members={list} myMembershipId={mine} />
-          ))
-        }
-      </QueryBlock>
-      <Button label={t('expense.record')} onPress={() => setFormOpen(true)} />
+    <View style={styles.section}>
+      <SectionTitle>{t('expense.pending')}</SectionTitle>
+      <Card testID="expenses">
+        <QueryBlock query={query} isEmpty={(d) => d.expenses.length === 0} emptyText={t('expense.none')}>
+          {(data) =>
+            data.expenses.map((e) => (
+              <ExpenseRow key={e.expense_id} deps={deps} expense={e} members={list} myMembershipId={mine} />
+            ))
+          }
+        </QueryBlock>
+        <Button
+          variant="secondary"
+          icon="add"
+          label={t('expense.record')}
+          onPress={() => setFormOpen(true)}
+        />
+      </Card>
       {formOpen ? <ExpenseForm deps={deps} visible={formOpen} onClose={() => setFormOpen(false)} /> : null}
-    </Card>
+    </View>
   );
 }
 
@@ -138,15 +143,15 @@ export function ExpenseRow({
         amount={formatKes(expense.amount_minor)}
       />
       {message !== null ? (
-        <Text style={{ color: message.ok ? c.green : c.alertText }} accessibilityLiveRegion="polite">
-          {message.text}
-        </Text>
+        <Banner tone={message.ok ? 'success' : 'error'} message={message.text} />
       ) : recordedByMe ? (
-        <Text style={styles.note}>{t('expense.yours')}</Text>
+        <Text variant="small" tone="secondary">
+          {t('expense.yours')}
+        </Text>
       ) : (
         <View style={styles.decide}>
           <Button label={t('expense.approve')} busy={busy} onPress={() => void decide('approve')} />
-          <UiButton
+          <Button
             variant="secondary"
             label={t('expense.reject')}
             disabled={busy}
@@ -219,14 +224,14 @@ export function ExpenseForm({
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <ScrollView contentContainerStyle={styles.screen} testID="expense-form">
-        <Title>{t('expense.title')}</Title>
+        <Heading>{t('expense.title')}</Heading>
         <OptionList
           label={t('expense.category')}
           value={category}
           onChange={(key) => setCategory(key as Category)}
           options={CATEGORIES.map((key) => ({ key, label: t(CATEGORY_LABEL[key]) }))}
         />
-        <Text style={styles.label}>{t('expense.paidFrom')}</Text>
+        <Text variant="bodyStrong">{t('expense.paidFrom')}</Text>
         <Segmented
           options={(['mpesa', 'bank', 'cash'] as const).map((key) => ({
             key,
@@ -257,28 +262,21 @@ export function ExpenseForm({
           testID="expense-note"
         />
         {message !== null ? (
-          <Text
-            style={message.ok ? styles.ok : styles.bad}
-            accessibilityLiveRegion="polite"
-            testID="expense-message"
-          >
-            {message.text}
-          </Text>
+          <Banner tone={message.ok ? 'success' : 'error'} message={message.text} testID="expense-message" />
         ) : null}
         <Button label={t('expense.submit')} busy={busy} onPress={() => void submit()} />
-        <LinkButton label={t('common.close')} onPress={onClose} />
-        <Body tone="muted">{t('expense.explain')}</Body>
+        <Button variant="quiet" label={t('common.close')} onPress={onClose} />
+        <Text variant="small" tone="secondary">
+          {t('expense.explain')}
+        </Text>
       </ScrollView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { padding: space.lg, gap: space.md, backgroundColor: c.white },
+  screen: { flexGrow: 1, padding: space.lg, gap: space.md, backgroundColor: colors.background },
+  section: { gap: space.sm },
   row: { gap: space.xs, paddingVertical: space.xs },
   decide: { gap: space.sm },
-  label: { color: c.ink, fontSize: 15 },
-  note: { fontSize: 13, color: c.muted },
-  ok: { color: c.green },
-  bad: { color: c.alertText },
 });

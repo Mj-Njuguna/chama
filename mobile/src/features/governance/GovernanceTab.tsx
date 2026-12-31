@@ -1,15 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { Button, LinkButton } from '../../components/ui';
 import { type MessageKey, t } from '../../i18n';
 import { formatKes } from '../../lib/money';
 import { formatDayMonth } from '../../lib/nairobiTime';
-import { Button as UiButton, Toggle } from '../../ui';
-import { Card, SectionLabel } from '../app/kit';
-import { c, CONTENT_BOTTOM } from '../app/theme';
 import { space } from '../../theme';
+import { Banner, Button, Card, IconWell, ListGroup, ListRow, SectionTitle, Text, Toggle } from '../../ui';
 import { isOfficial, type Member } from '../chamas/chamaApi';
 import { LineItem } from '../contributions/rows';
 import { DocumentsCard } from '../documents/DocumentsCard';
@@ -34,6 +31,7 @@ const FEED_KINDS: Record<string, MessageKey> = {
  * expenses and (chair) the M-Pesa account. */
 export function GovernanceTab({ deps }: { deps: Deps }) {
   const official = isOfficial(deps.role);
+  const chair = deps.role === 'chair';
   const [linkingOpen, setLinkingOpen] = useState(false);
   const [shareoutOpen, setShareoutOpen] = useState(false);
   return (
@@ -41,23 +39,27 @@ export function GovernanceTab({ deps }: { deps: Deps }) {
       {official ? <PendingWaivers deps={deps} /> : null}
       {official ? <ExpensesCard deps={deps} /> : null}
       {official ? (
-        <>
-          <Button label={t('shareout.open')} onPress={() => setShareoutOpen(true)} />
-          {shareoutOpen ? (
-            <ShareoutPreviewScreen
-              deps={deps}
-              visible={shareoutOpen}
-              onClose={() => setShareoutOpen(false)}
+        <ListGroup>
+          <ListRow
+            leading={<IconWell name="pie-chart" />}
+            title={t('shareout.open')}
+            onPress={() => setShareoutOpen(true)}
+            last={!chair}
+          />
+          {chair ? (
+            <ListRow
+              leading={<IconWell name="account-balance" />}
+              title={t('linking.open')}
+              onPress={() => setLinkingOpen(true)}
+              last
             />
           ) : null}
-        </>
+        </ListGroup>
       ) : null}
-      {deps.role === 'chair' ? (
-        <>
-          <Button label={t('linking.open')} onPress={() => setLinkingOpen(true)} />
-          {linkingOpen ? <PaymentLinkingScreen deps={deps} onClose={() => setLinkingOpen(false)} /> : null}
-        </>
+      {shareoutOpen ? (
+        <ShareoutPreviewScreen deps={deps} visible={shareoutOpen} onClose={() => setShareoutOpen(false)} />
       ) : null}
+      {linkingOpen ? <PaymentLinkingScreen deps={deps} onClose={() => setLinkingOpen(false)} /> : null}
       <DocumentsCard deps={deps} />
       <ChamaDetailsCard deps={deps} />
       <Settings deps={deps} />
@@ -87,27 +89,31 @@ function Settings({ deps }: { deps: Deps }) {
   }
 
   return (
-    <Card testID="settings">
-      <SectionLabel>{t('settings.title')}</SectionLabel>
-      <QueryBlock query={query}>
-        {(prefs) => (
-          <View style={styles.switchRow}>
-            <View style={styles.switchText}>
-              <Text style={styles.label}>{t('settings.scheduledStk')}</Text>
-              <Text style={styles.note}>{t('settings.scheduledStkHint')}</Text>
+    <View style={styles.section}>
+      <SectionTitle>{t('settings.title')}</SectionTitle>
+      <Card testID="settings">
+        <QueryBlock query={query}>
+          {(prefs) => (
+            <View style={styles.switchRow}>
+              <View style={styles.grow}>
+                <Text variant="bodyStrong">{t('settings.scheduledStk')}</Text>
+                <Text variant="small" tone="secondary">
+                  {t('settings.scheduledStkHint')}
+                </Text>
+              </View>
+              <Toggle
+                label={t('settings.scheduledStk')}
+                value={prefs.scheduled_stk_opt_in}
+                disabled={busy}
+                onValueChange={(v) => void toggle(v)}
+                testID="scheduled-stk-switch"
+              />
             </View>
-            <Toggle
-              label={t('settings.scheduledStk')}
-              value={prefs.scheduled_stk_opt_in}
-              disabled={busy}
-              onValueChange={(v) => void toggle(v)}
-              testID="scheduled-stk-switch"
-            />
-          </View>
-        )}
-      </QueryBlock>
-      {error !== null ? <Text style={styles.error}>{error}</Text> : null}
-    </Card>
+          )}
+        </QueryBlock>
+        {error !== null ? <Banner tone="error" message={error} /> : null}
+      </Card>
+    </View>
   );
 }
 
@@ -117,16 +123,18 @@ function PendingWaivers({ deps }: { deps: Deps }) {
   const list = members.data?.members ?? [];
   const mine = list.find((m) => m.user_id === deps.myUserId)?.membership_id ?? null;
   return (
-    <Card testID="pending-waivers">
-      <SectionLabel>{t('waiver.pending')}</SectionLabel>
-      <QueryBlock query={query} isEmpty={(d) => d.waivers.length === 0} emptyText={t('waiver.none')}>
-        {(data) =>
-          data.waivers.map((w) => (
-            <WaiverRow key={w.waiver_id} deps={deps} waiver={w} members={list} myMembershipId={mine} />
-          ))
-        }
-      </QueryBlock>
-    </Card>
+    <View style={styles.section}>
+      <SectionTitle>{t('waiver.pending')}</SectionTitle>
+      <Card testID="pending-waivers">
+        <QueryBlock query={query} isEmpty={(d) => d.waivers.length === 0} emptyText={t('waiver.none')}>
+          {(data) =>
+            data.waivers.map((w) => (
+              <WaiverRow key={w.waiver_id} deps={deps} waiver={w} members={list} myMembershipId={mine} />
+            ))
+          }
+        </QueryBlock>
+      </Card>
+    </View>
   );
 }
 
@@ -170,15 +178,15 @@ export function WaiverRow({
     <View style={styles.waiver} testID={`waiver-${waiver.waiver_id}`}>
       <LineItem title={name} detail={waiver.reason} amount={formatKes(waiver.amount_minor)} />
       {message !== null ? (
-        <Text style={{ color: message.ok ? c.green : c.alertText }} accessibilityLiveRegion="polite">
-          {message.text}
-        </Text>
+        <Banner tone={message.ok ? 'success' : 'error'} message={message.text} />
       ) : requestedByMe ? (
-        <Text style={styles.note}>{t('waiver.yours')}</Text>
+        <Text variant="small" tone="secondary">
+          {t('waiver.yours')}
+        </Text>
       ) : (
         <View style={styles.decide}>
           <Button label={t('waiver.approve')} busy={busy} onPress={() => void decide('approve')} />
-          <UiButton
+          <Button
             variant="secondary"
             label={t('waiver.reject')}
             disabled={busy}
@@ -207,24 +215,31 @@ function Feed({ deps }: { deps: Deps }) {
   }
 
   return (
-    <Card testID="feed">
-      <SectionLabel>{t('feed.title')}</SectionLabel>
-      <QueryBlock query={first} isEmpty={(d) => d.events.length === 0} emptyText={t('feed.empty')}>
-        {(page) => {
-          const nextCursor = older.length === 0 ? page.next_cursor : cursor;
-          return (
-            <>
-              {[...page.events, ...older].map((e) => (
-                <FeedRow key={e.event_id} event={e} />
-              ))}
-              {nextCursor !== null ? (
-                <LinkButton label={t('feed.more')} disabled={busy} onPress={() => void more(nextCursor)} />
-              ) : null}
-            </>
-          );
-        }}
-      </QueryBlock>
-    </Card>
+    <View style={styles.section}>
+      <SectionTitle>{t('feed.title')}</SectionTitle>
+      <Card testID="feed">
+        <QueryBlock query={first} isEmpty={(d) => d.events.length === 0} emptyText={t('feed.empty')}>
+          {(page) => {
+            const nextCursor = older.length === 0 ? page.next_cursor : cursor;
+            return (
+              <>
+                {[...page.events, ...older].map((e) => (
+                  <FeedRow key={e.event_id} event={e} />
+                ))}
+                {nextCursor !== null ? (
+                  <Button
+                    variant="quiet"
+                    label={t('feed.more')}
+                    disabled={busy}
+                    onPress={() => void more(nextCursor)}
+                  />
+                ) : null}
+              </>
+            );
+          }}
+        </QueryBlock>
+      </Card>
+    </View>
   );
 }
 
@@ -243,12 +258,10 @@ function FeedRow({ event }: { event: FeedEvent }) {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 12, paddingBottom: CONTENT_BOTTOM },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  switchText: { flex: 1, gap: 2 },
-  label: { fontSize: 15, color: c.ink },
-  note: { fontSize: 13, color: c.muted },
-  error: { fontSize: 14, color: c.alertText },
-  waiver: { gap: 8, paddingBottom: 8 },
+  content: { padding: space.md, gap: space.lg, paddingBottom: space.lg },
+  section: { gap: space.sm },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  grow: { flex: 1, minWidth: 0, gap: space.xxs / 2 },
+  waiver: { gap: space.xs, paddingBottom: space.xs },
   decide: { gap: space.sm },
 });

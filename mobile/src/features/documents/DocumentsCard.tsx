@@ -1,12 +1,10 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Button, Segmented } from '../../components/ui';
+import { Segmented } from '../../components/ui';
 import { type MessageKey, t } from '../../i18n';
 import { space } from '../../theme';
-import { Button as UiButton } from '../../ui';
-import { Card, SectionLabel } from '../app/kit';
-import { c } from '../app/theme';
+import { Banner, type BannerTone, Button, Card, SectionTitle, Text } from '../../ui';
 import { isOfficial } from '../chamas/chamaApi';
 import { type Deps, writeFailure } from '../m2/deps';
 import type { ChamaDocument, DocumentPeriod } from '../m2/m2Api';
@@ -88,49 +86,55 @@ export function DocumentsCard({
   }
 
   const text = message === null ? null : 'key' in message ? t(message.key) : message.text;
+  const key = message !== null && 'key' in message ? message.key : null;
+  const tone: BannerTone =
+    key === 'documents.preparing'
+      ? 'info'
+      : key === 'documents.slow'
+        ? 'warning'
+        : message?.ok === true
+          ? 'success'
+          : 'error';
   return (
-    <Card testID="documents">
-      <SectionLabel>{t('documents.title')}</SectionLabel>
-      <Segmented
-        options={[
-          { key: 'this_year', label: t('documents.thisYear') },
-          { key: 'last_year', label: t('documents.lastYear') },
-        ]}
-        value={period}
-        onChange={setPeriod}
-      />
-      <View style={styles.buttons}>
-        <Button
-          label={t('documents.getStatement')}
-          busy={busy === 'statement'}
-          onPress={() => void get('statement')}
+    <View style={styles.section}>
+      <SectionTitle>{t('documents.title')}</SectionTitle>
+      <Card testID="documents">
+        <Segmented
+          options={[
+            { key: 'this_year', label: t('documents.thisYear') },
+            { key: 'last_year', label: t('documents.lastYear') },
+          ]}
+          value={period}
+          onChange={setPeriod}
         />
-        {isOfficial(deps.role) ? (
-          <UiButton
-            variant="secondary"
-            label={t('documents.getAuditReport')}
-            disabled={busy !== null}
-            onPress={() => void get('audit_report')}
+        <View style={styles.buttons}>
+          <Button
+            icon="picture-as-pdf"
+            label={t('documents.getStatement')}
+            busy={busy === 'statement'}
+            onPress={() => void get('statement')}
           />
+          {isOfficial(deps.role) ? (
+            <Button
+              variant="secondary"
+              label={t('documents.getAuditReport')}
+              disabled={busy !== null}
+              onPress={() => void get('audit_report')}
+            />
+          ) : null}
+        </View>
+        {text !== null && message !== null ? (
+          <Banner tone={tone} message={text} testID="documents-message" />
         ) : null}
-      </View>
-      {text !== null && message !== null ? (
-        <Text
-          style={message.ok ? styles.ok : styles.bad}
-          accessibilityLiveRegion="polite"
-          testID="documents-message"
-        >
-          {text}
+        <Text variant="small" tone="secondary">
+          {t('documents.note')}
         </Text>
-      ) : null}
-      <Text style={styles.note}>{t('documents.note')}</Text>
-    </Card>
+      </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  section: { gap: space.sm },
   buttons: { gap: space.sm },
-  ok: { fontSize: 14, color: c.green },
-  bad: { fontSize: 14, color: c.alertText },
-  note: { fontSize: 13, color: c.muted },
 });

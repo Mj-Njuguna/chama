@@ -1,13 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Body, Button, Segmented, TextField } from '../../components/ui';
+import { Segmented } from '../../components/ui';
 import { type MessageKey, t } from '../../i18n';
 import { normalizePhone } from '../../lib/phone';
 import { space } from '../../theme';
-import { Button as UiButton } from '../../ui';
-import { c } from '../app/theme';
+import { Banner, Button, Card, Heading, Text, TextField, Button as UiButton } from '../../ui';
 import type { Member } from '../chamas/chamaApi';
 import { LineItem } from '../contributions/rows';
 import { type Deps, writeFailure } from '../m2/deps';
@@ -35,11 +34,7 @@ const REFUSALS = new Set(['state_conflict', 'validation_error', 'permission_deni
 
 function Note({ message }: { message: Message }) {
   if (message === null) return null;
-  return (
-    <Text style={message.ok ? styles.ok : styles.bad} accessibilityLiveRegion="polite">
-      {message.text}
-    </Text>
-  );
+  return <Banner tone={message.ok ? 'success' : 'error'} message={message.text} />;
 }
 
 /**
@@ -88,7 +83,7 @@ export function MemberActions({ deps, member }: { deps: Deps; member: Member }) 
       ) : null}
       {confirmRemove ? (
         <>
-          <Body tone="muted">{t('members.removeSure', { name: member.name })}</Body>
+          <Text tone="secondary">{t('members.removeSure', { name: member.name })}</Text>
           <UiButton
             variant="destructive"
             label={t('members.removeConfirm')}
@@ -144,8 +139,8 @@ export function InviteForm({ deps }: { deps: Deps }) {
 
   const roles = deps.role === 'chair' ? ROLES : (['member'] as const);
   return (
-    <View style={styles.form} testID="invite-form">
-      <Text style={styles.heading}>{t('members.invite')}</Text>
+    <Card testID="invite-form">
+      <Heading level="heading">{t('members.invite')}</Heading>
       <TextField
         label={t('members.name')}
         value={name}
@@ -169,8 +164,10 @@ export function InviteForm({ deps }: { deps: Deps }) {
       ) : null}
       <Button label={t('members.sendInvite')} busy={busy} onPress={() => void send()} />
       <Note message={message} />
-      <Text style={styles.note}>{t('members.inviteNote')}</Text>
-    </View>
+      <Text variant="small" tone="secondary">
+        {t('members.inviteNote')}
+      </Text>
+    </Card>
   );
 }
 
@@ -209,9 +206,9 @@ export function RosterImport({ deps }: { deps: Deps }) {
   }
 
   return (
-    <View style={styles.form} testID="roster-import">
-      <Text style={styles.heading}>{t('members.roster')}</Text>
-      <Body tone="muted">{t('members.rosterExplain')}</Body>
+    <Card testID="roster-import">
+      <Heading level="heading">{t('members.roster')}</Heading>
+      <Text tone="secondary">{t('members.rosterExplain')}</Text>
       <TextField label={t('members.rosterCsv')} value={csv} onChangeText={setCsv} testID="roster-csv" />
       <UiButton
         variant="secondary"
@@ -221,7 +218,7 @@ export function RosterImport({ deps }: { deps: Deps }) {
       />
       {result !== null ? (
         <>
-          <Text style={styles.note}>
+          <Text variant="small" tone="secondary">
             {t('members.rosterSummary', { valid: result.valid, invalid: result.invalid })}
           </Text>
           {result.rows.map((r) => (
@@ -243,15 +240,10 @@ export function RosterImport({ deps }: { deps: Deps }) {
         </>
       ) : null}
       <Note message={message} />
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
   actions: { gap: space.xs, paddingBottom: space.sm },
-  form: { gap: space.sm, paddingTop: space.md },
-  heading: { fontSize: 15, fontWeight: '600', color: c.ink },
-  ok: { fontSize: 14, color: c.green },
-  bad: { fontSize: 14, color: c.alertText },
-  note: { fontSize: 13, color: c.muted },
 });
