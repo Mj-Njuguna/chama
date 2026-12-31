@@ -27,6 +27,14 @@ export const type = {
   entry: { fontSize: 20, lineHeight: 28, fontWeight: '600', fontVariant: ['tabular-nums'] },
   /** Big digits (OTP boxes, money). */
   figure: { fontSize: 24, lineHeight: 32, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  /** The one main figure of a screen (MoneyHero): savings, cash on hand, borrow limit. */
+  hero: {
+    fontSize: 34,
+    lineHeight: 40,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    letterSpacing: -0.3,
+  },
 } as const satisfies Record<string, TextStyle>;
 
 export type TypeName = keyof typeof type;

@@ -78,6 +78,17 @@ export const colors = {
 
   /** Focus ring: brand white, 2dp, around any focused control. */
   focus: palette.white,
+
+  /**
+   * A hidden figure (eye toggle) is a placeholder drawn faintly and blurred by a text shadow. The
+   * shadow colour must be translucent: Android takes the shadow's alpha from it only then.
+   */
+  hiddenFigure: 'rgba(208,211,218,0.35)',
+  hiddenFigureBlur: 'rgba(208,211,218,0.9)',
+  /** Soft ember glow in the corner of the hero card (decorative, behind no text). */
+  heroGlow: 'rgba(168,33,27,0.45)',
+  /** Pale ring behind the success check mark (decorative). */
+  successHalo: 'rgba(76,195,138,0.14)',
 } as const;
 
 export type ColorName = keyof typeof colors;

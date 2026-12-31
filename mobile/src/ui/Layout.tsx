@@ -85,6 +85,7 @@ export function ListRow({
   title,
   subtitle,
   icon,
+  leading,
   trailing,
   onPress,
   selected = false,
@@ -97,6 +98,8 @@ export function ListRow({
   title: string;
   subtitle?: string;
   icon?: IconName;
+  /** Replaces `icon` with a larger leading element (IconWell, Avatar). */
+  leading?: ReactNode;
   trailing?: ReactNode;
   onPress?: () => void;
   selected?: boolean;
@@ -109,7 +112,11 @@ export function ListRow({
 }) {
   const content = (
     <>
-      {icon !== undefined ? <Icon name={icon} color={colors.textSecondary} /> : null}
+      {leading !== undefined ? (
+        leading
+      ) : icon !== undefined ? (
+        <Icon name={icon} color={colors.textSecondary} />
+      ) : null}
       <View style={styles.rowText}>
         <Text variant="bodyStrong">{title}</Text>
         {subtitle !== undefined ? (
@@ -153,8 +160,53 @@ export function ListRow({
 }
 
 /** Rows grouped on one surface. */
-export function ListGroup({ children }: { children: ReactNode }) {
-  return <View style={styles.group}>{children}</View>;
+export function ListGroup({ children, testID }: { children: ReactNode; testID?: string }) {
+  return (
+    <View style={styles.group} testID={testID}>
+      {children}
+    </View>
+  );
+}
+
+/** A neutral icon on a raised square, leading a row or card ([icon + title] ... [key figure]). */
+export function IconWell({ name }: { name: IconName }) {
+  return (
+    <View style={styles.well}>
+      <Icon name={name} color={colors.textPrimary} />
+    </View>
+  );
+}
+
+/** Initials in a circle, for a person in a list (never colour-coded). */
+export function Avatar({ initials }: { initials: string }) {
+  return (
+    <View style={styles.avatar} importantForAccessibility="no-hide-descendants">
+      <Text variant="small" style={styles.avatarText} maxFontSizeMultiplier={1.3}>
+        {initials}
+      </Text>
+    </View>
+  );
+}
+
+/** A section label above a group of cards, announced as a header. */
+export function SectionTitle({ children }: { children: string }) {
+  return (
+    <Text variant="overline" tone="secondary" accessibilityRole="header" style={styles.section}>
+      {children}
+    </Text>
+  );
+}
+
+/**
+ * The screen's main action, fixed at the bottom above the tab bar (the thumb zone, D-UI-04).
+ * The scrolling content above it needs bottom padding so nothing hides behind it.
+ */
+export function Dock({ children, testID }: { children: ReactNode; testID?: string }) {
+  return (
+    <View style={styles.dock} testID={testID}>
+      <View style={styles.column}>{children}</View>
+    </View>
+  );
 }
 
 /** A short count or status in a rounded outline (never colour alone: it always has words). */
@@ -282,6 +334,23 @@ const styles = StyleSheet.create({
   rowSelected: { borderLeftWidth: space.xxs, borderLeftColor: colors.textPrimary },
   rowPressed: { backgroundColor: colors.surfaceRaised },
   rowText: { flex: 1, gap: space.xxs / 2 },
+  well: {
+    width: size.well,
+    height: size.well,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceRaised,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  section: { marginTop: space.xs, marginHorizontal: space.xxs },
+  dock: {
+    paddingHorizontal: space.md,
+    paddingTop: space.sm,
+    paddingBottom: space.sm,
+    backgroundColor: colors.background,
+    borderTopWidth: borderWidth.hairline,
+    borderTopColor: colors.border,
+  },
   pill: {
     borderRadius: radius.pill,
     borderWidth: borderWidth.hairline,

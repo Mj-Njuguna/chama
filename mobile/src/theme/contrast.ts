@@ -67,6 +67,18 @@ export const PAIRS: readonly Pair[] = [
   { fg: 'focus', bg: 'background', kind: 'ui', use: 'Focus ring' },
   { fg: 'focus', bg: 'surface', kind: 'ui', use: 'Focused input edge, focus ring in cards' },
   { fg: 'textPrimary', bg: 'background', kind: 'ui', use: 'Filled PIN dots, OTP box edge when filled' },
+  { fg: 'success', bg: 'surfaceRaised', kind: 'ui', use: 'StatusPill icon (success)' },
+  { fg: 'warning', bg: 'surfaceRaised', kind: 'ui', use: 'StatusPill icon (warning)' },
+  { fg: 'info', bg: 'surfaceRaised', kind: 'ui', use: 'StatusPill icon (info)' },
+  { fg: 'textSecondary', bg: 'surfaceRaised', kind: 'ui', use: 'StatusPill icon (neutral)' },
+  { fg: 'textPrimary', bg: 'surfaceRaised', kind: 'ui', use: 'IconWell icon' },
+  { fg: 'textSecondary', bg: 'surface', kind: 'ui', use: 'Eye toggle icon on the hero card' },
+  { fg: 'background', bg: 'textPrimary', kind: 'text', use: 'CountBadge number on its light pill' },
+  { fg: 'surface', bg: 'textPrimary', kind: 'ui', use: 'Timeline check mark on a done step' },
+  { fg: 'textPrimary', bg: 'surface', kind: 'ui', use: 'Timeline done dot and current ring, progress fill' },
+  { fg: 'textPrimary', bg: 'backgroundSunken', kind: 'ui', use: 'ProgressBar fill on its sunken track' },
+  { fg: 'background', bg: 'success', kind: 'ui', use: 'SuccessMark check on the green disc' },
+  { fg: 'success', bg: 'surface', kind: 'ui', use: 'SuccessMark disc on a sheet' },
 ];
 
 export type PairResult = Pair & { readonly ratio: number; readonly pass: boolean };

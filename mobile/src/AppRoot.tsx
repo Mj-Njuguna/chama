@@ -10,7 +10,7 @@ import { useChamaUi } from './features/chamas/store';
 import { t } from './i18n';
 import { createOfflineCache, isPersisted, type OfflineCache } from './lib/offlineCache';
 import { colors } from './theme';
-import { Banner, Heading, HeroIcon, Screen } from './ui';
+import { Banner, Heading, HeroIcon, Screen, useFigurePrivacy } from './ui';
 
 export function ConfigError({ message }: { message: string }) {
   return (
@@ -54,6 +54,7 @@ export function AppRoot({
         queryClient.clear();
         void cache.clear();
         useChamaUi.getState().reset();
+        useFigurePrivacy.getState().reset();
       }),
     [services, queryClient, cache],
   );

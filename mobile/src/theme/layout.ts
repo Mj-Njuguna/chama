@@ -37,6 +37,12 @@ export const size = {
   dot: 12,
   /** PIN dots. */
   pinDot: 16,
+  /** Count badge (CountBadge), icon well (IconWell). */
+  badge: 28,
+  well: 44,
+  /** Success check mark (SuccessMark): outer halo and the green disc. */
+  mark: 104,
+  markDisc: 68,
   /** Focus ring width and the gap between it and the control. */
   focusRing: 2,
   focusGap: 2,

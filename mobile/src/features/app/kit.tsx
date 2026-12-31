@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { borderWidth, radius, size, space, type } from '../../theme';
 import { c } from './theme';
 
 /** A card with a small label and one big value (savings, liquidity). */
@@ -81,32 +82,39 @@ export function SectionLabel({ children }: { children: string }) {
   return <Text style={s.section}>{children}</Text>;
 }
 
+// On the type scale and spacing tokens (U1): nothing under 14sp; the screens move to src/ui in U2-U5.
 const s = StyleSheet.create({
   card: {
     backgroundColor: c.white,
-    borderRadius: 16,
-    borderWidth: 1,
+    borderRadius: radius.lg,
+    borderWidth: borderWidth.hairline,
     borderColor: c.border,
-    padding: 16,
-    gap: 8,
+    padding: space.md,
+    gap: space.xs,
   },
-  cardLabel: { fontSize: 14, color: c.muted },
-  cardValue: { fontSize: 26, fontWeight: '700', color: c.ink },
-  cardNote: { fontSize: 13, color: c.muted },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 32 },
-  rowLabel: { fontSize: 15, color: c.muted, flexShrink: 1 },
-  rowValue: { fontSize: 15, fontWeight: '600', color: c.ink },
-  track: { height: 10, borderRadius: 5, backgroundColor: c.line, overflow: 'hidden' },
-  fill: { height: 10, backgroundColor: c.teal },
+  cardLabel: { ...type.small, color: c.muted },
+  cardValue: { ...type.title, fontVariant: ['tabular-nums'], color: c.ink },
+  cardNote: { ...type.small, color: c.muted },
+  row: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: space.sm,
+    minHeight: space.xl,
+  },
+  rowLabel: { ...type.body, color: c.muted, flexShrink: 1 },
+  rowValue: { ...type.bodyStrong, fontVariant: ['tabular-nums'], color: c.ink },
+  track: { height: space.xs, borderRadius: radius.pill, backgroundColor: c.line, overflow: 'hidden' },
+  fill: { height: space.xs, borderRadius: radius.pill, backgroundColor: c.teal },
   badge: {
-    minWidth: 24,
-    height: 24,
-    borderRadius: 12,
-    paddingHorizontal: 6,
+    minWidth: size.badge,
+    minHeight: size.badge,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.xs,
     backgroundColor: c.teal,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { color: c.white, fontSize: 13, fontWeight: '700' },
-  section: { fontSize: 13, fontWeight: '600', color: c.muted, textTransform: 'uppercase', marginTop: 8 },
+  badgeText: { ...type.small, color: c.white, fontWeight: '700' },
+  section: { ...type.overline, color: c.muted, textTransform: 'uppercase', marginTop: space.xs },
 });

@@ -932,6 +932,14 @@ export const en = {
   'loans.book.days': '{count} days',
   'loans.book.lateOne': '1 installment late',
   'loans.book.lateMany': '{count} installments late',
+  'figure.hide': 'Hide amounts',
+  'figure.show': 'Show amounts',
+  'figure.hidden': 'Amount hidden',
+  'figure.placeholder': 'KES ••••••',
+  'timeline.done': 'Done',
+  'timeline.current': 'In progress',
+  'timeline.pending': 'Not reached yet',
+  'timeline.rejected': 'Rejected',
 } as const;
 
 export type MessageKey = keyof typeof en;
