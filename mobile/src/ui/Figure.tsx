@@ -6,9 +6,9 @@ import { borderWidth, colors, iconSize, radius, size, space, type TypeName } fro
 import { useFigurePrivacy, useFiguresHidden } from './figurePrivacy';
 import { Icon, Text } from './Text';
 
-/** Blur strength of a hidden figure, by text style (about 40% of the font size). */
-const BLUR: Partial<Record<TypeName, number>> = { hero: 14, figure: 10, title: 10, heading: 8 };
-const DEFAULT_BLUR = 7;
+/** Blur strength of a hidden figure, by text style (about 60% of the font size). */
+const BLUR: Partial<Record<TypeName, number>> = { hero: 20, figure: 14, title: 14, heading: 11 };
+const DEFAULT_BLUR = 10;
 
 function hiddenStyle(variant: TypeName): TextStyle {
   return {
@@ -182,6 +182,8 @@ const styles = StyleSheet.create({
     width: space.xxl,
     height: space.xxl,
     borderRadius: radius.pill,
+    // Filled too: Android draws a box shadow only outside the shape, leaving a hole otherwise.
+    backgroundColor: colors.heroGlow,
     boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 72, spreadDistance: 40, color: colors.heroGlow }],
   },
   labelRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
