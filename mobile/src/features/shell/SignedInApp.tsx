@@ -289,7 +289,9 @@ export function SignedInApp({
         ) : null}
         {tab === 'ledger' ? <ContributionsTab key={current.chama_id} deps={deps} /> : null}
         {tab === 'governance' ? <GovernanceTab key={current.chama_id} deps={deps} /> : null}
-        {tab === 'loans' ? <LoansTab key={current.chama_id} deps={{ ...deps, loans }} /> : null}
+        {tab === 'loans' ? (
+          <LoansTab key={current.chama_id} deps={{ ...deps, loans }} onPay={() => setPayPrefill(null)} />
+        ) : null}
         {payPrefill !== undefined ? (
           <PayModal
             visible

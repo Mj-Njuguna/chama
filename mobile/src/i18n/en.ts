@@ -665,6 +665,11 @@ export const en = {
   'loans.eligible.title': 'You can borrow up to',
   'loans.eligible.explain':
     '{multiplier} × your savings of {savings}, less active loans and pledges. Above {own} needs guarantors.',
+  // Draft wording (UI pass U3), for owner review.
+  'loans.notYet.title': 'You can’t borrow yet',
+  'loans.notYet.rule': 'Your chama lends up to {multiplier} × your savings.',
+  'loans.notYet.save': 'Add to my savings',
+  'loans.requests.reply': 'Reply',
   'loans.reason.arrears': 'Clear your unpaid contributions or fines first.',
   'loans.reason.late_installment': 'Pay your late loan installment first.',
   'loans.reason.max_active_loans': 'You already have the most loans your chama allows at once.',
@@ -845,6 +850,8 @@ export const en = {
   'loans.my.requestTitle': 'My loan request',
   'loans.my.subtitle': '{amount} · {months} months · {rate}',
   'loans.my.pay': 'Pay {amount} via M-Pesa',
+  // Draft wording (UI pass U3), for owner review.
+  'loans.my.installmentsPaid': '{paid} of {total} installments paid',
   'loans.my.defaulted': 'This loan is in default. Talk to the treasurer about paying it off.',
   'loans.my.guarantorsLocked': 'Their pledged savings stay locked until the loan is cleared.',
   'loans.my.cancel': 'Cancel this request',

@@ -11,6 +11,7 @@ import { formatWait } from '../login/messages';
 import { t } from '../../i18n';
 import { formatKes, minorToInput, parseKesInput } from '../../lib/money';
 import { useCountdown } from '../../lib/useCountdown';
+import { type } from '../../theme';
 import { c } from '../app/theme';
 import type { CallAuthed } from '../shell/useAuthedQuery';
 import type { GuarantorRequest, LoansApi, PledgeOtp } from './api';
@@ -363,7 +364,7 @@ export function GuarantorPledgeScreen({
 }
 
 const styles = StyleSheet.create({
-  lead: { fontSize: 15, color: c.ink, lineHeight: 21 },
+  lead: { ...type.body, color: c.ink },
   notice: {
     backgroundColor: c.warnBg,
     borderWidth: 1,
@@ -372,5 +373,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
   },
-  noticeText: { fontSize: 14, lineHeight: 20, color: c.warnText },
+  noticeText: { ...type.small, color: c.warnText },
 });

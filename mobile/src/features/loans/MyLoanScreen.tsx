@@ -7,6 +7,8 @@ import { Button, Segmented, TextField } from '../../components/ui';
 import { t } from '../../i18n';
 import { formatKes, parseKesInput } from '../../lib/money';
 import { formatDayMonth } from '../../lib/nairobiTime';
+import { borderWidth, radius, space, type } from '../../theme';
+import { Banner, MiniFigure, MoneyHero, ProgressBar } from '../../ui';
 import { c } from '../app/theme';
 import { QueryBlock } from '../m2/QueryBlock';
 import { PayModal } from '../payments/PayModal';
@@ -109,21 +111,26 @@ function Repayment({ deps, loan }: { deps: LoanDeps; loan: LoanDetail }) {
   const guarantors = loan.pledges.filter((p) => p.pledged_minor !== null);
   return (
     <>
-      <View style={loanStyles.row2}>
-        <View style={[styles.tile, loanStyles.half]}>
-          <Text style={styles.tileLabel}>{t('loans.principalLeft')}</Text>
-          <Text style={styles.tileValue}>{formatKes(loan.outstanding_principal_minor)}</Text>
-        </View>
-        <View style={[styles.tile, loanStyles.half]}>
-          <Text style={styles.tileLabel}>{t('loans.interestPaid')}</Text>
-          <Text style={styles.tileValue}>{formatKes(loan.interest_paid_minor)}</Text>
-        </View>
-      </View>
-      {loan.state === 'defaulted' ? (
-        <View style={styles.alert}>
-          <Text style={styles.alertText}>{t('loans.my.defaulted')}</Text>
-        </View>
-      ) : null}
+      <MoneyHero
+        label={t('loans.principalLeft')}
+        value={formatKes(loan.outstanding_principal_minor)}
+        aside={<Pill label={t(`loans.state.${loan.state}`)} tone={stateTone(loan.state)} />}
+        testID="loan-hero"
+      >
+        <ProgressBar
+          percent={loan.repaid_percent}
+          label={t('loans.paidOf', { paid: loan.installments_paid, total: loan.installments_total })}
+        />
+        <Text style={styles.tileLabel}>
+          {t('loans.my.installmentsPaid', { paid: loan.installments_paid, total: loan.installments_total })}
+        </Text>
+        <MiniFigure
+          label={t('loans.interestPaid')}
+          value={formatKes(loan.interest_paid_minor)}
+          icon="percent"
+        />
+      </MoneyHero>
+      {loan.state === 'defaulted' ? <Banner tone="error" message={t('loans.my.defaulted')} /> : null}
       <View style={styles.table} testID="schedule">
         <Text style={[loanStyles.section, styles.caption]}>{t('loans.schedule.title')}</Text>
         <View style={[styles.tr, styles.th]} importantForAccessibility="no-hide-descendants">
@@ -178,6 +185,7 @@ function Repayment({ deps, loan }: { deps: LoanDeps; loan: LoanDetail }) {
         </LoanCard>
       ) : null}
       {loan.state !== 'defaulted' ? <EarlyRepayment deps={deps} loan={loan} /> : null}
+      {loan.steps.length > 0 ? <Stepper steps={loan.steps} myStep={false} /> : null}
     </>
   );
 }
@@ -320,12 +328,12 @@ function Pending({ deps, loan }: { deps: LoanDeps; loan: LoanDetail }) {
         <Pill label={t(`loans.state.${loan.state}`)} tone={stateTone(loan.state)} />
       </View>
       {loan.state === 'rejected' && loan.rejection_reason !== null ? (
-        <View style={styles.alert} testID="rejection">
-          <Text style={styles.alertText}>
-            {t('loans.rejectedBecause', { reason: loan.rejection_reason })}
-          </Text>
-          <Text style={styles.alertText}>{t('loans.my.rejectedFinal')}</Text>
-        </View>
+        <Banner
+          tone="error"
+          title={t('loans.rejectedBecause', { reason: loan.rejection_reason })}
+          message={t('loans.my.rejectedFinal')}
+          testID="rejection"
+        />
       ) : null}
       <Stepper steps={loan.steps} myStep={false} />
       {loan.pledges.length > 0 ? (
@@ -357,45 +365,35 @@ function Pending({ deps, loan }: { deps: LoanDeps; loan: LoanDetail }) {
 }
 
 const styles = StyleSheet.create({
-  tile: {
-    backgroundColor: c.white,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: c.border,
-    padding: 14,
-    gap: 4,
-  },
-  tileLabel: { fontSize: 13, color: c.muted },
-  tileValue: { fontSize: 20, fontWeight: '700', color: c.ink },
+  tileLabel: { ...type.small, color: c.muted },
   table: {
     backgroundColor: c.white,
-    borderRadius: 16,
-    borderWidth: 1,
+    borderRadius: radius.lg,
+    borderWidth: borderWidth.hairline,
     borderColor: c.border,
     overflow: 'hidden',
   },
-  caption: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6, marginTop: 0 },
+  caption: { paddingHorizontal: space.md, paddingTop: space.md, paddingBottom: space.xs, marginTop: 0 },
   tr: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    minHeight: 44,
-    borderTopWidth: 1,
-    borderTopColor: c.line,
-    gap: 4,
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs,
+    minHeight: space.xxl,
+    borderTopWidth: borderWidth.hairline,
+    borderTopColor: c.border,
+    gap: space.xxs,
   },
-  th: { minHeight: 28, borderTopWidth: 0 },
-  thText: { fontSize: 12, fontWeight: '600', color: c.muted },
+  th: { minHeight: space.xl, borderTopWidth: 0 },
+  thText: { ...type.small, fontWeight: '700', color: c.muted },
   trDue: { backgroundColor: c.selectedBg },
-  td: { fontSize: 14, color: c.ink },
-  bold: { fontWeight: '600' },
+  td: { ...type.small, fontVariant: ['tabular-nums'], color: c.ink },
+  bold: { fontWeight: '700' },
   cDue: { flex: 1.1 },
   cNum: { flex: 1.3, textAlign: 'right' },
-  cStatus: { flex: 1.2, alignItems: 'flex-end' },
-  upcoming: { fontSize: 13, color: c.muted },
+  cStatus: { flex: 1.4, alignItems: 'flex-end' },
+  upcoming: { ...type.small, color: c.muted },
   right: { textAlign: 'right' },
-  tableNote: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 14 },
+  tableNote: { paddingHorizontal: space.md, paddingTop: space.sm, paddingBottom: space.md },
   stateRow: { flexDirection: 'row' },
-  alert: { backgroundColor: c.redBg, borderRadius: 16, padding: 14, gap: 4 },
-  alertText: { fontSize: 14, color: c.alertText, lineHeight: 20 },
 });

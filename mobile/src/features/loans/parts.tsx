@@ -8,6 +8,8 @@ import type { AuthedResult } from '../../auth/tokenManager';
 import { type MessageKey, t } from '../../i18n';
 import { formatKes } from '../../lib/money';
 import { formatDayMonth } from '../../lib/nairobiTime';
+import { borderWidth, colors, radius, size, space, type } from '../../theme';
+import { Button, Icon, type PillTone, StatusPill, Timeline } from '../../ui';
 import { c, type ColorToken } from '../app/theme';
 import { writeFailure } from '../m2/deps';
 import type { LoanState, LoanStepRow, WaitingOn } from './api';
@@ -62,9 +64,7 @@ export function LoanPage({
             style={styles.back}
             testID="loan-page-back"
           >
-            <Text style={styles.backGlyph} importantForAccessibility="no" accessibilityElementsHidden>
-              ‹
-            </Text>
+            <Icon name="arrow-back" color={colors.textPrimary} />
           </Pressable>
           <View style={styles.headText}>
             <Text accessibilityRole="header" style={styles.title}>
@@ -104,20 +104,16 @@ export function StatusLine({ status }: { status: { text: string; ok: boolean } |
 }
 
 type Tone = 'good' | 'warn' | 'bad' | 'neutral';
-const PILL: Record<Tone, { fg: ColorToken; bg: ColorToken }> = {
-  good: { fg: 'green', bg: 'greenBg' },
-  warn: { fg: 'warnText', bg: 'amberBg' },
-  bad: { fg: 'red', bg: 'redBg' },
-  neutral: { fg: 'muted', bg: 'line' },
+const PILL_TONE: Record<Tone, PillTone> = {
+  good: 'success',
+  warn: 'warning',
+  bad: 'danger',
+  neutral: 'neutral',
 };
 
+/** A loan or installment status: the shared StatusPill (icon + words, never red text). */
 export function Pill({ label, tone }: { label: string; tone: Tone }) {
-  const p = PILL[tone];
-  return (
-    <View style={[styles.pill, { backgroundColor: c[p.bg] }]}>
-      <Text style={[styles.pillText, { color: c[p.fg] }]}>{label}</Text>
-    </View>
-  );
+  return <StatusPill tone={PILL_TONE[tone]} label={label} />;
 }
 
 export function stateTone(state: LoanState): Tone {
@@ -142,21 +138,13 @@ export function OutlineButton({
   testID?: string;
 }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
+    <Button
+      label={label}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.outline,
-        tone === 'danger' && { borderColor: c.red },
-        (pressed || disabled) && { opacity: 0.6 },
-      ]}
-      testID={testID}
-    >
-      <Text style={[styles.outlineText, { color: tone === 'danger' ? c.alertText : c.teal }]}>{label}</Text>
-    </Pressable>
+      variant={tone === 'danger' ? 'destructive' : 'secondary'}
+      disabled={disabled}
+      {...(testID === undefined ? {} : { testID })}
+    />
   );
 }
 
@@ -235,54 +223,37 @@ export function waitingName(w: WaitingOn | null): string {
   return role === undefined ? t('loans.anotherOfficial') : t(role);
 }
 
-/** The approval steps, as the server reports them. `meStep` marks the step the caller holds. */
+/** Who and when for one approval step: "4 Dec · Joseph Kamau", "You", or who it waits on. */
+function stepDetail(s: LoanStepRow, myStep: boolean): string | undefined {
+  const current = s.status === 'current';
+  if (current && myStep) return t('loans.step.you');
+  const parts = [s.at !== null ? formatDayMonth(s.at) : null, s.by_name].filter(
+    (p): p is string => p !== null && p !== '',
+  );
+  return parts.length === 0 ? undefined : parts.join(' · ');
+}
+
+/**
+ * The approval steps, as the server reports them, as a vertical timeline. `myStep` marks the
+ * current step as the caller's.
+ */
 export function Stepper({ steps, myStep }: { steps: readonly LoanStepRow[]; myStep: boolean }) {
   return (
-    <View style={styles.card} accessibilityLabel={t('loans.steps')} testID="loan-stepper">
-      {steps.map((s) => {
-        const current = s.status === 'current';
-        const statusText = t(`loans.stepStatus.${s.status}`);
-        const right =
-          current && myStep
-            ? t('loans.step.you')
-            : s.at !== null
-              ? formatDayMonth(s.at)
-              : s.by_name !== null && current
-                ? s.by_name
-                : '';
-        return (
-          <View
-            key={s.step}
-            style={styles.stepRow}
-            accessible
-            accessibilityLabel={`${stepLabel(s.step)}, ${statusText}${right === '' ? '' : `, ${right}`}`}
-          >
-            <View
-              style={[
-                styles.stepMark,
-                s.status === 'done' && styles.stepDone,
-                current && styles.stepCurrent,
-                s.status === 'rejected' && styles.stepRejected,
-              ]}
-            >
-              {s.status === 'done' ? <Text style={styles.stepTick}>✓</Text> : null}
-              {s.status === 'rejected' ? <Text style={styles.stepTick}>×</Text> : null}
-            </View>
-            <Text
-              style={[
-                styles.stepText,
-                current && styles.stepTextCurrent,
-                s.status === 'pending' && { color: c.muted },
-              ]}
-            >
-              {stepLabel(s.step)}
-            </Text>
-            <Text style={[styles.stepRight, current && myStep && { color: c.teal, fontWeight: '600' }]}>
-              {right}
-            </Text>
-          </View>
-        );
-      })}
+    <View style={styles.card} testID="loan-stepper">
+      <Text style={styles.cardTitle} accessibilityRole="header">
+        {t('loans.steps')}
+      </Text>
+      <Timeline
+        steps={steps.map((s) => {
+          const detail = stepDetail(s, myStep);
+          return {
+            key: s.step,
+            title: stepLabel(s.step),
+            status: s.status,
+            ...(detail === undefined ? {} : { detail }),
+          };
+        })}
+      />
     </View>
   );
 }
@@ -389,79 +360,76 @@ export function loanWriteFailure<T>(result: AuthedResult<T> | StepUpResult<T>): 
   });
 }
 
+// On the type scale and spacing tokens (UI pass U3): nothing under 14sp, figures tabular.
 export const loanStyles = StyleSheet.create({
-  stack: { gap: 12 },
-  section: { fontSize: 13, fontWeight: '600', color: c.muted, textTransform: 'uppercase', marginTop: 4 },
-  cardTitle: { fontSize: 15, fontWeight: '600', color: c.ink },
-  note: { fontSize: 13, color: c.muted, lineHeight: 18 },
-  footNote: { fontSize: 12, color: c.muted, textAlign: 'center' },
-  big: { fontSize: 28, fontWeight: '700', color: c.ink },
-  row2: { flexDirection: 'row', gap: 10 },
+  stack: { gap: space.md },
+  section: { ...type.overline, color: c.muted, marginTop: space.xs, marginHorizontal: space.xxs },
+  cardTitle: { ...type.bodyStrong, color: c.ink },
+  note: { ...type.small, color: c.muted },
+  footNote: { ...type.small, color: c.muted, textAlign: 'center' },
+  big: { ...type.hero, color: c.ink },
+  row2: { flexDirection: 'row', gap: space.sm },
   half: { flex: 1 },
 });
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: c.surface },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 8 },
-  back: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  backGlyph: { fontSize: 32, lineHeight: 34, color: c.ink },
-  headText: { flex: 1 },
-  title: { fontSize: 20, fontWeight: '700', color: c.ink },
-  subtitle: { fontSize: 13, color: c.muted },
-  body: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 24, gap: 12 },
-  footer: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 16,
-    gap: 8,
-    backgroundColor: c.white,
-    borderTopWidth: 1,
-    borderTopColor: c.border,
+  page: { flex: 1, backgroundColor: colors.background },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xxs,
+    paddingHorizontal: space.xs,
+    paddingVertical: space.xs,
+    backgroundColor: colors.backgroundSunken,
+    borderBottomWidth: borderWidth.hairline,
+    borderBottomColor: colors.border,
   },
-  status: { fontSize: 14, fontWeight: '600' },
-  pill: { borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4 },
-  pillText: { fontSize: 12, fontWeight: '600' },
-  outline: {
-    minHeight: 48,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: c.border,
-    backgroundColor: c.white,
+  back: {
+    width: size.touch,
+    height: size.touch,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 16,
   },
-  outlineText: { fontSize: 16, fontWeight: '600' },
+  headText: { flex: 1 },
+  title: { ...type.heading, color: c.ink },
+  subtitle: { ...type.small, color: c.muted },
+  body: { paddingHorizontal: space.md, paddingTop: space.md, paddingBottom: space.lg, gap: space.md },
+  footer: {
+    paddingHorizontal: space.md,
+    paddingTop: space.sm,
+    paddingBottom: space.sm,
+    gap: space.xs,
+    backgroundColor: colors.background,
+    borderTopWidth: borderWidth.hairline,
+    borderTopColor: colors.border,
+  },
+  status: { ...type.small, fontWeight: '700' },
   card: {
     backgroundColor: c.white,
-    borderRadius: 16,
-    borderWidth: 1,
+    borderRadius: radius.lg,
+    borderWidth: borderWidth.hairline,
     borderColor: c.border,
-    padding: 16,
-    gap: 10,
+    padding: space.md,
+    gap: space.sm,
   },
-  cardTitle: { fontSize: 15, fontWeight: '600', color: c.ink },
-  stepRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 28 },
-  stepMark: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 2,
-    borderColor: c.markIdle,
+  cardTitle: { ...type.bodyStrong, color: c.ink },
+  coverBar: {
+    flexDirection: 'row',
+    height: space.sm,
+    borderRadius: radius.pill,
+    overflow: 'hidden',
+    gap: borderWidth.strong,
+  },
+  legend: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexShrink: 1 },
+  dot: { width: size.dot, height: size.dot, borderRadius: radius.sm / 2 },
+  kv: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: space.sm,
+    minHeight: space.lg,
   },
-  stepDone: { backgroundColor: c.teal, borderColor: c.teal },
-  stepCurrent: { borderColor: c.teal, backgroundColor: c.tealSoft },
-  stepRejected: { backgroundColor: c.red, borderColor: c.red },
-  stepTick: { color: c.white, fontSize: 12, fontWeight: '700', lineHeight: 14 },
-  stepText: { flex: 1, fontSize: 14, color: c.ink },
-  stepTextCurrent: { fontWeight: '600' },
-  stepRight: { fontSize: 13, color: c.muted },
-  coverBar: { flexDirection: 'row', height: 12, borderRadius: 6, overflow: 'hidden', gap: 2 },
-  legend: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  kv: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, minHeight: 24 },
-  kvLabel: { fontSize: 14, color: c.muted, flexShrink: 1 },
-  kvValue: { fontSize: 14, fontWeight: '600', color: c.ink },
+  kvLabel: { ...type.small, color: c.muted, flexShrink: 1 },
+  kvValue: { ...type.small, fontWeight: '700', fontVariant: ['tabular-nums'], color: c.ink },
 });

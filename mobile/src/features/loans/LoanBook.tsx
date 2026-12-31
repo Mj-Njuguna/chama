@@ -6,6 +6,7 @@ import { TextField } from '../../components/ui';
 import { type MessageKey, t } from '../../i18n';
 import { formatKes } from '../../lib/money';
 import { formatDayMonth } from '../../lib/nairobiTime';
+import { type } from '../../theme';
 import { c, type ColorToken } from '../app/theme';
 import { QueryBlock } from '../m2/QueryBlock';
 import { useAuthedQuery } from '../shell/useAuthedQuery';
@@ -297,10 +298,10 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 4,
   },
-  tileValue: { fontSize: 20, fontWeight: '700', color: c.ink },
-  small: { fontSize: 13, color: c.muted },
-  tiny: { fontSize: 12, color: c.muted },
-  empty: { fontSize: 15, color: c.muted },
+  tileValue: { ...type.title, fontVariant: ['tabular-nums'], color: c.ink },
+  small: { ...type.small, color: c.muted },
+  tiny: { ...type.small, color: c.muted },
+  empty: { ...type.body, color: c.muted },
   card: {
     backgroundColor: c.white,
     borderRadius: 16,
@@ -311,15 +312,22 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   ageRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  ageLabel: { width: 84, fontSize: 14, color: c.muted },
+  ageLabel: { width: 84, ...type.small, color: c.muted },
   track: { flex: 1, height: 10, borderRadius: 5, backgroundColor: c.line, overflow: 'hidden' },
   fill: { height: 10 },
-  ageValue: { width: 96, textAlign: 'right', fontSize: 14, fontWeight: '600', color: c.ink },
+  ageValue: {
+    width: 96,
+    textAlign: 'right',
+    ...type.small,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    color: c.ink,
+  },
   list: { backgroundColor: c.white, borderRadius: 16, borderWidth: 1, borderColor: c.border },
   row: { paddingHorizontal: 16, paddingVertical: 12, gap: 10 },
   rowLine: { borderTopWidth: 1, borderTopColor: c.line },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   rowText: { flex: 1, gap: 2 },
-  name: { fontSize: 15, fontWeight: '600', color: c.ink },
+  name: { ...type.bodyStrong, color: c.ink },
   summary: { gap: 4, backgroundColor: c.surface, borderRadius: 12, padding: 12 },
 });
