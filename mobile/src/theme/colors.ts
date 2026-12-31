@@ -83,8 +83,8 @@ export const colors = {
    * A hidden figure (eye toggle) is a placeholder drawn faintly and blurred by a text shadow. The
    * shadow colour must be translucent: Android takes the shadow's alpha from it only then.
    */
-  hiddenFigure: 'rgba(208,211,218,0.35)',
-  hiddenFigureBlur: 'rgba(208,211,218,0.9)',
+  hiddenFigure: 'rgba(208,211,218,0.06)',
+  hiddenFigureBlur: 'rgba(208,211,218,0.95)',
   /** Soft ember glow in the corner of the hero card (decorative, behind no text). */
   heroGlow: 'rgba(168,33,27,0.45)',
   /** Pale ring behind the success check mark (decorative). */
