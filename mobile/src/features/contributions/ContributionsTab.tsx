@@ -11,6 +11,7 @@ import {
   Avatar,
   Button,
   Card,
+  Dock,
   IconWell,
   ListGroup,
   ListRow,
@@ -38,7 +39,7 @@ type OfficialView = 'collection' | 'cashbook' | 'unallocated' | 'mine';
  * Officials also get the collection list, the cashbook, the unmatched payment resolver and bank
  * slip entry. Every figure and status comes from the server.
  */
-export function ContributionsTab({ deps }: { deps: Deps }) {
+export function ContributionsTab({ deps, onPay }: { deps: Deps; onPay?: () => void }) {
   const official = isOfficial(deps.role);
   const [officialView, setOfficialView] = useState<OfficialView>('collection');
   const [memberView, setMemberView] = useState<MemberView>('obligations');
@@ -48,56 +49,69 @@ export function ContributionsTab({ deps }: { deps: Deps }) {
 
   const showMine = !official || officialView === 'mine';
   return (
-    <ScrollView contentContainerStyle={styles.content} testID="contributions-tab">
-      {official ? (
-        <>
-          <Segmented
-            options={[
-              { key: 'collection', label: t('ledger.view.collection') },
-              { key: 'cashbook', label: t('ledger.view.cashbook') },
-              { key: 'unallocated', label: t('ledger.view.unallocated') },
-              { key: 'mine', label: t('ledger.view.mine') },
-            ]}
-            value={officialView}
-            onChange={setOfficialView}
-          />
+    <View style={styles.flex}>
+      <ScrollView contentContainerStyle={styles.content} testID="contributions-tab">
+        {official ? (
+          <>
+            <Segmented
+              options={[
+                { key: 'collection', label: t('ledger.view.collection') },
+                { key: 'cashbook', label: t('ledger.view.cashbook') },
+                { key: 'unallocated', label: t('ledger.view.unallocated') },
+                { key: 'mine', label: t('ledger.view.mine') },
+              ]}
+              value={officialView}
+              onChange={setOfficialView}
+            />
+            <Button
+              variant="secondary"
+              icon="receipt-long"
+              label={t('receipt.open')}
+              onPress={() => setReceiptOpen(true)}
+            />
+            <ReceiptForm
+              deps={deps}
+              members={memberList}
+              visible={receiptOpen}
+              onClose={() => setReceiptOpen(false)}
+            />
+          </>
+        ) : null}
+        {showMine ? (
+          <>
+            <CycleCard deps={deps} />
+            <Segmented
+              options={[
+                { key: 'obligations', label: t('ledger.view.obligations') },
+                { key: 'payments', label: t('ledger.view.payments') },
+                { key: 'statement', label: t('ledger.view.statement') },
+              ]}
+              value={memberView}
+              onChange={setMemberView}
+            />
+            {memberView === 'obligations' ? <MyObligations deps={deps} /> : null}
+            {memberView === 'payments' ? <MyPayments deps={deps} /> : null}
+            {memberView === 'statement' ? <MyStatement deps={deps} /> : null}
+          </>
+        ) : null}
+        {official && officialView === 'collection' ? <CollectionList deps={deps} /> : null}
+        {official && officialView === 'cashbook' ? <CashbookView deps={deps} /> : null}
+        {official && officialView === 'unallocated' ? (
+          <UnallocatedList deps={deps} members={memberList} />
+        ) : null}
+      </ScrollView>
+      {showMine && onPay !== undefined ? (
+        // No amount prefilled: the app never adds up what is owed (the server allocates).
+        <Dock testID="contributions-dock">
           <Button
-            variant="secondary"
-            icon="receipt-long"
-            label={t('receipt.open')}
-            onPress={() => setReceiptOpen(true)}
+            icon="phone-android"
+            label={t('home.member.pay')}
+            onPress={onPay}
+            testID="contributions-pay"
           />
-          <ReceiptForm
-            deps={deps}
-            members={memberList}
-            visible={receiptOpen}
-            onClose={() => setReceiptOpen(false)}
-          />
-        </>
+        </Dock>
       ) : null}
-      {showMine ? (
-        <>
-          <CycleCard deps={deps} />
-          <Segmented
-            options={[
-              { key: 'obligations', label: t('ledger.view.obligations') },
-              { key: 'payments', label: t('ledger.view.payments') },
-              { key: 'statement', label: t('ledger.view.statement') },
-            ]}
-            value={memberView}
-            onChange={setMemberView}
-          />
-          {memberView === 'obligations' ? <MyObligations deps={deps} /> : null}
-          {memberView === 'payments' ? <MyPayments deps={deps} /> : null}
-          {memberView === 'statement' ? <MyStatement deps={deps} /> : null}
-        </>
-      ) : null}
-      {official && officialView === 'collection' ? <CollectionList deps={deps} /> : null}
-      {official && officialView === 'cashbook' ? <CashbookView deps={deps} /> : null}
-      {official && officialView === 'unallocated' ? (
-        <UnallocatedList deps={deps} members={memberList} />
-      ) : null}
-    </ScrollView>
+    </View>
   );
 }
 
@@ -288,6 +302,7 @@ function CashbookView({ deps }: { deps: Deps }) {
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   content: { padding: space.md, gap: space.md, paddingBottom: space.lg },
   cycle: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   grow: { flex: 1, minWidth: 0 },

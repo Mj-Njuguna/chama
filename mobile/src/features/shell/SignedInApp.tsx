@@ -287,7 +287,9 @@ export function SignedInApp({
             onOpenOverdue={() => setTab('ledger')}
           />
         ) : null}
-        {tab === 'ledger' ? <ContributionsTab key={current.chama_id} deps={deps} /> : null}
+        {tab === 'ledger' ? (
+          <ContributionsTab key={current.chama_id} deps={deps} onPay={() => setPayPrefill(null)} />
+        ) : null}
         {tab === 'governance' ? <GovernanceTab key={current.chama_id} deps={deps} /> : null}
         {tab === 'loans' ? (
           <LoansTab key={current.chama_id} deps={{ ...deps, loans }} onPay={() => setPayPrefill(null)} />
