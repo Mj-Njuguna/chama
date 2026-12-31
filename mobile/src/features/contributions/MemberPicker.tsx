@@ -1,10 +1,14 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { c } from '../app/theme';
+import { borderWidth, colors, radius, size, space } from '../../theme';
+import { Icon, Text } from '../../ui';
 
 export type PickOption = { readonly key: string; readonly label: string; readonly note?: string };
 
-/** A single-choice list (members), each row a large touch target. */
+/**
+ * A single-choice list (members), each row a large touch target. The chosen row has a strong
+ * white edge, bold text and a check mark, so the choice never depends on colour.
+ */
 export function OptionList({
   options,
   value,
@@ -18,7 +22,7 @@ export function OptionList({
 }) {
   return (
     <View style={styles.list} accessibilityRole="radiogroup" accessibilityLabel={label}>
-      <Text style={styles.label}>{label}</Text>
+      <Text variant="bodyStrong">{label}</Text>
       {options.map((o) => {
         const on = o.key === value;
         return (
@@ -28,11 +32,18 @@ export function OptionList({
             accessibilityState={{ selected: on }}
             accessibilityLabel={o.note === undefined ? o.label : `${o.label}, ${o.note}`}
             onPress={() => onChange(o.key)}
-            style={[styles.option, on && styles.optionOn]}
+            style={({ pressed }) => [styles.option, on && styles.optionOn, pressed && styles.optionPressed]}
             testID={`option-${o.key}`}
           >
-            <Text style={[styles.text, on && styles.textOn]}>{o.label}</Text>
-            {o.note !== undefined ? <Text style={styles.note}>{o.note}</Text> : null}
+            <View style={styles.text}>
+              <Text variant={on ? 'bodyStrong' : 'body'}>{o.label}</Text>
+              {o.note !== undefined ? (
+                <Text variant="small" tone="secondary">
+                  {o.note}
+                </Text>
+              ) : null}
+            </View>
+            {on ? <Icon name="check" color={colors.textPrimary} /> : null}
           </Pressable>
         );
       })}
@@ -41,20 +52,24 @@ export function OptionList({
 }
 
 const styles = StyleSheet.create({
-  list: { gap: 8 },
-  label: { fontSize: 15, fontWeight: '600', color: c.ink },
+  list: { gap: space.xs },
   option: {
-    minHeight: 48,
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: c.border,
-    backgroundColor: c.white,
+    minHeight: size.touch,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    borderRadius: radius.md,
+    borderWidth: borderWidth.hairline,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
   },
-  optionOn: { borderColor: c.teal, backgroundColor: c.selectedBg },
-  text: { fontSize: 15, color: c.ink },
-  textOn: { fontWeight: '700', color: c.teal },
-  note: { fontSize: 13, color: c.muted },
+  optionOn: {
+    borderWidth: borderWidth.strong,
+    borderColor: colors.textPrimary,
+    backgroundColor: colors.surfaceRaised,
+  },
+  optionPressed: { backgroundColor: colors.surfaceRaised },
+  text: { flex: 1, minWidth: 0, gap: space.xxs / 2 },
 });
