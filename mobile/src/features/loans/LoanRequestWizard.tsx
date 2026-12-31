@@ -6,6 +6,7 @@ import { Button, LinkButton, TextField } from '../../components/ui';
 import { t } from '../../i18n';
 import { formatKes, minorToInput, parseKesInput } from '../../lib/money';
 import { ProgressBar } from '../app/kit';
+import { type } from '../../theme';
 import { c } from '../app/theme';
 import { OptionList } from '../contributions/MemberPicker';
 import { useAuthedQuery } from '../shell/useAuthedQuery';
@@ -478,8 +479,8 @@ const styles = StyleSheet.create({
   seg: { flex: 1, height: 4, borderRadius: 2, backgroundColor: c.border },
   segOn: { backgroundColor: c.teal },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
-  coverFigure: { fontSize: 14, fontWeight: '600', color: c.ink },
-  error: { fontSize: 14, color: c.alertText },
+  coverFigure: { ...type.small, fontWeight: '700', fontVariant: ['tabular-nums'], color: c.ink },
+  error: { ...type.small, color: c.alertText },
   list: { backgroundColor: c.white, borderRadius: 16, borderWidth: 1, borderColor: c.border },
   gRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10 },
   gRowLine: { borderTopWidth: 1, borderTopColor: c.line },
@@ -491,9 +492,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { color: c.teal, fontWeight: '700', fontSize: 14 },
+  avatarText: { ...type.small, color: c.teal, fontWeight: '700' },
   gText: { flex: 1 },
-  gName: { fontSize: 15, fontWeight: '600', color: c.ink },
+  gName: { ...type.bodyStrong, color: c.ink },
   remove: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  removeGlyph: { fontSize: 22, color: c.muted },
+  removeGlyph: { ...type.title, color: c.muted },
 });

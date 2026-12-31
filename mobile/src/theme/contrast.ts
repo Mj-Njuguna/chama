@@ -77,6 +77,7 @@ export const PAIRS: readonly Pair[] = [
   { fg: 'surface', bg: 'textPrimary', kind: 'ui', use: 'Timeline check mark on a done step' },
   { fg: 'textPrimary', bg: 'surface', kind: 'ui', use: 'Timeline done dot and current ring, progress fill' },
   { fg: 'textPrimary', bg: 'backgroundSunken', kind: 'ui', use: 'ProgressBar fill on its sunken track' },
+  { fg: 'info', bg: 'backgroundSunken', kind: 'ui', use: 'Loan cover bar: the part guarantors cover' },
   { fg: 'background', bg: 'success', kind: 'ui', use: 'SuccessMark check on the green disc' },
   { fg: 'success', bg: 'surface', kind: 'ui', use: 'SuccessMark disc on a sheet' },
 ];

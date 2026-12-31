@@ -3,7 +3,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { t } from '../../i18n';
 import { formatKes } from '../../lib/money';
 import { formatDayMonth } from '../../lib/nairobiTime';
-import { ProgressBar } from '../app/kit';
+import { initials } from '../../lib/initials';
+import { borderWidth, radius, space, type } from '../../theme';
+import { Avatar, MoneyHero, ProgressBar, StatusPill } from '../../ui';
 import { c } from '../app/theme';
 import type { Member } from '../chamas/chamaApi';
 import { WaiverRow } from '../governance/GovernanceTab';
@@ -88,13 +90,15 @@ export function SignOffQueue({
   return (
     <View style={loanStyles.stack} testID="sign-off-queue">
       {book.data !== undefined ? (
-        <View style={styles.cash} accessible testID="cash-to-lend">
-          <Text style={styles.small}>{t('loans.queue.cash')}</Text>
-          <Text style={styles.cashValue}>{formatKes(book.data.available_to_lend_minor)}</Text>
+        <MoneyHero
+          label={t('loans.queue.cash')}
+          value={formatKes(book.data.available_to_lend_minor)}
+          testID="cash-to-lend"
+        >
           <Text style={styles.small}>
             {t('loans.queue.reserve', { amount: formatKes(book.data.reserve_minor) })}
           </Text>
-        </View>
+        </MoneyHero>
       ) : null}
 
       <Text style={loanStyles.section}>{t('loans.queue.forYou')}</Text>
@@ -175,18 +179,21 @@ function LoanToSign({ loan, onOpen }: { loan: LoanSummary; onOpen: () => void })
       style={styles.card}
       testID={`to-sign-${loan.loan_id}`}
     >
-      <View style={styles.between}>
-        <Text style={styles.name}>{loan.borrower_name}</Text>
+      <View style={styles.head}>
+        <Avatar initials={initials(loan.borrower_name)} />
+        <View style={styles.grow}>
+          <Text style={styles.name}>{loan.borrower_name}</Text>
+          <Text style={styles.small}>
+            {t('loans.queue.meta', { months: loan.term_months, date: formatDayMonth(loan.submitted_at) })}
+          </Text>
+        </View>
         <Text style={styles.amount}>{formatKes(loan.principal_minor)}</Text>
       </View>
-      <View style={styles.between}>
-        <Text style={styles.small}>
-          {t('loans.queue.meta', { months: loan.term_months, date: formatDayMonth(loan.submitted_at) })}
-        </Text>
-        <Text style={styles.small}>
-          {loan.my_action === 'disburse' ? t('loans.queue.actDisburse') : stepLabel(step)}
-        </Text>
-      </View>
+      <StatusPill
+        tone="warning"
+        icon={loan.my_action === 'disburse' ? 'payments' : 'draw'}
+        label={loan.my_action === 'disburse' ? t('loans.queue.actDisburse') : stepLabel(step)}
+      />
       <View style={styles.coverRow}>
         <View style={styles.coverBar}>
           <ProgressBar
@@ -194,11 +201,11 @@ function LoanToSign({ loan, onOpen }: { loan: LoanSummary; onOpen: () => void })
             label={t('loans.queue.coverLabel', { percent: loan.cover_percent })}
           />
         </View>
-        <Text style={[styles.coverText, loan.cover_percent >= 100 && { color: c.green }]}>
-          {loan.cover_percent >= 100
-            ? t('loans.queue.covered')
-            : t('loans.queue.coverLabel', { percent: loan.cover_percent })}
-        </Text>
+        {loan.cover_percent >= 100 ? (
+          <StatusPill tone="success" label={t('loans.queue.covered')} />
+        ) : (
+          <Text style={styles.coverText}>{t('loans.queue.coverLabel', { percent: loan.cover_percent })}</Text>
+        )}
       </View>
     </Pressable>
   );
@@ -224,32 +231,23 @@ function WaiverCard({
 }
 
 const styles = StyleSheet.create({
-  cash: {
-    backgroundColor: c.white,
-    borderWidth: 1,
-    borderColor: c.border,
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    gap: 2,
-  },
-  cashValue: { fontSize: 20, fontWeight: '700', color: c.ink },
-  small: { fontSize: 13, color: c.muted },
-  empty: { fontSize: 15, color: c.muted },
+  small: { ...type.small, color: c.muted },
+  empty: { ...type.body, color: c.muted },
   card: {
     backgroundColor: c.white,
-    borderWidth: 1,
+    borderWidth: borderWidth.hairline,
     borderColor: c.border,
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    gap: 8,
+    borderRadius: radius.lg,
+    padding: space.md,
+    gap: space.sm,
   },
-  between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  name: { fontSize: 16, fontWeight: '600', color: c.ink, flexShrink: 1 },
-  amount: { fontSize: 16, fontWeight: '700', color: c.ink },
-  kind: { fontSize: 13, fontWeight: '600', color: c.muted },
-  coverRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  grow: { flex: 1, minWidth: 0 },
+  between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.xs },
+  name: { ...type.bodyStrong, color: c.ink, flexShrink: 1 },
+  amount: { ...type.bodyStrong, fontWeight: '700', fontVariant: ['tabular-nums'], color: c.ink },
+  kind: { ...type.overline, color: c.muted },
+  coverRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   coverBar: { flex: 1 },
-  coverText: { fontSize: 12, fontWeight: '600', color: c.muted },
+  coverText: { ...type.small, fontWeight: '700', color: c.muted },
 });
