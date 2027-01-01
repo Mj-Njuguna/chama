@@ -1,6 +1,7 @@
 """The test-server secret generator produces values the production settings accept."""
 
 import importlib.util
+import re
 from pathlib import Path
 from types import ModuleType
 
@@ -24,6 +25,7 @@ def test_every_value_matches_the_settings_format():
     rings = {name: parse_key_ring(name, values[name]) for name in gen.RINGS}
     refuse_shared_keys(rings["PHONE_ENCRYPTION_KEYS"], rings["PHONE_LOOKUP_KEYS"])
     assert len(set(values.values())) == len(values)
+    assert re.fullmatch(r"\d{6}", values["STAGING_TEST_CODE"])  # core/staging.py
 
 
 def test_two_runs_differ_and_nothing_is_written(tmp_path, monkeypatch, capsys):

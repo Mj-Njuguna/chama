@@ -226,6 +226,13 @@ WHATSAPP_APP_SECRET = env_str("WHATSAPP_APP_SECRET", "")  # webhook signature (X
 WHATSAPP_VERIFY_TOKEN = env_str("WHATSAPP_VERIFY_TOKEN", "")  # webhook subscription check
 # Hard wall-clock limit on every provider call.
 MESSAGING_PROVIDER_TIMEOUT_SECONDS = 5
+# Staging-only test sign-in (core.staging; owner, 2026-12-13). Off everywhere: only prod.py reads
+# it from the environment, and refuses it on a production deployment.
+IS_PRODUCTION = False
+STAGING_TEST_SIGN_IN = False
+STAGING_TEST_NUMBERS: list[str] = []
+STAGING_TEST_CODE = ""
+STAGING_OTP_SENDER = "apps.notifications.staging.StagingOtpSender"
 # Fakes and the dev OTP outbox: dev and test only (notifications.E001-E004).
 MESSAGING_ALLOW_FAKE = False
 FAKE_OTP_OUTBOX_ENABLED = False

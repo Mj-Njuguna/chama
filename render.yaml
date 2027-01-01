@@ -19,8 +19,11 @@
 #      row-level security applies.
 #   4. Redeploy chama-api (its pre-deploy step migrates as app_owner), then chama-worker.
 #
-# Sign-in needs an OTP sender. Production settings have none and refuse fakes, so nobody can sign
-# in until a real SMS provider or an approved staging sign-in mode is configured.
+# Sign-in: production settings have no OTP sender and refuse fakes. This test server uses the
+# staging-only test sign-in (backend/core/staging.py): PRODUCTION=false, 1-10 allowlisted tester
+# numbers (STAGING_TEST_NUMBERS, comma-separated) and one fixed six-digit code (STAGING_TEST_CODE,
+# from the key script). Every other number gets no code. Rate limits, attempts and lockouts apply
+# as in production. Never set these on a server with real members.
 #
 # Secrets entered at "sync: false" prompts are asked for only when the Blueprint is first created;
 # later syncs ignore them, so add new ones in the dashboard.
@@ -104,6 +107,16 @@ services:
       - key: POSTGRES_OWNER_USER
         value: app_owner
       - key: POSTGRES_OWNER_PASSWORD
+        sync: false
+      # Staging-only test sign-in. The app refuses to start with STAGING_TEST_SIGN_IN on unless
+      # PRODUCTION is false, the allowlist holds 1-10 valid numbers and the code is six digits.
+      - key: PRODUCTION
+        value: 'false'
+      - key: STAGING_TEST_SIGN_IN
+        value: 'true'
+      - key: STAGING_TEST_NUMBERS
+        sync: false
+      - key: STAGING_TEST_CODE
         sync: false
 
   - type: worker

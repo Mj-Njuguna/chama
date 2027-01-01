@@ -38,6 +38,7 @@ from core.keys import KeyRing, parse_key_ring
 from core.phones import InvalidPhone, normalize_phone
 from core.ratelimit import Limit, RateLimitUnavailable, hit
 from core.redis import get_redis
+from core.staging import staging_test_code
 
 log = structlog.get_logger(__name__)
 
@@ -183,6 +184,17 @@ def _count_send(phone: str, channel: str, now: datetime) -> int:
     return cost
 
 
+def _new_code(phone: str) -> str:
+    """A random code. The ONE staging exception (core.staging): on a staging server, an
+    allowlisted number gets the fixed test code. Everything after this (hashing, attempts,
+    limits, lockouts, sessions) is the same for both."""
+    fixed = staging_test_code(phone)
+    if fixed is not None:
+        log.warning("otp_staging_test_code")  # never the number or the code
+        return fixed
+    return f"{secrets.randbelow(10**settings.OTP_LENGTH):0{settings.OTP_LENGTH}d}"
+
+
 def request_otp(
     raw_phone: str, *, ip: str | None = None, device_id: str | None = None
 ) -> OtpRequested:
@@ -207,7 +219,7 @@ def request_otp(
     if last is not None and last + cooldown > now:
         raise rate_limited(_seconds_until(last + cooldown, now))
 
-    code = f"{secrets.randbelow(10**settings.OTP_LENGTH):0{settings.OTP_LENGTH}d}"
+    code = _new_code(phone)
     challenge_id = uuid.uuid4()
     with transaction.atomic():
         OtpChallenge.objects.filter(phone=phone, status__in=_OPEN).update(

@@ -41,6 +41,8 @@ def generate() -> dict[str, str]:
     values["POSTGRES_OWNER_PASSWORD"] = secrets.token_urlsafe(32)  # app_owner
     if len(set(values.values())) != len(values):  # cannot happen with 256-bit random values
         raise RuntimeError("generated values collided; run again")
+    # Staging test sign-in (core/staging.py): the one fixed code for the allowlisted testers.
+    values["STAGING_TEST_CODE"] = f"{secrets.randbelow(10**6):06d}"
     return values
 
 
@@ -55,6 +57,9 @@ def main() -> None:
         out(f"{name}={values[name]}\n")
     out("\n# Web service only (the pre-deploy migration step):\n")
     out(f"POSTGRES_OWNER_PASSWORD={values['POSTGRES_OWNER_PASSWORD']}\n")
+    out("# Staging test sign-in: give this code to the testers only. Set STAGING_TEST_NUMBERS\n")
+    out("# yourself (1-10 tester numbers, comma-separated).\n")
+    out(f"STAGING_TEST_CODE={values['STAGING_TEST_CODE']}\n")
     out("\n# Database roles step, run once before the first deploy (see render.yaml).\n")
     out("# Managed Postgres, no superuser (Render): roles-managed.sql. Own server: roles.sql.\n")
     out(
