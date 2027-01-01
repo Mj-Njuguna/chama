@@ -7,6 +7,14 @@ is at most ``CYCLE_LEAD_DAYS`` away (and its grace has not already ended), so pr
 reminders always have a cycle to remind about, and every active member gets one contribution
 obligation in it. Generation is idempotent (unique period per chama, unique obligation per cycle
 and member).
+
+A member's JOINING cycle is the one whose period contains the day they joined (D-UI-12, owner
+2027-01-01). They owe it, even when they join after its grace ended, but it is fine-free and not
+late until the period ends: its obligation has ``joining`` set and ``grace_until`` at the later
+of the cycle's grace day and the period's last day. From their first full cycle on, the usual
+rules apply, including to that first contribution if it is still unpaid. Accepting an invitation
+creates the joining cycle's obligation at once (``add_joining_obligations``), so a payment made
+the same day pays it.
 """
 
 import uuid
@@ -16,9 +24,10 @@ from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
 
 from apps.contributions.models import Cycle, Obligation, ObligationKind
-from apps.organizations.services import active_member_ids, rules_for_chama
+from apps.organizations.services import active_member_join_dates, rules_for_chama
 
 CYCLE_LEAD_DAYS = 7
 
@@ -31,6 +40,7 @@ def today() -> date:
 @dataclass(frozen=True)
 class Period:
     start: date
+    end: date  # last day of the period
     due_date: date
 
 
@@ -44,9 +54,11 @@ def periods_around(day: date, frequency: str, due_day: int) -> list[Period]:
     if frequency == "weekly":
         start = day - timedelta(days=day.weekday())
         starts = [start, start + timedelta(days=7)]
-        return [Period(s, s + timedelta(days=due_day)) for s in starts]
+        return [Period(s, s + timedelta(days=6), s + timedelta(days=due_day)) for s in starts]
     starts = [_month_start(day), _month_start(day, 1)]
-    return [Period(s, s.replace(day=due_day)) for s in starts]
+    return [
+        Period(s, _month_start(s, 1) - timedelta(days=1), s.replace(day=due_day)) for s in starts
+    ]
 
 
 @dataclass(frozen=True)
@@ -74,6 +86,7 @@ def ensure_cycles(chama_id: uuid.UUID, on: date | None = None) -> Generated:
                     period_start=period.start,
                     defaults={
                         "frequency": rules["contribution_frequency"],
+                        "period_end": period.end,
                         "due_date": period.due_date,
                         "grace_until": period.due_date + timedelta(days=rules["grace_days"]),
                         "amount_minor": amount,
@@ -93,27 +106,61 @@ def ensure_cycles(chama_id: uuid.UUID, on: date | None = None) -> Generated:
                         key=f"cycle:{cycle.id}:opened",
                     )
                 cycles += created
-        members = active_member_ids()
-        # Members who joined during a cycle owe it from its due date on, like everyone else.
+        members = active_member_join_dates()
         for cycle in Cycle.objects.filter(status="open", grace_until__gte=on):
-            have = set(
-                Obligation.objects.filter(
-                    cycle_id=cycle.id, kind=ObligationKind.CONTRIBUTION
-                ).values_list("member_id", flat=True)
-            )
-            new = [
-                Obligation(
-                    chama_id=chama_id,
-                    member_id=member,
-                    kind=ObligationKind.CONTRIBUTION,
-                    cycle_id=cycle.id,
-                    due_date=cycle.due_date,
-                    grace_until=cycle.grace_until,
-                    amount_minor=cycle.amount_minor,
-                )
-                for member in members
-                if member not in have
-            ]
-            Obligation.objects.bulk_create(new, ignore_conflicts=True)
-            obligations += len(new)
+            obligations += _add_obligations(chama_id, cycle, members)
     return Generated(cycles, obligations)
+
+
+def add_joining_obligations(
+    chama_id: uuid.UUID, member_id: uuid.UUID, on: date | None = None
+) -> int:
+    """For a member who just joined: their joining cycle's obligation (even when that cycle's
+    grace has ended) and the obligations of the other cycles still open for payment. Runs in the
+    chama's context, in the caller's transaction. Returns how many obligations it created."""
+    on = on or today()
+    joined = active_member_join_dates()
+    if member_id not in joined:
+        return 0
+    member = {member_id: joined[member_id]}
+    reachable = Q(grace_until__gte=on)
+    if joined[member_id] is not None:
+        reachable |= Q(period_start__lte=joined[member_id], period_end__gte=joined[member_id])
+    created = 0
+    with transaction.atomic():
+        for cycle in Cycle.objects.filter(reachable, status="open"):
+            created += _add_obligations(chama_id, cycle, member)
+    return created
+
+
+def _add_obligations(
+    chama_id: uuid.UUID, cycle: Cycle, members: dict[uuid.UUID, date | None]
+) -> int:
+    """The missing contribution obligations of ``cycle`` for ``members`` (member -> join date).
+    A member who joined inside the cycle's period gets it as their joining cycle."""
+    have = set(
+        Obligation.objects.filter(
+            cycle_id=cycle.id, kind=ObligationKind.CONTRIBUTION, member_id__in=list(members)
+        ).values_list("member_id", flat=True)
+    )
+    new = []
+    for member, joined_on in members.items():
+        if member in have:
+            continue
+        joining = joined_on is not None and cycle.period_start <= joined_on <= cycle.period_end
+        new.append(
+            Obligation(
+                chama_id=chama_id,
+                member_id=member,
+                kind=ObligationKind.CONTRIBUTION,
+                cycle_id=cycle.id,
+                due_date=cycle.due_date,
+                grace_until=max(cycle.grace_until, cycle.period_end)
+                if joining
+                else cycle.grace_until,
+                joining=joining,
+                amount_minor=cycle.amount_minor,
+            )
+        )
+    Obligation.objects.bulk_create(new, ignore_conflicts=True)
+    return len(new)

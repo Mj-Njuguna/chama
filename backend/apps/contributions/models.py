@@ -31,6 +31,7 @@ class Cycle(models.Model):
     chama = models.ForeignKey("organizations.Chama", on_delete=models.PROTECT, related_name="+")
     frequency = models.CharField(max_length=16)
     period_start = models.DateField()
+    period_end = models.DateField()  # last day of the period (Nairobi date)
     due_date = models.DateField()
     grace_until = models.DateField()  # last day without a fine
     amount_minor = models.BigIntegerField()
@@ -84,6 +85,9 @@ class Obligation(models.Model):
     fined_obligation_id = models.UUIDField(null=True, blank=True)
     due_date = models.DateField()
     grace_until = models.DateField()
+    # The member's first contribution, for the cycle they joined in: no late fine and not late
+    # until that cycle's period ends (its grace_until is then the period's last day).
+    joining = models.BooleanField(default=False)
     amount_minor = models.BigIntegerField()
     paid_minor = models.BigIntegerField(default=0)
     waived_minor = models.BigIntegerField(default=0)

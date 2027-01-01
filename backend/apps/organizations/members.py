@@ -343,7 +343,12 @@ def _answer(
         )
         _event(kind, identity, chama_id, role=membership.role)
         if accept:
+            from apps.contributions.services import add_joining_obligations
             from apps.notifications.services import publish_feed_event
+
+            # They owe the cycle they joined in from now on (fine-free until its period ends),
+            # so a payment made right after joining pays it (D-UI-12).
+            add_joining_obligations(chama_id, membership.id)
 
             publish_feed_event(
                 chama_id,

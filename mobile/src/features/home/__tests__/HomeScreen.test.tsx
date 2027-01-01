@@ -44,6 +44,7 @@ const member: NonNullable<ChamaHome['member']> = {
   cycle_status: 'due',
   cycle_due_date: '2026-12-05',
   cycle_balance_minor: 500_000,
+  cycle_no_fine_until: null,
   active_loan_balance_minor: null,
 };
 
@@ -58,6 +59,17 @@ describe('home money display', () => {
     // A value the server does not compute yet is labelled, not shown as zero.
     expect(screen.getByText('Not available yet')).toBeTruthy();
     expect(screen.queryByTestId('official-home')).toBeNull();
+  });
+
+  it('member: a first contribution shows the server date until which there is no late fine', async () => {
+    await renderHome(
+      apiReturning({
+        role: 'member',
+        member: { ...member, cycle_no_fine_until: '2026-12-31' },
+        official: null,
+      }),
+    );
+    expect(await screen.findByText('Your first contribution: no late fine until 31 Dec 2026')).toBeTruthy();
   });
 
   it('official: group view first, with a switch to their own account', async () => {

@@ -194,6 +194,11 @@ function CycleCard({ data }: { data: NonNullable<ChamaHome['member']> }) {
                   {t('home.member.dueOn', { date: formatDate(data.cycle_due_date) })}
                 </Text>
               ) : null}
+              {data.cycle_no_fine_until !== null ? (
+                <Text variant="small" tone="secondary" testID="member-first-contribution">
+                  {t('home.member.firstNoFine', { date: formatDate(data.cycle_no_fine_until) })}
+                </Text>
+              ) : null}
             </>
           ) : (
             <>

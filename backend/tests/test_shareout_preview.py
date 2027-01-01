@@ -204,6 +204,7 @@ def test_cash_at_close_and_cycles_not_closed_are_shown(chama):
         Cycle.objects.create(
             chama_id=chama.chama.id,
             period_start=first,
+            period_end=first + timedelta(days=27),
             frequency="monthly",
             due_date=first,
             grace_until=first,

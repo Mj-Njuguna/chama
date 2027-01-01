@@ -22,6 +22,7 @@ class MemberCycle:
     status: str  # paid | due | overdue | none
     due_date: date | None
     balance_minor: int | None
+    no_fine_until: date | None = None  # set when this is the member's first contribution
 
 
 def member_cycle(member_id: uuid.UUID, on: date | None = None) -> MemberCycle:
@@ -41,7 +42,8 @@ def member_cycle(member_id: uuid.UUID, on: date | None = None) -> MemberCycle:
         status = "overdue"
     else:
         status = "due"
-    return MemberCycle(status, row.due_date, max(balance, 0))
+    first = row.grace_until if row.joining else None
+    return MemberCycle(status, row.due_date, max(balance, 0), first)
 
 
 @dataclass(frozen=True)
@@ -101,13 +103,23 @@ class ObligationView:
     paid_minor: int
     balance_minor: int
     status: str
+    first_contribution: bool  # the member's joining cycle: fine-free until no_fine_until
+    no_fine_until: date | None  # set for a first contribution only
 
 
 def obligations_for(member_id: uuid.UUID) -> list[ObligationView]:
     rows = Obligation.objects.filter(member_id=member_id).order_by("-due_date", "-created_at")
     return [
         ObligationView(
-            r.id, r.kind, r.due_date, r.amount_minor, r.paid_minor, r.balance_minor, r.status
+            r.id,
+            r.kind,
+            r.due_date,
+            r.amount_minor,
+            r.paid_minor,
+            r.balance_minor,
+            r.status,
+            r.joining,
+            r.grace_until if r.joining else None,
         )
         for r in rows[:200]
     ]

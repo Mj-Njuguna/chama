@@ -194,6 +194,7 @@ def test_the_recheck_also_runs_at_approval(w):
             chama=w.chama,
             frequency="monthly",
             period_start=date(2026, 11, 1),
+            period_end=date(2026, 11, 30),
             due_date=date(2026, 11, 5),
             grace_until=date(2026, 11, 8),
             amount_minor=100_000,

@@ -101,6 +101,7 @@ def _contribution(w: World, member: uuid.UUID, due: date, amount: int = 100_000)
         period_start=due.replace(day=1),
         defaults={
             "frequency": "monthly",
+            "period_end": due.replace(day=28),
             "due_date": due,
             "grace_until": due + timedelta(days=3),
             "amount_minor": amount,
