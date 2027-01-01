@@ -11,6 +11,7 @@ from django.test import Client
 from apps.notifications import fake
 from apps.notifications.invites import invite_outbox
 from apps.notifications.models import Message
+from apps.notifications.outbound import SECURITY_ALERT_PUSH_KINDS
 from apps.notifications.services import OtpChannel, send_invite, send_member_message, send_otp
 from apps.notifications.services import send_push as push
 from tests.test_contributions import World
@@ -53,6 +54,33 @@ def test_invitations_are_not_sent(off):
 def test_push_is_not_sent(off):
     assert push([("expo", "token-1")], "payment_confirmed", {"payment_id": uuid.uuid4()}) == 0
     assert fake.PUSHED == []
+
+
+def test_security_alert_list_is_exactly_the_pin_alerts():
+    """Pinned: widening the exemption is an owner decision, so this list changes only with one."""
+    assert {
+        "pin_set",
+        "pin_reset_requested",
+        "pin_reset_completed",
+        "pin_reset_cancelled",
+    } == SECURITY_ALERT_PUSH_KINDS
+
+
+@pytest.mark.parametrize("kind", sorted(SECURITY_ALERT_PUSH_KINDS))
+def test_security_alerts_are_still_pushed(off, kind):
+    assert push([("expo", "token-1")], kind) == 1
+    assert [m.kind for _, _, m in fake.PUSHED] == [kind]
+
+
+@pytest.mark.parametrize("kind", ["payment_confirmed", "fine_waived", "rule_change_proposed"])
+def test_other_pushes_stay_held_back(off, kind):
+    assert push([("expo", "token-1")], kind) == 0
+    assert fake.PUSHED == []
+
+
+def test_security_alerts_still_need_a_provider(off, settings):
+    settings.PUSH_PROVIDER = ""
+    assert push([("expo", "token-1")], "pin_set") == 0
 
 
 def test_one_time_codes_are_still_sent(off):
