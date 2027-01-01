@@ -1296,8 +1296,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-          description: 'state_conflict: fine_not_open, waiver_pending, waiver_decided,
-            same_official'
+          description: 'state_conflict: fine_not_open, waiver_pending, waiver_limit,
+            waiver_decided, same_official'
   /api/v1/chama/freeze:
     post:
       operationId: chama_freeze
@@ -3441,8 +3441,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-          description: 'state_conflict: fine_not_open, waiver_pending, waiver_decided,
-            same_official'
+          description: 'state_conflict: fine_not_open, waiver_pending, waiver_limit,
+            waiver_decided, same_official'
   /api/v1/chama/waivers/{waiver_id}/reject:
     post:
       operationId: chama_waiver_reject
@@ -3489,8 +3489,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-          description: 'state_conflict: fine_not_open, waiver_pending, waiver_decided,
-            same_official'
+          description: 'state_conflict: fine_not_open, waiver_pending, waiver_limit,
+            waiver_decided, same_official'
   /api/v1/chamas:
     get:
       operationId: chamas_list
@@ -4459,6 +4459,27 @@ components:
         * `pending` - Pending
         * `ready` - Ready
         * `failed` - Failed
+    EarlierRejection:
+      type: object
+      properties:
+        waiver_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+        rejected_by_member_id:
+          type: string
+          format: uuid
+          nullable: true
+        decided_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - decided_at
+      - reason
+      - rejected_by_member_id
+      - waiver_id
     Eligibility:
       type: object
       properties:
@@ -4637,6 +4658,7 @@ components:
             * `linking_changed` - linking_changed
             * `fine_not_open` - fine_not_open
             * `waiver_pending` - waiver_pending
+            * `waiver_limit` - waiver_limit
             * `waiver_decided` - waiver_decided
             * `same_official` - same_official
             * `expense_decided` - expense_decided
@@ -4702,6 +4724,7 @@ components:
       - linking_changed
       - fine_not_open
       - waiver_pending
+      - waiver_limit
       - waiver_decided
       - same_official
       - expense_decided
@@ -4738,6 +4761,7 @@ components:
         * `linking_changed` - linking_changed
         * `fine_not_open` - fine_not_open
         * `waiver_pending` - waiver_pending
+        * `waiver_limit` - waiver_limit
         * `waiver_decided` - waiver_decided
         * `same_official` - same_official
         * `expense_decided` - expense_decided
@@ -7102,11 +7126,17 @@ components:
           type: string
           format: date-time
           nullable: true
+        earlier_rejections:
+          type: array
+          items:
+            $ref: '#/components/schemas/EarlierRejection'
+          description: Rejected requests for the same fine made before this one.
       required:
       - amount_minor
       - approved_by_member_id
       - created_at
       - decided_at
+      - earlier_rejections
       - member_id
       - obligation_id
       - reason

@@ -170,6 +170,7 @@ STATE_CONFLICTS: tuple[str, ...] = (
     # fines and waivers
     "fine_not_open",
     "waiver_pending",
+    "waiver_limit",
     "waiver_decided",
     "same_official",
     # expenses (apps/ledger/expenses.py); also same_official

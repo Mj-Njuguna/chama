@@ -1736,6 +1736,15 @@ export interface components {
          * @enum {string}
          */
         DocumentStatusEnum: "pending" | "ready" | "failed";
+        EarlierRejection: {
+            /** Format: uuid */
+            waiver_id: string;
+            reason: string;
+            /** Format: uuid */
+            rejected_by_member_id: string | null;
+            /** Format: date-time */
+            decided_at: string | null;
+        };
         Eligibility: {
             /** @description Largest loan possible now; 0 when blocked. */
             max_minor: number;
@@ -1845,6 +1854,7 @@ export interface components {
              *     * `linking_changed` - linking_changed
              *     * `fine_not_open` - fine_not_open
              *     * `waiver_pending` - waiver_pending
+             *     * `waiver_limit` - waiver_limit
              *     * `waiver_decided` - waiver_decided
              *     * `same_official` - same_official
              *     * `expense_decided` - expense_decided
@@ -1900,6 +1910,7 @@ export interface components {
          *     * `linking_changed` - linking_changed
          *     * `fine_not_open` - fine_not_open
          *     * `waiver_pending` - waiver_pending
+         *     * `waiver_limit` - waiver_limit
          *     * `waiver_decided` - waiver_decided
          *     * `same_official` - same_official
          *     * `expense_decided` - expense_decided
@@ -1920,7 +1931,7 @@ export interface components {
          *     * `policy_version_changed` - policy_version_changed
          * @enum {string}
          */
-        ErrorReasonEnum: "invalid_format" | "invalid_number" | "country_not_allowed" | "not_mobile" | "not_six_digits" | "repeated" | "sequence" | "phone_digits" | "duplicate_receipt" | "member_not_active" | "payments_not_linked" | "payment_already_allocated" | "receipt_already_allocated" | "linking_changed" | "fine_not_open" | "waiver_pending" | "waiver_decided" | "same_official" | "expense_decided" | "needs_second_official" | "illegal_transition" | "loan_changed" | "not_borrower" | "borrower_cannot_approve" | "guarantor_cannot_approve" | "already_signed_other_step" | "not_step_holder" | "no_eligible_approver" | "not_eligible" | "pledge_not_open" | "code_not_for_this_pledge" | "insufficient_free_savings" | "recheck_failed" | "policy_version_changed";
+        ErrorReasonEnum: "invalid_format" | "invalid_number" | "country_not_allowed" | "not_mobile" | "not_six_digits" | "repeated" | "sequence" | "phone_digits" | "duplicate_receipt" | "member_not_active" | "payments_not_linked" | "payment_already_allocated" | "receipt_already_allocated" | "linking_changed" | "fine_not_open" | "waiver_pending" | "waiver_limit" | "waiver_decided" | "same_official" | "expense_decided" | "needs_second_official" | "illegal_transition" | "loan_changed" | "not_borrower" | "borrower_cannot_approve" | "guarantor_cannot_approve" | "already_signed_other_step" | "not_step_holder" | "no_eligible_approver" | "not_eligible" | "pledge_not_open" | "code_not_for_this_pledge" | "insufficient_free_savings" | "recheck_failed" | "policy_version_changed";
         ExpenseInRequest: {
             category: components["schemas"]["CategoryEnum"];
             /**
@@ -3001,6 +3012,8 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             decided_at: string | null;
+            /** @description Rejected requests for the same fine made before this one. */
+            earlier_rejections: components["schemas"]["EarlierRejection"][];
         };
         WaiverList: {
             waivers: components["schemas"]["Waiver"][];
@@ -4640,7 +4653,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description state_conflict: fine_not_open, waiver_pending, waiver_decided, same_official */
+            /** @description state_conflict: fine_not_open, waiver_pending, waiver_limit, waiver_decided, same_official */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7298,7 +7311,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description state_conflict: fine_not_open, waiver_pending, waiver_decided, same_official */
+            /** @description state_conflict: fine_not_open, waiver_pending, waiver_limit, waiver_decided, same_official */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7355,7 +7368,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description state_conflict: fine_not_open, waiver_pending, waiver_decided, same_official */
+            /** @description state_conflict: fine_not_open, waiver_pending, waiver_limit, waiver_decided, same_official */
             409: {
                 headers: {
                     [name: string]: unknown;

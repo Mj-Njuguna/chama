@@ -8,7 +8,13 @@ from typing import Any
 import pytest
 from django.db import IntegrityError, ProgrammingError, connection, transaction
 
-from apps.contributions.fines import approve_waiver, reject_waiver, request_waiver
+from apps.contributions.fines import (
+    WAIVER_REQUESTS_PER_FINE,
+    approve_waiver,
+    reject_waiver,
+    request_waiver,
+    waivers,
+)
 from apps.contributions.models import FineWaiver, Obligation, ObligationStatus
 from apps.ledger.models import LedgerTransaction, Receipt, ReceiptAllocation
 from apps.ledger.receipts import record_receipt, resolve_receipt, unallocated_receipts
@@ -260,6 +266,48 @@ def test_a_rejection_is_final(chama):
         # The fine is still open, so a new request (a new decision) may follow.
         second = request_waiver(chama.chama.id, fine.id, chama.treasurer, "new evidence")
         assert second.status == "pending"
+
+
+def test_three_requests_per_fine_and_each_shows_the_earlier_rejections(chama):
+    with chama.ctx():
+        fine = _fine(chama, chama.alice)
+        first = request_waiver(chama.chama.id, fine.id, chama.treasurer, "bereavement")
+        assert first.earlier_rejections == ()
+        reject_waiver(chama.chama.id, first.waiver_id, chama.chair)
+        second = request_waiver(chama.chama.id, fine.id, chama.treasurer, "new evidence")
+        assert [
+            (r.waiver_id, r.reason, r.rejected_by_member_id) for r in second.earlier_rejections
+        ] == [(first.waiver_id, "bereavement", chama.chair)]
+        reject_waiver(chama.chama.id, second.waiver_id, chama.chair)
+        third = request_waiver(chama.chama.id, fine.id, chama.treasurer, "receipt found")
+        assert [r.waiver_id for r in third.earlier_rejections] == [
+            first.waiver_id,
+            second.waiver_id,
+        ]
+        # The pending list shows them too, and an earlier waiver never shows later ones.
+        listed = {w.waiver_id: w for w in waivers()}
+        assert len(listed[third.waiver_id].earlier_rejections) == 2
+        assert len(listed[second.waiver_id].earlier_rejections) == 1
+        assert listed[first.waiver_id].earlier_rejections == ()
+        reject_waiver(chama.chama.id, third.waiver_id, chama.chair)
+
+        with pytest.raises(ApiError) as capped:
+            request_waiver(chama.chama.id, fine.id, chama.treasurer, "one more")
+        assert capped.value.extra["reason"] == "waiver_limit"
+        assert FineWaiver.objects.filter(obligation_id=fine.id).count() == WAIVER_REQUESTS_PER_FINE
+        fine.refresh_from_db()
+        assert fine.status == ObligationStatus.OPEN
+
+
+def test_another_fines_rejections_are_not_shown_or_counted(chama):
+    with chama.ctx():
+        fine = _fine(chama, chama.alice)
+        other = _fine(chama, chama.bob)
+        for reason in ("a", "b", "c"):
+            done = request_waiver(chama.chama.id, other.id, chama.treasurer, reason)
+            reject_waiver(chama.chama.id, done.waiver_id, chama.chair)
+        mine = request_waiver(chama.chama.id, fine.id, chama.treasurer, "first")
+        assert mine.earlier_rejections == ()
 
 
 def test_the_requester_and_the_fined_member_cannot_reject(chama):
