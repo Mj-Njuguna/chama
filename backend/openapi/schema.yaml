@@ -5005,6 +5005,13 @@ components:
         pending_approvals:
           type: integer
           nullable: true
+          description: Fine waivers waiting for a second official, plus loans waiting
+            for an official step (treasurer review, chair approval or recording the
+            payout).
+        pending_expenses:
+          type: integer
+          nullable: true
+          description: Expenses waiting for a second official to approve or reject.
         overdue_count:
           type: integer
           nullable: true
@@ -5013,6 +5020,7 @@ components:
       - liquidity_minor
       - overdue_count
       - pending_approvals
+      - pending_expenses
     Installment:
       type: object
       properties:
@@ -6615,6 +6623,10 @@ components:
         fines_minor:
           type: integer
           description: Still owed at close (deducted).
+        owed_minor:
+          type: integer
+          description: 'All deductions: loan principal + loan interest + fines still
+            owed at close.'
         payout_minor:
           type: integer
           description: Never below 0.
@@ -6628,6 +6640,7 @@ components:
       - loan_principal_minor
       - member_id
       - name
+      - owed_minor
       - payout_minor
       - profit_share_minor
       - savings_minor

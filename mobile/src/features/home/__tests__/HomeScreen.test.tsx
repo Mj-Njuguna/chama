@@ -69,12 +69,15 @@ describe('home money display', () => {
           liquidity_minor: 25_000_000,
           collection_rate_percent: 80,
           pending_approvals: 2,
+          pending_expenses: 1,
           overdue_count: 3,
         },
       }),
     );
     expect(await screen.findByText('KES 250,000')).toBeTruthy();
     expect(screen.getAllByText('80% collected').length).toBeGreaterThan(0);
+    expect(screen.getByText('Expenses to sign')).toBeTruthy();
+    expect(screen.getByLabelText('1 waiting for a second official')).toBeTruthy();
     await fireEvent.press(screen.getByRole('tab', { name: 'My account' }));
     expect(await screen.findByText('KES 15,000.50')).toBeTruthy();
   });

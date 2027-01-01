@@ -38,6 +38,7 @@ const preview: ShareoutPreview = {
       loan_principal_minor: 0,
       loan_interest_minor: 0,
       fines_minor: 0,
+      owed_minor: 0,
       payout_minor: 218_000,
       uncovered_minor: 0,
     },
@@ -50,6 +51,7 @@ const preview: ShareoutPreview = {
       loan_principal_minor: 40_000,
       loan_interest_minor: 5_000,
       fines_minor: 1_000,
+      owed_minor: 46_000,
       payout_minor: 0,
       uncovered_minor: 35_001,
     },
@@ -95,6 +97,17 @@ describe('year-end shareout preview', () => {
     expect(screen.getByText(/includes .* left over from rounding/)).toBeTruthy();
     expect(screen.getByText('Wanjiru')).toBeTruthy();
     expect(screen.getByText(/minus owed .* · still owes/)).toBeTruthy();
+  });
+
+  it('shows the owed total the server sends, never its own sum', async () => {
+    const [, otieno] = preview.members;
+    await renderScreen(() => ({
+      ok: true,
+      status: 200,
+      data: { ...preview, members: [{ ...otieno!, owed_minor: 1_234_500 }] },
+    }));
+    await fireEvent.press(screen.getByText('Calculate'));
+    expect(await screen.findByText(/minus owed KES 12,345 ·/)).toBeTruthy();
   });
 
   it('warns about open cycles and a loss year', async () => {

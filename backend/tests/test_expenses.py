@@ -273,6 +273,8 @@ def test_two_officials_record_and_approve_over_http_with_fresh_pins(client):
         "Tea for the AGM",
     )
     url = f"/api/v1/chama/expenses/{expense['expense_id']}"
+    home = _call(client, "get", "/api/v1/chama/home", world["chair"]).json()["official"]
+    assert home["pending_expenses"] == 1
 
     own = _call(client, "post", f"{url}/approve", world["treasurer"])
     assert own.status_code == 409
@@ -283,6 +285,8 @@ def test_two_officials_record_and_approve_over_http_with_fresh_pins(client):
     done = _call(client, "post", f"{url}/approve", world["chair"])
     assert done.status_code == 200, done.content
     assert done.json()["status"] == "approved"
+    home = _call(client, "get", "/api/v1/chama/home", world["chair"]).json()["official"]
+    assert home["pending_expenses"] == 0
 
     again = _call(client, "post", f"{url}/reject", world["chair"])
     assert again.json()["error"]["reason"] == "expense_decided"

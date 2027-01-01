@@ -165,6 +165,7 @@ def test_deductions_larger_than_the_payout_leave_zero_and_the_rest_stays_owed(ch
             150_00,
             200_00,
         )
+        assert bob.owed_minor == 1_350_00
         assert bob.payout_minor == 0 and bob.uncovered_minor == 950_00
 
 

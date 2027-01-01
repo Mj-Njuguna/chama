@@ -178,3 +178,22 @@ def test_another_chama_cannot_reach_a_loan(client, w):
     assert stranger.get(f"loans/{loan['loan_id']}").status_code == 404
     assert stranger.post(f"loans/{loan['loan_id']}/approve").status_code == 404
     assert stranger.get("loans").json()["loans"] == []
+
+
+def test_home_counts_the_loans_waiting_for_an_official(client, w):
+    from apps.lending.states import LoanState as S
+    from tests.test_lending_db import _walk
+
+    with w.ctx():
+        for state in (
+            S.SUBMITTED,  # still collecting guarantors: not the officials' turn
+            S.GUARANTORS_APPROVED,  # treasurer review
+            S.TREASURER_REVIEW,  # chair approval
+            S.CHAIR_APPROVED,  # recording the payout
+            S.DISBURSED,
+            S.REJECTED,
+        ):
+            _walk(w.loan(w.alice, 50_000), state)
+    home = Session(client, w, w.chair).get("home").json()
+    assert home["official"]["pending_approvals"] == 3
+    assert Session(client, w, w.alice).get("home").json()["official"] is None

@@ -132,7 +132,7 @@ function Result({ result }: { result: ShareoutPreview }) {
       <Card>
         {result.members.length === 0 ? <Text tone="secondary">{t('shareout.noMembers')}</Text> : null}
         {result.members.map((m) => {
-          const owed = m.loan_principal_minor + m.loan_interest_minor + m.fines_minor;
+          const owed = m.owed_minor; // the server adds up the deductions
           const parts = [
             t('shareout.memberSavings', { amount: formatKes(m.savings_minor) }),
             t('shareout.memberShare', { amount: formatKes(m.profit_share_minor) }),

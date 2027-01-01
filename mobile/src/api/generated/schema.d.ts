@@ -2027,7 +2027,10 @@ export interface components {
             liquidity_minor: number | null;
             /** @description 0-100, computed by the server. */
             collection_rate_percent: number | null;
+            /** @description Fine waivers waiting for a second official, plus loans waiting for an official step (treasurer review, chair approval or recording the payout). */
             pending_approvals: number | null;
+            /** @description Expenses waiting for a second official to approve or reject. */
+            pending_expenses: number | null;
             overdue_count: number | null;
         };
         Installment: {
@@ -2774,6 +2777,8 @@ export interface components {
             loan_interest_minor: number;
             /** @description Still owed at close (deducted). */
             fines_minor: number;
+            /** @description All deductions: loan principal + loan interest + fines still owed at close. */
+            owed_minor: number;
             /** @description Never below 0. */
             payout_minor: number;
             /** @description Deductions the payout could not cover; they stay owed. */

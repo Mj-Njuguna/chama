@@ -283,7 +283,10 @@ export function SignedInApp({
             chamaId={current.chama_id}
             onPay={(prefill) => setPayPrefill(prefill)}
             onOpenLoans={() => setTab('loans')}
-            onOpenApprovals={() => setTab('governance')}
+            // The sign-off queue (loans and fine waivers) lives in the Loans tab.
+            onOpenApprovals={() => setTab('loans')}
+            // Expenses waiting for a second official are decided in Governance.
+            onOpenExpenses={() => setTab('governance')}
             onOpenOverdue={() => setTab('ledger')}
           />
         ) : null}

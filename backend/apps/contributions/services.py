@@ -88,7 +88,8 @@ def arrears(member_id: uuid.UUID, on: date | None = None) -> int:
 
 
 def pending_approvals_count() -> int:
-    """Approvals waiting for an official (fine waivers; loans and expenses join later)."""
+    """Fine waivers waiting for a second official. The home screen adds the loans waiting
+    for an official (``lending.services.loans_waiting_for_officials``)."""
     return pending_waiver_count()
 
 

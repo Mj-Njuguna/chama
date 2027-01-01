@@ -54,6 +54,7 @@ class MemberShare:
     loan_principal_minor: int  # still owed at close
     loan_interest_minor: int
     fines_minor: int
+    owed_minor: int  # the deductions: principal + interest + fines still owed at close
     payout_minor: int  # never below 0
     uncovered_minor: int  # deductions the payout could not cover; they stay receivables
 
@@ -178,6 +179,7 @@ def preview(start: date, end: date, reserve_percent: int = 0) -> ShareoutPreview
                 loan_principal_minor=max(principal.get(m, 0), 0),
                 loan_interest_minor=max(interest.get(m, 0), 0),
                 fines_minor=max(fines.get(m, 0), 0),
+                owed_minor=owed,
                 payout_minor=max(gross - owed, 0),
                 uncovered_minor=max(owed - gross, 0),
             )
