@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { AuthedCall } from '../../../auth/tokenManager';
 import type { ChamaApi, ChamaHome } from '../../chamas/chamaApi';
 import { useChamaUi } from '../../chamas/store';
-import type { M2Api } from '../../m2/m2Api';
+import type { M2Api, MembersBehind } from '../../m2/m2Api';
 import { HomeScreen } from '../HomeScreen';
 
 function apiReturning(home: ChamaHome | 'offline'): ChamaApi {
@@ -23,7 +23,26 @@ function apiReturning(home: ChamaHome | 'offline'): ChamaApi {
 }
 
 const offline = async () => ({ ok: false as const, status: 0 as const, offline: true as const });
-const m2 = { collection: offline } as unknown as M2Api;
+const behind: MembersBehind = {
+  as_of: '2027-01-01',
+  members: [
+    {
+      member_id: 'm-faith',
+      name: 'Faith Njeri',
+      late_contributions_minor: 200_000,
+      late_cycles: 1,
+      open_fines_minor: 20_000,
+      late_installments_minor: 0,
+      total_minor: 220_000,
+      oldest_due_date: '2026-12-01',
+      days_late: 31,
+    },
+  ],
+};
+const m2 = {
+  collection: offline,
+  membersBehind: async () => ({ ok: true as const, status: 200, data: behind }),
+} as unknown as M2Api;
 
 const callAuthed = <T,>(call: AuthedCall<T>) => call('chm_at_x');
 
@@ -75,6 +94,12 @@ describe('home money display', () => {
     );
     expect(await screen.findByText('KES 250,000')).toBeTruthy();
     expect(screen.getAllByText('80% collected').length).toBeGreaterThan(0);
+    // Members behind on any cycle, with the server's total and detail line.
+    expect(screen.getByText('Members behind')).toBeTruthy();
+    expect(await screen.findByText('Faith Njeri')).toBeTruthy();
+    expect(screen.getByText('KES 2,200')).toBeTruthy();
+    expect(screen.getByText('Contributions KES 2,000 (1 cycle) · Fines KES 200 · 31 days late')).toBeTruthy();
+    expect(screen.getByText('See all 1 and sort')).toBeTruthy();
     await fireEvent.press(screen.getByRole('tab', { name: 'My account' }));
     expect(await screen.findByText('KES 15,000.50')).toBeTruthy();
   });

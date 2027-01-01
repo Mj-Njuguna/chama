@@ -33,6 +33,8 @@ from apps.organizations.services import (
     current_membership_id,
     current_role,
 )
+from apps.reports.behind import members_behind
+from apps.reports.behind import today as business_today
 from apps.reports.models import DocumentKind, DocumentStatus
 from apps.reports.shareout import MAX_PERIOD_DAYS
 from apps.reports.shareout import preview as shareout_preview
@@ -67,7 +69,11 @@ class HomeOfficialSerializer(serializers.Serializer[Any]):
         allow_null=True, min_value=0, max_value=100, help_text="0-100, computed by the server."
     )
     pending_approvals = serializers.IntegerField(allow_null=True)
-    overdue_count = serializers.IntegerField(allow_null=True)
+    overdue_count = serializers.IntegerField(
+        allow_null=True,
+        help_text="Members behind on any cycle: a contribution past its grace day, an open fine "
+        "or a late loan installment. The length of GET /chama/members-behind.",
+    )
 
 
 class ChamaHomeSerializer(serializers.Serializer[Any]):
@@ -102,7 +108,7 @@ def _official_section() -> dict[str, Any]:
         "liquidity_minor": cash_balance(),
         "collection_rate_percent": collection.collection_rate_percent,
         "pending_approvals": pending_approvals_count(),  # fine waivers; loans in phase 3
-        "overdue_count": collection.overdue_count,
+        "overdue_count": len(members_behind()),
     }
 
 
@@ -132,6 +138,53 @@ class ChamaHomeView(APIView):
             "official": _official_section() if role in OFFICIALS else None,
         }
         return Response(ChamaHomeSerializer(body).data)
+
+
+# ---------------------------------------------------------------- members behind (officials)
+
+
+class MemberBehindSerializer(serializers.Serializer[Any]):
+    member_id = serializers.UUIDField()
+    name = serializers.CharField()
+    late_contributions_minor = serializers.IntegerField(
+        help_text="Contributions past their grace day, any cycle (unpaid part)."
+    )
+    late_cycles = serializers.IntegerField(help_text="How many cycles those contributions span.")
+    open_fines_minor = serializers.IntegerField(help_text="Fines not yet paid or waived.")
+    late_installments_minor = serializers.IntegerField(
+        help_text="Loan installments past their due date (principal + interest unpaid)."
+    )
+    total_minor = serializers.IntegerField(help_text="The three amounts above, added up.")
+    oldest_due_date = serializers.DateField(help_text="Due date of the oldest late item.")
+    days_late = serializers.IntegerField(help_text="Days since the oldest due date (Nairobi).")
+
+
+class MembersBehindSerializer(serializers.Serializer[Any]):
+    as_of = serializers.DateField(help_text="The Nairobi date the figures are for.")
+    members = MemberBehindSerializer(
+        many=True, help_text="Most owed first, then the longest late, then by name."
+    )
+
+
+class MembersBehindView(APIView):
+    """Everyone behind on any cycle, with what they owe (officials). Read-only."""
+
+    def get_permissions(self) -> list[Any]:
+        return [RequiresAction.for_(Action.VIEW_GROUP_TOTALS)()]
+
+    @extend_schema(
+        operation_id="chama_members_behind",
+        responses={
+            200: MembersBehindSerializer,
+            401: OpenApiResponse(ErrorSerializer, description="not_authenticated"),
+            403: OpenApiResponse(ErrorSerializer, description="permission_denied"),
+            404: OpenApiResponse(ErrorSerializer, description="chama_not_available"),
+        },
+    )
+    def get(self, request: Request) -> Response:
+        on = business_today()
+        rows = [asdict(r) for r in members_behind(on)]
+        return Response(MembersBehindSerializer({"as_of": on, "members": rows}).data)
 
 
 # ---------------------------------------------------------------- shareout preview (W4.3)

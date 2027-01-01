@@ -96,3 +96,36 @@ def loan_signatures(since: datetime, before: datetime) -> list[LoanSignature]:
         )
         for a in rows
     ]
+
+
+@dataclass(frozen=True)
+class MemberLateInstallments:
+    """What one member owes on loan installments past their due date."""
+
+    member_id: uuid.UUID
+    late_minor: int  # principal + interest still unpaid on those installments
+    oldest_due_date: date
+
+
+def late_installments_by_member(on: date | None = None) -> list[MemberLateInstallments]:
+    """Members with an unpaid installment due before ``on`` (default today, Nairobi) on a loan
+    that is still open: the same "late installment" the eligibility rules block on."""
+    from django.utils import timezone
+
+    from apps.lending.applications import business_date
+    from apps.lending.eligibility import OPEN_STATES
+    from apps.lending.models import Installment, InstallmentStatus, Loan
+
+    on = on or business_date(timezone.now())
+    borrowers = dict(Loan.objects.filter(state__in=OPEN_STATES).values_list("id", "member_id"))
+    found: dict[uuid.UUID, tuple[int, date]] = {}
+    for i in Installment.objects.filter(
+        status=InstallmentStatus.OPEN, due_date__lt=on, loan_id__in=list(borrowers)
+    ):
+        owed = i.principal_due_minor + i.interest_due_minor
+        if owed <= 0:
+            continue
+        member = borrowers[i.loan_id]
+        total, oldest = found.get(member, (0, i.due_date))
+        found[member] = (total + owed, min(oldest, i.due_date))
+    return [MemberLateInstallments(m, total, oldest) for m, (total, oldest) in found.items()]

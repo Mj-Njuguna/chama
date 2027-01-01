@@ -283,13 +283,15 @@ export const en = {
   'home.member.noneOpen': 'No contribution is open right now.',
   'home.member.allocationNote': 'Payments clear fines first, then loan installments, then contributions.',
   'home.official.needsYou': 'Needs you',
-  'home.official.overdueBadge': '{count} members overdue',
+  // Draft wording (UI pass U9), for owner review: was 'overdue'.
+  'home.official.overdueBadge': '{count} members behind',
   'home.official.liquidity': 'Group money available',
   'home.official.collection': 'Collection this cycle',
   'home.official.collectionRate': '{percent}% collected',
   'home.official.approvals': 'Waiting for approval',
   'home.official.approvalsBadge': '{count} waiting for approval',
-  'home.official.overdue': 'Members overdue',
+  // Draft wording (UI pass U9), for owner review: was 'overdue'.
+  'home.official.overdue': 'Members behind',
 
   'cycle.paid': 'Paid',
   'cycle.due': 'Due',
@@ -646,8 +648,28 @@ export const en = {
   'linking.reason': 'Needed to change where members pay',
 
   // Phase 2: official home
-  'home.official.overdueList': 'Overdue members',
-  'home.official.noOverdue': 'No one is overdue.',
+  // Draft wording (UI pass U9), for owner review.
+  'home.official.overdueList': 'Furthest behind',
+  'home.official.noOverdue': 'No one is behind.',
+  'home.official.seeAllBehind': 'See all {count} and sort',
+  'behind.title': 'Members behind',
+  'behind.asOf': 'Behind on any cycle, as of {date}.',
+  'behind.none': 'No one is behind. Everyone is up to date on contributions, fines and loans.',
+  'behind.noMatch': 'No one matches these filters.',
+  'behind.sort.owed': 'Most owed',
+  'behind.sort.late': 'Longest late',
+  'behind.sort.name': 'Name',
+  'behind.filter.contributions': 'Contributions',
+  'behind.filter.fines': 'Fines',
+  'behind.filter.loans': 'Loan installments',
+  'behind.filter.cycles': '2+ cycles',
+  'behind.detail.cycle': 'Contributions {amount} (1 cycle)',
+  'behind.detail.cycles': 'Contributions {amount} ({count} cycles)',
+  'behind.detail.fines': 'Fines {amount}',
+  'behind.detail.loan': 'Loan {amount}',
+  'behind.detail.day': '1 day late',
+  'behind.detail.days': '{count} days late',
+  'behind.detail.today': 'Late since today',
 
   // Phase 3: table-banking loans
   'loans.view.queue': 'To sign',

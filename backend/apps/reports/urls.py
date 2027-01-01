@@ -7,12 +7,14 @@ from apps.reports.views import (
     ChamaHomeView,
     DocumentDownloadView,
     DocumentView,
+    MembersBehindView,
     ShareoutPreviewView,
     StatementsView,
 )
 
 urlpatterns = [
     path("chama/home", ChamaHomeView.as_view(), name="chama-home"),
+    path("chama/members-behind", MembersBehindView.as_view(), name="chama-members-behind"),
     path("chama/shareout/preview", ShareoutPreviewView.as_view(), name="chama-shareout-preview"),
     path("chama/statements", StatementsView.as_view(), name="chama-statements"),
     path("chama/audit-reports", AuditReportsView.as_view(), name="chama-audit-reports"),

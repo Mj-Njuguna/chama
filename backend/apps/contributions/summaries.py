@@ -154,3 +154,34 @@ def arrears_minor(member_id: uuid.UUID, on: date | None = None) -> int:
         grace_until__lt=on,
     )
     return sum(r.balance_minor for r in late) + open_fines_total(member_id)
+
+
+@dataclass(frozen=True)
+class MemberLate:
+    """What one member is behind on in contributions: late contributions and open fines."""
+
+    member_id: uuid.UUID
+    late_contributions_minor: int
+    late_cycles: int
+    open_fines_minor: int
+    oldest_due_date: date
+
+
+def late_by_member(on: date | None = None) -> list[MemberLate]:
+    """Every member with a contribution past its grace day (any cycle) or an open fine."""
+    on = on or today()
+    rows = Obligation.objects.filter(status=ObligationStatus.OPEN).filter(
+        Q(kind=ObligationKind.CONTRIBUTION, grace_until__lt=on) | Q(kind=ObligationKind.FINE)
+    )
+    found: dict[uuid.UUID, tuple[int, int, int, date]] = {}
+    for r in rows:
+        balance = r.balance_minor
+        if balance <= 0:
+            continue
+        late, cycles, fines, oldest = found.get(r.member_id, (0, 0, 0, r.due_date))
+        if r.kind == ObligationKind.CONTRIBUTION:
+            late, cycles = late + balance, cycles + 1
+        else:
+            fines += balance
+        found[r.member_id] = (late, cycles, fines, min(oldest, r.due_date))
+    return [MemberLate(m, *values) for m, values in found.items()]
