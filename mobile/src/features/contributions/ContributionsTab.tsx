@@ -27,6 +27,7 @@ import type { CollectionMember } from '../m2/m2Api';
 import { QueryBlock } from '../m2/QueryBlock';
 import { useAuthedQuery } from '../shell/useAuthedQuery';
 import { MemberObligations } from './MemberObligations';
+import { NoCycleYet } from './NoCycleYet';
 import { ReceiptForm } from './ReceiptForm';
 import { CashbookRow, ObligationRow, PaymentRow, StatementRow } from './rows';
 import { UnallocatedList } from './UnallocatedList';
@@ -243,30 +244,34 @@ function CollectionList({ deps }: { deps: Deps }) {
     <>
       <QueryBlock
         query={query}
-        isEmpty={(d) => d.members.length === 0}
+        isEmpty={(d) => d.cycle_id !== null && d.members.length === 0}
         emptyText={t('ledger.empty.collection')}
       >
-        {(data) => (
-          <ListGroup>
-            {data.members.map((m, i) => {
-              const status = t(`collection.status.${m.status}`);
-              const owed = t('obligation.balance', { amount: formatKes(m.balance_minor) });
-              return (
-                <ListRow
-                  key={m.member_id}
-                  leading={<Avatar initials={initials(m.name)} />}
-                  title={m.name}
-                  subtitle={owed}
-                  trailing={<StatusPill tone={COLLECTION_TONE[m.status]} label={status} />}
-                  label={`${m.name}, ${status}, ${owed}`}
-                  onPress={() => setOpen({ id: m.member_id, name: m.name })}
-                  testID={`collection-${m.member_id}`}
-                  last={i === data.members.length - 1}
-                />
-              );
-            })}
-          </ListGroup>
-        )}
+        {(data) =>
+          data.cycle_id === null ? (
+            <NoCycleYet deps={deps} />
+          ) : (
+            <ListGroup>
+              {data.members.map((m, i) => {
+                const status = t(`collection.status.${m.status}`);
+                const owed = t('obligation.balance', { amount: formatKes(m.balance_minor) });
+                return (
+                  <ListRow
+                    key={m.member_id}
+                    leading={<Avatar initials={initials(m.name)} />}
+                    title={m.name}
+                    subtitle={owed}
+                    trailing={<StatusPill tone={COLLECTION_TONE[m.status]} label={status} />}
+                    label={`${m.name}, ${status}, ${owed}`}
+                    onPress={() => setOpen({ id: m.member_id, name: m.name })}
+                    testID={`collection-${m.member_id}`}
+                    last={i === data.members.length - 1}
+                  />
+                );
+              })}
+            </ListGroup>
+          )
+        }
       </QueryBlock>
       {open !== null ? (
         <MemberObligations deps={deps} memberId={open.id} name={open.name} onClose={() => setOpen(null)} />

@@ -94,6 +94,11 @@ function percent(bp: number): string {
   return `${(bp / 100).toLocaleString('en-KE', { maximumFractionDigits: 2 })}%`;
 }
 
+/** The contribution rule in words, as the server holds it ("KES 1,000 every month"). */
+export function contributionRule(r: Constitution): string {
+  return `${formatKes(r.contribution_amount_minor)} ${t(r.contribution_frequency === 'weekly' ? 'details.rule.weekly' : 'details.rule.monthly')}`;
+}
+
 export function ruleLines(r: Constitution): [string, string][] {
   const penalty =
     r.penalty_type === 'none'
@@ -102,10 +107,7 @@ export function ruleLines(r: Constitution): [string, string][] {
         ? formatKes(r.penalty_flat_minor)
         : percent(r.penalty_rate_bp);
   return [
-    [
-      t('details.rule.contribution'),
-      `${formatKes(r.contribution_amount_minor)} ${t(r.contribution_frequency === 'weekly' ? 'details.rule.weekly' : 'details.rule.monthly')}`,
-    ],
+    [t('details.rule.contribution'), contributionRule(r)],
     [t('details.rule.dueDay'), String(r.due_day)],
     [t('details.rule.grace'), t('details.rule.days', { count: r.grace_days })],
     [t('details.rule.penalty'), penalty],
@@ -128,6 +130,19 @@ export function ruleLines(r: Constitution): [string, string][] {
       t('details.rule.versionValue', { version: r.version, date: formatDayMonth(r.updated_at) }),
     ],
   ];
+}
+
+/** The chama rules on a screen of their own (from the Collection view before the first cycle). */
+export function RulesScreen({ deps, onClose }: { deps: Deps; onClose: () => void }) {
+  return (
+    <Modal visible animationType="slide" onRequestClose={onClose}>
+      <ScrollView contentContainerStyle={styles.screen} testID="details-rules">
+        <Heading>{t('details.rules')}</Heading>
+        <Rules deps={deps} />
+        <UiButton variant="quiet" label={t('common.close')} onPress={onClose} />
+      </ScrollView>
+    </Modal>
+  );
 }
 
 function Rules({ deps }: { deps: Deps }) {
