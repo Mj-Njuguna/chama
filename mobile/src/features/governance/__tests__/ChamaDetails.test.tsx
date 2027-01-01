@@ -10,6 +10,8 @@ const rules: Constitution = {
   contribution_frequency: 'monthly',
   contribution_amount_minor: 100_000,
   due_day: 5,
+  cycle_days: 7,
+  cycle_start_date: null,
   grace_days: 3,
   penalty_type: 'flat',
   penalty_flat_minor: 20_000,

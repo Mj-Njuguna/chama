@@ -9,11 +9,14 @@ import { space } from '../../theme';
 import { Banner, Button, Text, TextField, Toggle } from '../../ui';
 import { type Deps, writeFailure } from '../m2/deps';
 import type { Constitution, ConstitutionUpdate } from '../m2/m2Api';
+import { contributionRule } from './ruleText';
 
 type Draft = {
   frequency: Constitution['contribution_frequency'];
   amount: string;
   dueDay: string;
+  cycleDays: string;
+  startDate: string;
   graceDays: string;
   penaltyType: Constitution['penalty_type'];
   penaltyAmount: string;
@@ -34,6 +37,8 @@ function draftOf(r: Constitution): Draft {
     frequency: r.contribution_frequency,
     amount: kes(r.contribution_amount_minor),
     dueDay: String(r.due_day),
+    cycleDays: String(r.cycle_days),
+    startDate: r.cycle_start_date ?? '',
     graceDays: String(r.grace_days),
     penaltyType: r.penalty_type,
     penaltyAmount: kes(r.penalty_flat_minor),
@@ -75,10 +80,17 @@ export function changesFrom(rules: Constitution, d: Draft): ConstitutionUpdate |
   if (amount === null || penaltyAmount === null || Object.values(numbers).some((v) => v === null))
     return null;
   if (d.multiplier.trim() === '' || !Number.isFinite(multiplier)) return null;
+  // Every N days needs the count and a first due date; the server checks the ranges.
+  const days = d.frequency === 'days';
+  const cycleDays = whole(d.cycleDays);
+  const startDate = d.startDate.trim();
+  if (days && (cycleDays === null || !/^\d{4}-\d{2}-\d{2}$/.test(startDate))) return null;
   const next: ConstitutionUpdate = {
     contribution_frequency: d.frequency,
     contribution_amount_minor: amount,
-    due_day: numbers.dueDay ?? undefined,
+    due_day: days ? undefined : (numbers.dueDay ?? undefined),
+    cycle_days: days ? (cycleDays ?? undefined) : undefined,
+    cycle_start_date: days ? startDate : undefined,
     grace_days: numbers.graceDays ?? undefined,
     penalty_type: d.penaltyType,
     penalty_flat_minor: penaltyAmount,
@@ -99,7 +111,11 @@ export function changesFrom(rules: Constitution, d: Draft): ConstitutionUpdate |
   ) as ConstitutionUpdate;
 }
 
-/** Officials change the chama's rules with a fresh PIN. Every change is audited on the server. */
+/**
+ * Officials change the chama's rules with a fresh PIN. Every change is audited on the server. The
+ * contribution schedule (frequency, amount, due day, every-N-days count and first date) is the
+ * chair's alone: other officials see it as a sentence, and the server refuses it from them anyway.
+ */
 export function RulesEditor({
   deps,
   rules,
@@ -110,6 +126,7 @@ export function RulesEditor({
   onDone: () => void;
 }) {
   const queryClient = useQueryClient();
+  const chair = deps.role === 'chair';
   const [d, setD] = useState<Draft>(() => draftOf(rules));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -147,27 +164,66 @@ export function RulesEditor({
     <View style={styles.form} testID="rules-editor">
       <Text tone="secondary">{t('rules.explain')}</Text>
       <Text variant="bodyStrong">{t('rules.frequency')}</Text>
-      <Segmented
-        options={[
-          { key: 'monthly', label: t('details.rule.monthly') },
-          { key: 'weekly', label: t('details.rule.weekly') },
-        ]}
-        value={d.frequency}
-        onChange={set('frequency')}
-      />
-      <TextField
-        label={t('rules.amount')}
-        value={d.amount}
-        onChangeText={set('amount')}
-        keyboardType="number-pad"
-        testID="rules-amount"
-      />
-      <TextField
-        label={t('rules.dueDay')}
-        value={d.dueDay}
-        onChangeText={set('dueDay')}
-        keyboardType="number-pad"
-      />
+      {chair ? (
+        <>
+          <Segmented
+            options={[
+              { key: 'monthly', label: t('details.rule.monthly') },
+              { key: 'weekly', label: t('details.rule.weekly') },
+              { key: 'days', label: t('details.rule.everyNDays') },
+            ]}
+            value={d.frequency}
+            onChange={set('frequency')}
+          />
+          <TextField
+            label={t('rules.amount')}
+            value={d.amount}
+            onChangeText={set('amount')}
+            keyboardType="number-pad"
+            testID="rules-amount"
+          />
+          {d.frequency === 'days' ? (
+            <>
+              <TextField
+                label={t('rules.cycleDays')}
+                value={d.cycleDays}
+                onChangeText={set('cycleDays')}
+                keyboardType="number-pad"
+                testID="rules-cycle-days"
+              />
+              <TextField
+                label={t('rules.startDate')}
+                value={d.startDate}
+                onChangeText={set('startDate')}
+                keyboardType="default"
+                testID="rules-start-date"
+              />
+              {whole(d.cycleDays) !== null && (whole(d.cycleDays) ?? 0) < 7 ? (
+                <Text variant="small" tone="secondary">
+                  {t('rules.shortNoReminders')}
+                </Text>
+              ) : null}
+            </>
+          ) : (
+            <TextField
+              label={t('rules.dueDay')}
+              value={d.dueDay}
+              onChangeText={set('dueDay')}
+              keyboardType="number-pad"
+            />
+          )}
+          <Text variant="small" tone="secondary">
+            {t('rules.nextCycle')}
+          </Text>
+        </>
+      ) : (
+        <View testID="rules-schedule-readonly">
+          <Text>{t('rules.scheduleNow', { rule: contributionRule(rules) })}</Text>
+          <Text variant="small" tone="secondary">
+            {t('rules.chairOnly')}
+          </Text>
+        </View>
+      )}
       <TextField
         label={t('rules.graceDays')}
         value={d.graceDays}

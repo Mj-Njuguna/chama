@@ -103,6 +103,7 @@ class Membership(models.Model):
 class ContributionFrequency(models.TextChoices):
     WEEKLY = "weekly"
     MONTHLY = "monthly"
+    DAYS = "days"  # every ``cycle_days`` days from ``cycle_start_date`` (1 = daily)
 
 
 class PenaltyType(models.TextChoices):
@@ -142,6 +143,10 @@ class Constitution(models.Model):
     )
     contribution_amount_minor = models.PositiveBigIntegerField(default=0)
     due_day = models.PositiveSmallIntegerField(default=1)
+    # Frequency "days" only: a contribution falls due every cycle_days days, the first on
+    # cycle_start_date (Nairobi date).
+    cycle_days = models.PositiveSmallIntegerField(default=7)
+    cycle_start_date = models.DateField(null=True, blank=True)
     grace_days = models.PositiveSmallIntegerField(default=3)
     penalty_type = models.CharField(
         max_length=16, choices=PenaltyType.choices, default=PenaltyType.NONE
@@ -200,8 +205,21 @@ class Constitution(models.Model):
                 condition=(
                     models.Q(contribution_frequency="monthly", due_day__gte=1, due_day__lte=28)
                     | models.Q(contribution_frequency="weekly", due_day__lte=6)
+                    | models.Q(contribution_frequency="days")
                 ),
                 name="organizations_constitution_due_day_valid",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(contribution_frequency__in=["monthly", "weekly"])
+                    | models.Q(
+                        cycle_days__gte=1,
+                        cycle_days__lte=31,
+                        cycle_start_date__isnull=False,
+                        grace_days__lt=models.F("cycle_days"),
+                    )
+                ),
+                name="organizations_constitution_days_valid",
             ),
             models.CheckConstraint(
                 condition=models.Q(grace_days__lte=30),

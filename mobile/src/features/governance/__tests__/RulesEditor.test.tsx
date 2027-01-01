@@ -14,6 +14,8 @@ const rules: Constitution = {
   contribution_frequency: 'monthly',
   contribution_amount_minor: 100_000,
   due_day: 5,
+  cycle_days: 7,
+  cycle_start_date: null,
   grace_days: 3,
   penalty_type: 'flat',
   penalty_flat_minor: 20_000,
@@ -43,6 +45,8 @@ const draft = {
   frequency: 'monthly' as const,
   amount: '1000',
   dueDay: '5',
+  cycleDays: '7',
+  startDate: '',
   graceDays: '3',
   penaltyType: 'flat' as const,
   penaltyAmount: '200',
@@ -65,6 +69,21 @@ describe('rule changes', () => {
         loan_multiplier: '2.50',
       },
     );
+  });
+
+  it('every N days sends the count and the first due date, not the due day', () => {
+    expect(
+      changesFrom(rules, {
+        ...draft,
+        frequency: 'days',
+        cycleDays: '14',
+        startDate: '2027-02-01',
+        dueDay: '9',
+      }),
+    ).toEqual({ contribution_frequency: 'days', cycle_days: 14, cycle_start_date: '2027-02-01' });
+    expect(
+      changesFrom(rules, { ...draft, frequency: 'days', cycleDays: '14', startDate: '1 Feb' }),
+    ).toBeNull();
   });
 
   it('unreadable numbers are caught before sending', () => {
@@ -154,7 +173,7 @@ afterEach(() => client?.clear());
 
 describe('officials manage rules, changes and the freeze', () => {
   it('editing the rules sends only the change, after a fresh PIN', async () => {
-    const { sent, prompts } = await renderCard('treasurer');
+    const { sent, prompts } = await renderCard('chair');
     await fireEvent.press(screen.getByText('Chama rules'));
     await fireEvent.press(await screen.findByText('Edit rules'));
     await fireEvent.changeText(screen.getByTestId('rules-amount'), '1500');
@@ -162,6 +181,16 @@ describe('officials manage rules, changes and the freeze', () => {
     expect(await screen.findByText('Rules saved.')).toBeTruthy();
     expect(prompts).toEqual(['pin']);
     expect(sent).toEqual([{ contribution_amount_minor: 150_000 }]);
+  });
+
+  it('other officials see the schedule but only the chair changes it', async () => {
+    await renderCard('treasurer');
+    await fireEvent.press(screen.getByText('Chama rules'));
+    await fireEvent.press(await screen.findByText('Edit rules'));
+    expect(screen.getByText('Now: KES 1,000 every month')).toBeTruthy();
+    expect(screen.getByText('Only the chair can change the contribution schedule.')).toBeTruthy();
+    expect(screen.queryByTestId('rules-amount')).toBeNull();
+    expect(screen.getByTestId('rules-interest')).toBeTruthy();
   });
 
   it('a member sees the rules but cannot edit them', async () => {

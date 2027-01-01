@@ -4048,7 +4048,20 @@ components:
         due_day:
           type: integer
           minimum: 0
-          description: 'Monthly: day of month 1-28. Weekly: 0 = Monday ... 6 = Sunday.'
+          description: 'Monthly: day of month 1-28. Weekly: 0 = Monday ... 6 = Sunday.
+            Not used for every N days.'
+        cycle_days:
+          type: integer
+          maximum: 31
+          minimum: 1
+          description: 'Frequency ''days'' only: a contribution falls due every N
+            days (1 = daily).'
+        cycle_start_date:
+          type: string
+          format: date
+          nullable: true
+          description: 'Frequency ''days'' only: the first due date; the next ones
+            follow every cycle_days days.'
         grace_days:
           type: integer
           maximum: 30
@@ -4160,6 +4173,8 @@ components:
       - block_if_arrears
       - contribution_amount_minor
       - contribution_frequency
+      - cycle_days
+      - cycle_start_date
       - default_eligible_days
       - default_notice_days
       - due_day
@@ -4186,10 +4201,12 @@ components:
       enum:
       - weekly
       - monthly
+      - days
       type: string
       description: |-
         * `weekly` - weekly
         * `monthly` - monthly
+        * `days` - days
     CreateChamaRequest:
       type: object
       properties:
@@ -5915,7 +5932,20 @@ components:
         due_day:
           type: integer
           minimum: 0
-          description: 'Monthly: day of month 1-28. Weekly: 0 = Monday ... 6 = Sunday.'
+          description: 'Monthly: day of month 1-28. Weekly: 0 = Monday ... 6 = Sunday.
+            Not used for every N days.'
+        cycle_days:
+          type: integer
+          maximum: 31
+          minimum: 1
+          description: 'Frequency ''days'' only: a contribution falls due every N
+            days (1 = daily).'
+        cycle_start_date:
+          type: string
+          format: date
+          nullable: true
+          description: 'Frequency ''days'' only: the first due date; the next ones
+            follow every cycle_days days.'
         grace_days:
           type: integer
           maximum: 30

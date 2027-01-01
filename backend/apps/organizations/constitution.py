@@ -2,18 +2,19 @@
 
 Every member may read them. Officials change them with a fresh server PIN (the policy function
 runs again inside the write transaction, chama row locked). A change applies the given fields
-only, checks the whole result, bumps ``version`` and writes a security event.
+only, checks the whole result, bumps ``version`` and writes a security event. The contribution
+schedule (frequency, amount, due day, every-N-days count and start) is the chair's alone.
 """
 
 import uuid
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
 from django.db import transaction
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.accounts.services import SecurityEventKind, SessionIdentity, record_security_event
 from apps.organizations.errors import chama_not_available
@@ -28,6 +29,7 @@ from apps.organizations.models import (
     PenaltyType,
 )
 from apps.organizations.permissions import Action
+from apps.organizations.roles import Role
 from apps.organizations.stepup import chama_state, decide
 from core.tenancy import current_chama_id
 
@@ -37,6 +39,8 @@ EDITABLE_FIELDS = (
     "contribution_frequency",
     "contribution_amount_minor",
     "due_day",
+    "cycle_days",
+    "cycle_start_date",
     "grace_days",
     "penalty_type",
     "penalty_flat_minor",
@@ -60,11 +64,26 @@ EDITABLE_FIELDS = (
 )
 
 
+# The contribution schedule: only the chair changes these (owner, 2027-01-01). The other rules
+# stay with every official allowed to edit the constitution.
+SCHEDULE_FIELDS = frozenset(
+    {
+        "contribution_frequency",
+        "contribution_amount_minor",
+        "due_day",
+        "cycle_days",
+        "cycle_start_date",
+    }
+)
+
+
 @dataclass(frozen=True)
 class Rules:
     contribution_frequency: str
     contribution_amount_minor: int
     due_day: int
+    cycle_days: int
+    cycle_start_date: date | None
     grace_days: int
     penalty_type: str
     penalty_flat_minor: int
@@ -124,6 +143,13 @@ def validate(values: dict[str, Any]) -> None:
         errors["due_day"] = ["monthly_day_1_to_28"]
     if frequency == ContributionFrequency.WEEKLY and not 0 <= values["due_day"] <= 6:
         errors["due_day"] = ["weekday_0_to_6"]
+    if frequency == ContributionFrequency.DAYS:
+        if not 1 <= values["cycle_days"] <= 31:
+            errors["cycle_days"] = ["out_of_range"]
+        elif values["grace_days"] >= values["cycle_days"]:
+            errors["grace_days"] = ["shorter_than_cycle"]
+        if values["cycle_start_date"] is None:
+            errors["cycle_start_date"] = ["required_for_days"]
     if not 0 <= values["contribution_amount_minor"] <= AMOUNT_MAX_MINOR:
         errors["contribution_amount_minor"] = ["out_of_range"]
     if not 0 <= values["grace_days"] <= 30:
@@ -187,6 +213,9 @@ def update_rules(identity: SessionIdentity, caller_role: object, changes: dict[s
         if decision.error is not None:
             raise decision.error
         row = Constitution.objects.select_for_update().get(chama_id=chama_id)
+        schedule = {n for n, v in changes.items() if n in SCHEDULE_FIELDS and getattr(row, n) != v}
+        if schedule and caller_role != Role.CHAIR:
+            raise PermissionDenied("Only the chair can change the contribution schedule.")
         values = {name: getattr(row, name) for name in EDITABLE_FIELDS} | changes
         validate(values)
         checker = changes.get("alternate_checker_member_id")

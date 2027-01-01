@@ -332,7 +332,19 @@ class ConstitutionSerializer(serializers.Serializer[Any]):
         min_value=0, help_text="Base contribution per cycle, KES minor units (cents)."
     )
     due_day = serializers.IntegerField(
-        min_value=0, help_text="Monthly: day of month 1-28. Weekly: 0 = Monday ... 6 = Sunday."
+        min_value=0,
+        help_text="Monthly: day of month 1-28. Weekly: 0 = Monday ... 6 = Sunday. "
+        "Not used for every N days.",
+    )
+    cycle_days = serializers.IntegerField(
+        min_value=1,
+        max_value=31,
+        help_text="Frequency 'days' only: a contribution falls due every N days (1 = daily).",
+    )
+    cycle_start_date = serializers.DateField(
+        allow_null=True,
+        help_text="Frequency 'days' only: the first due date; the next ones follow every "
+        "cycle_days days.",
     )
     grace_days = serializers.IntegerField(min_value=0, max_value=30)
     penalty_type = serializers.ChoiceField(choices=PenaltyType.values)
