@@ -26,6 +26,7 @@ from apps.ledger.models import (
     CASH_ACCOUNTS,
     PER_MEMBER_ACCOUNTS,
     Expense,
+    ExpenseStatus,
     LedgerAccount,
     LedgerEntry,
     LedgerTransaction,
@@ -50,6 +51,7 @@ __all__ = [
     "expenses_between",
     "member_balance",
     "member_movements",
+    "pending_expense_count",
     "post",
     "posted",
     "reverse",
@@ -319,3 +321,8 @@ def expenses_between(since: datetime, before: datetime) -> list[ExpenseRecord]:
         )
         for e in rows
     ]
+
+
+def pending_expense_count() -> int:
+    """Expenses in the current chama waiting for a second official to approve or reject."""
+    return Expense.objects.filter(status=ExpenseStatus.PENDING).count()

@@ -5008,6 +5008,10 @@ components:
           description: Fine waivers waiting for a second official, plus loans waiting
             for an official step (treasurer review, chair approval or recording the
             payout).
+        pending_expenses:
+          type: integer
+          nullable: true
+          description: Expenses waiting for a second official to approve or reject.
         overdue_count:
           type: integer
           nullable: true
@@ -5016,6 +5020,7 @@ components:
       - liquidity_minor
       - overdue_count
       - pending_approvals
+      - pending_expenses
     Installment:
       type: object
       properties:

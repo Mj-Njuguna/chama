@@ -47,6 +47,7 @@ export function HomeScreen({
   onPay,
   onOpenLoans,
   onOpenApprovals,
+  onOpenExpenses,
   onOpenOverdue,
 }: {
   api: ChamaApi;
@@ -58,6 +59,8 @@ export function HomeScreen({
   onOpenLoans?: () => void;
   /** Where officials decide what is waiting for approval. */
   onOpenApprovals?: () => void;
+  /** Where officials approve or reject expenses another official recorded. */
+  onOpenExpenses?: () => void;
   /** Where officials see who is overdue in the cycle. */
   onOpenOverdue?: () => void;
 }) {
@@ -112,6 +115,7 @@ export function HomeScreen({
             callAuthed={callAuthed}
             chamaId={chamaId}
             onOpenApprovals={onOpenApprovals}
+            onOpenExpenses={onOpenExpenses}
             onOpenOverdue={onOpenOverdue}
           />
         ) : (
@@ -226,6 +230,7 @@ function OfficialHome({
   callAuthed,
   chamaId,
   onOpenApprovals,
+  onOpenExpenses,
   onOpenOverdue,
 }: {
   data: NonNullable<ChamaHome['official']>;
@@ -233,6 +238,7 @@ function OfficialHome({
   callAuthed: CallAuthed;
   chamaId: string;
   onOpenApprovals?: () => void;
+  onOpenExpenses?: () => void;
   onOpenOverdue?: () => void;
 }) {
   const rate = data.collection_rate_percent;
@@ -269,6 +275,18 @@ function OfficialHome({
           }
           {...(onOpenApprovals !== undefined ? { onPress: onOpenApprovals } : {})}
           testID="needs-approvals"
+        />
+        <ListRow
+          leading={<IconWell name="receipt-long" />}
+          title={t('home.official.expenses')}
+          trailing={
+            <Count
+              value={data.pending_expenses}
+              label={(n) => t('home.official.expensesBadge', { count: n })}
+            />
+          }
+          {...(onOpenExpenses !== undefined ? { onPress: onOpenExpenses } : {})}
+          testID="needs-expenses"
         />
         <ListRow
           leading={<IconWell name="schedule" />}

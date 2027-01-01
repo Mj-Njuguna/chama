@@ -285,6 +285,8 @@ export function SignedInApp({
             onOpenLoans={() => setTab('loans')}
             // The sign-off queue (loans and fine waivers) lives in the Loans tab.
             onOpenApprovals={() => setTab('loans')}
+            // Expenses waiting for a second official are decided in Governance.
+            onOpenExpenses={() => setTab('governance')}
             onOpenOverdue={() => setTab('ledger')}
           />
         ) : null}

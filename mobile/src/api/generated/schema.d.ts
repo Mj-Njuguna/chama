@@ -2029,6 +2029,8 @@ export interface components {
             collection_rate_percent: number | null;
             /** @description Fine waivers waiting for a second official, plus loans waiting for an official step (treasurer review, chair approval or recording the payout). */
             pending_approvals: number | null;
+            /** @description Expenses waiting for a second official to approve or reject. */
+            pending_expenses: number | null;
             overdue_count: number | null;
         };
         Installment: {

@@ -289,6 +289,9 @@ export const en = {
   'home.official.collectionRate': '{percent}% collected',
   'home.official.approvals': 'Waiting for approval',
   'home.official.approvalsBadge': '{count} waiting for approval',
+  // Draft wording (UI pass U8), for owner review.
+  'home.official.expenses': 'Expenses to sign',
+  'home.official.expensesBadge': '{count} waiting for a second official',
   'home.official.overdue': 'Members overdue',
 
   'cycle.paid': 'Paid',

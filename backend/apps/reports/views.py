@@ -23,7 +23,12 @@ from apps.contributions.services import (
     cycle_summary_for_member,
     pending_approvals_count,
 )
-from apps.ledger.services import LedgerAccount, cash_balance, member_balance
+from apps.ledger.services import (
+    LedgerAccount,
+    cash_balance,
+    member_balance,
+    pending_expense_count,
+)
 from apps.lending.services import loans_waiting_for_officials
 from apps.organizations.services import (
     OFFICIALS,
@@ -72,6 +77,9 @@ class HomeOfficialSerializer(serializers.Serializer[Any]):
         help_text="Fine waivers waiting for a second official, plus loans waiting for an "
         "official step (treasurer review, chair approval or recording the payout).",
     )
+    pending_expenses = serializers.IntegerField(
+        allow_null=True, help_text="Expenses waiting for a second official to approve or reject."
+    )
     overdue_count = serializers.IntegerField(allow_null=True)
 
 
@@ -107,6 +115,7 @@ def _official_section() -> dict[str, Any]:
         "liquidity_minor": cash_balance(),
         "collection_rate_percent": collection.collection_rate_percent,
         "pending_approvals": pending_approvals_count() + loans_waiting_for_officials(),
+        "pending_expenses": pending_expense_count(),
         "overdue_count": collection.overdue_count,
     }
 
