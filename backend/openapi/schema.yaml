@@ -2401,6 +2401,39 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: chama_not_available
+  /api/v1/chama/members-behind:
+    get:
+      operationId: chama_members_behind
+      description: Everyone behind on any cycle, with what they owe (officials). Read-only.
+      tags:
+      - chama
+      security:
+      - bearerSession: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MembersBehind'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: not_authenticated
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: permission_denied
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: chama_not_available
   /api/v1/chama/members/{membership_id}:
     patch:
       operationId: chama_member_update
@@ -5008,6 +5041,8 @@ components:
         overdue_count:
           type: integer
           nullable: true
+          description: 'Members behind on any cycle: a contribution past its grace
+            day, an open fine or a late loan installment. The length of GET /chama/members-behind.'
       required:
       - collection_rate_percent
       - liquidity_minor
@@ -5684,6 +5719,47 @@ components:
       - role
       - status
       - user_id
+    MemberBehind:
+      type: object
+      properties:
+        member_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        late_contributions_minor:
+          type: integer
+          description: Contributions past their grace day, any cycle (unpaid part).
+        late_cycles:
+          type: integer
+          description: How many cycles those contributions span.
+        open_fines_minor:
+          type: integer
+          description: Fines not yet paid or waived.
+        late_installments_minor:
+          type: integer
+          description: Loan installments past their due date (principal + interest
+            unpaid).
+        total_minor:
+          type: integer
+          description: The three amounts above, added up.
+        oldest_due_date:
+          type: string
+          format: date
+          description: Due date of the oldest late item.
+        days_late:
+          type: integer
+          description: Days since the oldest due date (Nairobi).
+      required:
+      - days_late
+      - late_contributions_minor
+      - late_cycles
+      - late_installments_minor
+      - member_id
+      - name
+      - oldest_due_date
+      - open_fines_minor
+      - total_minor
     MemberCycleStatusEnum:
       enum:
       - paid
@@ -5704,6 +5780,21 @@ components:
           items:
             $ref: '#/components/schemas/Member'
       required:
+      - members
+    MembersBehind:
+      type: object
+      properties:
+        as_of:
+          type: string
+          format: date
+          description: The Nairobi date the figures are for.
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberBehind'
+          description: Most owed first, then the longest late, then by name.
+      required:
+      - as_of
       - members
     MembershipOut:
       type: object

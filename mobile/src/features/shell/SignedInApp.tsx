@@ -284,7 +284,6 @@ export function SignedInApp({
             onPay={(prefill) => setPayPrefill(prefill)}
             onOpenLoans={() => setTab('loans')}
             onOpenApprovals={() => setTab('governance')}
-            onOpenOverdue={() => setTab('ledger')}
           />
         ) : null}
         {tab === 'ledger' ? (

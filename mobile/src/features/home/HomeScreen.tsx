@@ -1,13 +1,13 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Segmented } from '../../components/ui';
 import { t } from '../../i18n';
-import { initials } from '../../lib/initials';
 import { formatKes } from '../../lib/money';
 import { formatDate } from '../../lib/nairobiTime';
 import { colors, iconSize, space } from '../../theme';
 import {
-  Avatar,
   Button,
   Card,
   CountBadge,
@@ -25,6 +25,7 @@ import {
 } from '../../ui';
 import { type ChamaApi, type ChamaHome, isOfficial } from '../chamas/chamaApi';
 import { useChamaUi } from '../chamas/store';
+import { BehindList, behindQueryKey, MembersBehindScreen } from '../contributions/MembersBehindScreen';
 import type { M2Api } from '../m2/m2Api';
 import { NoData, StaleNotice } from '../shell/QueryStates';
 import { type CallAuthed, useAuthedQuery } from '../shell/useAuthedQuery';
@@ -47,7 +48,6 @@ export function HomeScreen({
   onPay,
   onOpenLoans,
   onOpenApprovals,
-  onOpenOverdue,
 }: {
   api: ChamaApi;
   m2: M2Api;
@@ -58,10 +58,9 @@ export function HomeScreen({
   onOpenLoans?: () => void;
   /** Where officials decide what is waiting for approval. */
   onOpenApprovals?: () => void;
-  /** Where officials see who is overdue in the cycle. */
-  onOpenOverdue?: () => void;
 }) {
   const query = useAuthedQuery(['chama-home', chamaId], api.home, callAuthed);
+  const client = useQueryClient();
   const viewMode = useChamaUi((s) => s.viewMode);
   const setViewMode = useChamaUi((s) => s.setViewMode);
 
@@ -86,7 +85,11 @@ export function HomeScreen({
         refreshControl={
           <RefreshControl
             refreshing={query.isFetching}
-            onRefresh={() => void query.refetch()}
+            onRefresh={() => {
+              void query.refetch();
+              // The members-behind list refreshes with the count it must match.
+              void client.invalidateQueries({ queryKey: behindQueryKey(chamaId) });
+            }}
             tintColor={colors.textPrimary}
             colors={[colors.textPrimary]}
             progressBackgroundColor={colors.surface}
@@ -112,7 +115,6 @@ export function HomeScreen({
             callAuthed={callAuthed}
             chamaId={chamaId}
             onOpenApprovals={onOpenApprovals}
-            onOpenOverdue={onOpenOverdue}
           />
         ) : (
           <MemberHome data={member} onOpenLoans={onOpenLoans} />
@@ -226,16 +228,15 @@ function OfficialHome({
   callAuthed,
   chamaId,
   onOpenApprovals,
-  onOpenOverdue,
 }: {
   data: NonNullable<ChamaHome['official']>;
   m2: M2Api;
   callAuthed: CallAuthed;
   chamaId: string;
   onOpenApprovals?: () => void;
-  onOpenOverdue?: () => void;
 }) {
   const rate = data.collection_rate_percent;
+  const [behindOpen, setBehindOpen] = useState(false);
   return (
     <View style={styles.stack} testID="official-home">
       <MoneyHero
@@ -276,13 +277,21 @@ function OfficialHome({
           trailing={
             <Count value={data.overdue_count} label={(n) => t('home.official.overdueBadge', { count: n })} />
           }
-          {...(onOpenOverdue !== undefined ? { onPress: onOpenOverdue } : {})}
+          onPress={() => setBehindOpen(true)}
           testID="needs-overdue"
           last
         />
       </ListGroup>
 
-      <OverdueList m2={m2} callAuthed={callAuthed} chamaId={chamaId} />
+      <BehindPreview m2={m2} callAuthed={callAuthed} chamaId={chamaId} onSeeAll={() => setBehindOpen(true)} />
+      {behindOpen ? (
+        <MembersBehindScreen
+          m2={m2}
+          callAuthed={callAuthed}
+          chamaId={chamaId}
+          onClose={() => setBehindOpen(false)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -306,34 +315,41 @@ function Count({ value, label }: { value: number | null; label: (n: number) => s
   return <CountBadge count={value} label={label(value)} />;
 }
 
-/** Members the server marks overdue in the current cycle (from GET /chama/collection). */
-function OverdueList({ m2, callAuthed, chamaId }: { m2: M2Api; callAuthed: CallAuthed; chamaId: string }) {
-  const query = useAuthedQuery(['collection', chamaId], m2.collection, callAuthed);
+/** How many of the members furthest behind Home lists before "See all". */
+const BEHIND_PREVIEW = 3;
+
+/** The members furthest behind on any cycle (GET /chama/members-behind, most owed first). */
+function BehindPreview({
+  m2,
+  callAuthed,
+  chamaId,
+  onSeeAll,
+}: {
+  m2: M2Api;
+  callAuthed: CallAuthed;
+  chamaId: string;
+  onSeeAll: () => void;
+}) {
+  const query = useAuthedQuery(behindQueryKey(chamaId), m2.membersBehind, callAuthed);
   if (query.data === undefined) return null;
-  const overdue = query.data.members.filter((m) => m.status === 'overdue');
+  const rows = query.data.members;
   return (
     <View style={styles.stack} testID="overdue-list">
       <SectionTitle>{t('home.official.overdueList')}</SectionTitle>
-      {overdue.length === 0 ? (
+      {rows.length === 0 ? (
         <Card>
           <Text tone="secondary">{t('home.official.noOverdue')}</Text>
         </Card>
       ) : (
-        <ListGroup>
-          {overdue.map((m, i) => (
-            <ListRow
-              key={m.member_id}
-              leading={<Avatar initials={initials(m.name)} />}
-              title={m.name}
-              trailing={
-                <Text variant="bodyStrong" style={styles.figure}>
-                  {formatKes(m.balance_minor)}
-                </Text>
-              }
-              last={i === overdue.length - 1}
-            />
-          ))}
-        </ListGroup>
+        <>
+          <BehindList rows={rows.slice(0, BEHIND_PREVIEW)} />
+          <Button
+            variant="secondary"
+            label={t('home.official.seeAllBehind', { count: rows.length })}
+            onPress={onSeeAll}
+            testID="behind-see-all"
+          />
+        </>
       )}
     </View>
   );

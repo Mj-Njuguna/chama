@@ -13,6 +13,8 @@ export type Cycle = M2Schemas['Cycle'];
 export type Obligation = M2Schemas['Obligation'];
 export type Collection = M2Schemas['Collection'];
 export type CollectionMember = M2Schemas['CollectionRow'];
+export type MembersBehind = M2Schemas['MembersBehind'];
+export type MemberBehind = M2Schemas['MemberBehind'];
 export type StatementEntry = M2Schemas['StatementEntry'];
 export type Cashbook = M2Schemas['Cashbook'];
 export type CashbookTransaction = M2Schemas['CashbookEntry'];
@@ -50,6 +52,8 @@ export type M2Api = {
   readonly currentCycle: AuthedCall<Cycle>;
   readonly obligations: (member: string) => AuthedCall<{ obligations: Obligation[] }>;
   readonly collection: AuthedCall<Collection>;
+  /** Everyone behind on any cycle, most owed first (officials). */
+  readonly membersBehind: AuthedCall<MembersBehind>;
   readonly statement: AuthedCall<{ entries: StatementEntry[] }>;
   readonly cashbook: AuthedCall<Cashbook>;
   readonly requestWaiver: (obligationId: string, reason: string) => AuthedCall<Waiver>;
@@ -135,6 +139,8 @@ export function createM2Api(client: M2Client): M2Api {
         client.GET('/api/v1/chama/obligations', { headers: bearer(token), params: { query: { member } } }),
       ),
     collection: (token) => runCall(() => client.GET('/api/v1/chama/collection', { headers: bearer(token) })),
+    membersBehind: (token) =>
+      runCall(() => client.GET('/api/v1/chama/members-behind', { headers: bearer(token) })),
     statement: (token) => runCall(() => client.GET('/api/v1/chama/statement', { headers: bearer(token) })),
     cashbook: (token) => runCall(() => client.GET('/api/v1/chama/cashbook', { headers: bearer(token) })),
     requestWaiver: (obligationId, reason) => (token) =>

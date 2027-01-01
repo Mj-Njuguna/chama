@@ -932,6 +932,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/chama/members-behind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Everyone behind on any cycle, with what they owe (officials). Read-only. */
+        get: operations["chama_members_behind"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/chama/members/{membership_id}": {
         parameters: {
             query?: never;
@@ -2028,6 +2045,7 @@ export interface components {
             /** @description 0-100, computed by the server. */
             collection_rate_percent: number | null;
             pending_approvals: number | null;
+            /** @description Members behind on any cycle: a contribution past its grace day, an open fine or a late loan installment. The length of GET /chama/members-behind. */
             overdue_count: number | null;
         };
         Installment: {
@@ -2297,6 +2315,28 @@ export interface components {
             /** Format: date-time */
             joined_at: string | null;
         };
+        MemberBehind: {
+            /** Format: uuid */
+            member_id: string;
+            name: string;
+            /** @description Contributions past their grace day, any cycle (unpaid part). */
+            late_contributions_minor: number;
+            /** @description How many cycles those contributions span. */
+            late_cycles: number;
+            /** @description Fines not yet paid or waived. */
+            open_fines_minor: number;
+            /** @description Loan installments past their due date (principal + interest unpaid). */
+            late_installments_minor: number;
+            /** @description The three amounts above, added up. */
+            total_minor: number;
+            /**
+             * Format: date
+             * @description Due date of the oldest late item.
+             */
+            oldest_due_date: string;
+            /** @description Days since the oldest due date (Nairobi). */
+            days_late: number;
+        };
         /**
          * @description * `paid` - paid
          *     * `due` - due
@@ -2307,6 +2347,15 @@ export interface components {
         MemberCycleStatusEnum: "paid" | "due" | "overdue" | "none";
         Members: {
             members: components["schemas"]["Member"][];
+        };
+        MembersBehind: {
+            /**
+             * Format: date
+             * @description The Nairobi date the figures are for.
+             */
+            as_of: string;
+            /** @description Most owed first, then the longest late, then by name. */
+            members: components["schemas"]["MemberBehind"][];
         };
         MembershipOut: {
             /** Format: uuid */
@@ -6011,6 +6060,52 @@ export interface operations {
                 };
             };
             /** @description permission_denied, step_up_required, pin_not_set, chama_frozen, cooling_off */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description chama_not_available */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chama_members_behind: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MembersBehind"];
+                };
+            };
+            /** @description not_authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description permission_denied */
             403: {
                 headers: {
                     [name: string]: unknown;
