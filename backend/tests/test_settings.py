@@ -98,6 +98,7 @@ def test_sec_07_prod_has_no_fake_senders_or_outbox(monkeypatch):
     assert prod.MESSAGING_ALLOW_FAKE is False
     assert prod.FAKE_OTP_OUTBOX_ENABLED is False
     assert prod.INVITE_SENDER == ""
+    assert "devtools" not in prod.INSTALLED_APPS
 
 
 def test_sec_07_prod_has_no_admin(monkeypatch):

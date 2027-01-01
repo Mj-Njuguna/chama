@@ -1,7 +1,7 @@
 """Local development (docker compose). Never used in production."""
 
 from config.settings.base import *  # noqa: F403
-from config.settings.base import ALLOWED_HOSTS
+from config.settings.base import ALLOWED_HOSTS, INSTALLED_APPS
 from core.env import env_str
 
 DEBUG = True
@@ -26,3 +26,6 @@ MESSAGE_SENDERS = {
     "whatsapp": "apps.notifications.fake.FakeWhatsAppMessenger",
     "sms": "apps.notifications.fake.FakeSmsMessenger",
 }
+
+# Development-only commands (seed_demo). Production settings never install them.
+INSTALLED_APPS = [*INSTALLED_APPS, "devtools"]
