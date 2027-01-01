@@ -653,7 +653,7 @@ export const en = {
   'home.official.noOverdue': 'No one is behind.',
   'home.official.seeAllBehind': 'See all {count} and sort',
   'behind.title': 'Members behind',
-  'behind.asOf': 'Behind on any cycle, as of {date}. Amounts from the server.',
+  'behind.asOf': 'Behind on any cycle, as of {date}.',
   'behind.none': 'No one is behind. Everyone is up to date on contributions, fines and loans.',
   'behind.noMatch': 'No one matches these filters.',
   'behind.sort.owed': 'Most owed',
