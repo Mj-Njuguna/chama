@@ -96,3 +96,18 @@ def loan_signatures(since: datetime, before: datetime) -> list[LoanSignature]:
         )
         for a in rows
     ]
+
+
+def loans_waiting_for_officials() -> int:
+    """Loans in the current chama waiting for an official: the treasurer review, the chair
+    approval, or recording the payout (the sign-off queue)."""
+    from apps.lending.models import Loan
+    from apps.lending.states import LoanState
+
+    return Loan.objects.filter(
+        state__in=(
+            LoanState.GUARANTORS_APPROVED,
+            LoanState.TREASURER_REVIEW,
+            LoanState.CHAIR_APPROVED,
+        )
+    ).count()

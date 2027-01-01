@@ -24,6 +24,7 @@ from apps.contributions.services import (
     pending_approvals_count,
 )
 from apps.ledger.services import LedgerAccount, cash_balance, member_balance
+from apps.lending.services import loans_waiting_for_officials
 from apps.organizations.services import (
     OFFICIALS,
     Action,
@@ -66,7 +67,11 @@ class HomeOfficialSerializer(serializers.Serializer[Any]):
     collection_rate_percent = serializers.IntegerField(
         allow_null=True, min_value=0, max_value=100, help_text="0-100, computed by the server."
     )
-    pending_approvals = serializers.IntegerField(allow_null=True)
+    pending_approvals = serializers.IntegerField(
+        allow_null=True,
+        help_text="Fine waivers waiting for a second official, plus loans waiting for an "
+        "official step (treasurer review, chair approval or recording the payout).",
+    )
     overdue_count = serializers.IntegerField(allow_null=True)
 
 
@@ -101,7 +106,7 @@ def _official_section() -> dict[str, Any]:
     return {
         "liquidity_minor": cash_balance(),
         "collection_rate_percent": collection.collection_rate_percent,
-        "pending_approvals": pending_approvals_count(),  # fine waivers; loans in phase 3
+        "pending_approvals": pending_approvals_count() + loans_waiting_for_officials(),
         "overdue_count": collection.overdue_count,
     }
 
@@ -165,6 +170,9 @@ class ShareoutMemberSerializer(serializers.Serializer[Any]):
     loan_principal_minor = serializers.IntegerField(help_text="Still owed at close (deducted).")
     loan_interest_minor = serializers.IntegerField(help_text="Still owed at close (deducted).")
     fines_minor = serializers.IntegerField(help_text="Still owed at close (deducted).")
+    owed_minor = serializers.IntegerField(
+        help_text="All deductions: loan principal + loan interest + fines still owed at close."
+    )
     payout_minor = serializers.IntegerField(help_text="Never below 0.")
     uncovered_minor = serializers.IntegerField(
         help_text="Deductions the payout could not cover; they stay owed."
