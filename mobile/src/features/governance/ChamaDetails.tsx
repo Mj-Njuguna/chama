@@ -5,7 +5,7 @@ import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { type MessageKey, t } from '../../i18n';
 import { initials } from '../../lib/initials';
 import { formatKes } from '../../lib/money';
-import { formatDayMonth } from '../../lib/nairobiTime';
+import { formatDate, formatDayMonth } from '../../lib/nairobiTime';
 import { colors, space } from '../../theme';
 import {
   Avatar,
@@ -28,6 +28,7 @@ import { QueryBlock } from '../m2/QueryBlock';
 import { useAuthedQuery } from '../shell/useAuthedQuery';
 import { InviteForm, MemberActions, RosterImport } from './MemberAdmin';
 import { RulesEditor } from './RulesEditor';
+import { contributionRule } from './ruleText';
 
 type DetailsView = 'rules' | 'members' | 'devices' | 'security' | 'changes' | 'freeze';
 
@@ -94,11 +95,6 @@ function percent(bp: number): string {
   return `${(bp / 100).toLocaleString('en-KE', { maximumFractionDigits: 2 })}%`;
 }
 
-/** The contribution rule in words, as the server holds it ("KES 1,000 every month"). */
-export function contributionRule(r: Constitution): string {
-  return `${formatKes(r.contribution_amount_minor)} ${t(r.contribution_frequency === 'weekly' ? 'details.rule.weekly' : 'details.rule.monthly')}`;
-}
-
 export function ruleLines(r: Constitution): [string, string][] {
   const penalty =
     r.penalty_type === 'none'
@@ -108,7 +104,12 @@ export function ruleLines(r: Constitution): [string, string][] {
         : percent(r.penalty_rate_bp);
   return [
     [t('details.rule.contribution'), contributionRule(r)],
-    [t('details.rule.dueDay'), String(r.due_day)],
+    r.contribution_frequency === 'days'
+      ? [
+          t('details.rule.startDate'),
+          r.cycle_start_date !== null ? formatDate(r.cycle_start_date) : t('home.notYet'),
+        ]
+      : [t('details.rule.dueDay'), String(r.due_day)],
     [t('details.rule.grace'), t('details.rule.days', { count: r.grace_days })],
     [t('details.rule.penalty'), penalty],
     [t('details.rule.loanMultiplier'), `${Number(r.loan_multiplier)}×`],

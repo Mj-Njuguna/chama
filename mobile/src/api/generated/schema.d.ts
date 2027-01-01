@@ -1539,8 +1539,15 @@ export interface components {
             contribution_frequency: components["schemas"]["ContributionFrequencyEnum"];
             /** @description Base contribution per cycle, KES minor units (cents). */
             contribution_amount_minor: number;
-            /** @description Monthly: day of month 1-28. Weekly: 0 = Monday ... 6 = Sunday. */
+            /** @description Monthly: day of month 1-28. Weekly: 0 = Monday ... 6 = Sunday. Not used for every N days. */
             due_day: number;
+            /** @description Frequency 'days' only: a contribution falls due every N days (1 = daily). */
+            cycle_days: number;
+            /**
+             * Format: date
+             * @description Frequency 'days' only: the first due date; the next ones follow every cycle_days days.
+             */
+            cycle_start_date: string | null;
             grace_days: number;
             penalty_type: components["schemas"]["PenaltyTypeEnum"];
             /** @description KES minor units. */
@@ -1602,9 +1609,10 @@ export interface components {
         /**
          * @description * `weekly` - weekly
          *     * `monthly` - monthly
+         *     * `days` - days
          * @enum {string}
          */
-        ContributionFrequencyEnum: "weekly" | "monthly";
+        ContributionFrequencyEnum: "weekly" | "monthly" | "days";
         CreateChamaRequest: {
             name: string;
         };
@@ -2417,8 +2425,15 @@ export interface components {
             contribution_frequency?: components["schemas"]["ContributionFrequencyEnum"];
             /** @description Base contribution per cycle, KES minor units (cents). */
             contribution_amount_minor?: number;
-            /** @description Monthly: day of month 1-28. Weekly: 0 = Monday ... 6 = Sunday. */
+            /** @description Monthly: day of month 1-28. Weekly: 0 = Monday ... 6 = Sunday. Not used for every N days. */
             due_day?: number;
+            /** @description Frequency 'days' only: a contribution falls due every N days (1 = daily). */
+            cycle_days?: number;
+            /**
+             * Format: date
+             * @description Frequency 'days' only: the first due date; the next ones follow every cycle_days days.
+             */
+            cycle_start_date?: string | null;
             grace_days?: number;
             penalty_type?: components["schemas"]["PenaltyTypeEnum"];
             /** @description KES minor units. */

@@ -4,7 +4,8 @@ import { StyleSheet, View } from 'react-native';
 import { t } from '../../i18n';
 import { space } from '../../theme';
 import { Button, Card, IconWell, Text, Timeline, type TimelineStep } from '../../ui';
-import { contributionRule, RulesScreen } from '../governance/ChamaDetails';
+import { RulesScreen } from '../governance/ChamaDetails';
+import { contributionRule } from '../governance/ruleText';
 import type { Deps } from '../m2/deps';
 import { useAuthedQuery } from '../shell/useAuthedQuery';
 

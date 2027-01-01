@@ -90,8 +90,27 @@ def members_with_balance_due(on: date) -> list[MemberDue]:
     return [MemberDue(r.member_id, r.id, r.balance_minor) for r in rows if r.balance_minor > 0]
 
 
+# Schedules shorter than a week send no reminders (owner, 2027-01-01): daily reminders to every
+# member would cost the chama a message per member per day.
+REMINDER_MIN_PERIOD_DAYS = 7
+
+
 def obligations_due_on(on: date) -> list[MemberDue]:
-    return members_with_balance_due(on)
+    """What to remind about: contributions due on ``on`` with a balance, in cycles of at least a
+    week."""
+    short = {
+        c.id
+        for c in Cycle.objects.filter(due_date=on)
+        if (c.period_end - c.period_start).days + 1 < REMINDER_MIN_PERIOD_DAYS
+    }
+    if not short:
+        return members_with_balance_due(on)
+    cycle_of = dict(
+        Obligation.objects.filter(due_date=on, kind=ObligationKind.CONTRIBUTION).values_list(
+            "id", "cycle_id"
+        )
+    )
+    return [d for d in members_with_balance_due(on) if cycle_of.get(d.obligation_id) not in short]
 
 
 @dataclass(frozen=True)
