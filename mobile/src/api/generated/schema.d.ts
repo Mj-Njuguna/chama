@@ -2021,6 +2021,11 @@ export interface components {
             /** Format: date */
             cycle_due_date: string | null;
             cycle_balance_minor: number | null;
+            /**
+             * Format: date
+             * @description Set when this cycle's contribution is the member's first (the cycle they joined in): the last day without a late fine.
+             */
+            cycle_no_fine_until: string | null;
             active_loan_balance_minor: number | null;
         };
         HomeOfficial: {
@@ -2354,6 +2359,13 @@ export interface components {
             paid_minor: number;
             balance_minor: number;
             status: components["schemas"]["ObligationStatusEnum"];
+            /** @description The member's first contribution, for the cycle they joined in: no late fine and not late until no_fine_until. */
+            first_contribution: boolean;
+            /**
+             * Format: date
+             * @description Last day without a late fine; set for a first contribution only.
+             */
+            no_fine_until: string | null;
         };
         /**
          * @description * `contribution` - Contribution

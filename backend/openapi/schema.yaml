@@ -4981,6 +4981,12 @@ components:
         cycle_balance_minor:
           type: integer
           nullable: true
+        cycle_no_fine_until:
+          type: string
+          format: date
+          nullable: true
+          description: 'Set when this cycle''s contribution is the member''s first
+            (the cycle they joined in): the last day without a late fine.'
         active_loan_balance_minor:
           type: integer
           nullable: true
@@ -4988,6 +4994,7 @@ components:
       - active_loan_balance_minor
       - cycle_balance_minor
       - cycle_due_date
+      - cycle_no_fine_until
       - cycle_status
       - savings_minor
     HomeOfficial:
@@ -5786,11 +5793,23 @@ components:
           type: integer
         status:
           $ref: '#/components/schemas/ObligationStatusEnum'
+        first_contribution:
+          type: boolean
+          description: 'The member''s first contribution, for the cycle they joined
+            in: no late fine and not late until no_fine_until.'
+        no_fine_until:
+          type: string
+          format: date
+          nullable: true
+          description: Last day without a late fine; set for a first contribution
+            only.
       required:
       - amount_minor
       - balance_minor
       - due_date
+      - first_contribution
       - kind
+      - no_fine_until
       - obligation_id
       - paid_minor
       - status

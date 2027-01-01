@@ -20,6 +20,7 @@ from django.db.models import Q
 
 from apps.contributions.allocation import AllocationResult
 from apps.contributions.allocation import allocate as _allocate
+from apps.contributions.cycles import add_joining_obligations
 from apps.contributions.fines import pending_waiver_count
 from apps.contributions.models import Cycle, CycleStatus, FineWaiver
 from apps.contributions.summaries import (
@@ -43,6 +44,7 @@ __all__ = [
     "MemberDue",
     "StatementEntry",
     "WaiverRecord",
+    "add_joining_obligations",
     "allocate",
     "arrears",
     "collection_summary",

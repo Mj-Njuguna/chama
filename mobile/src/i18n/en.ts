@@ -278,6 +278,8 @@ export const en = {
   // Draft wording (UI pass U2), for owner review.
   'home.member.payAmount': 'Pay {amount} via M-Pesa',
   'home.member.dueOn': 'Due {date}',
+  // Draft wording (UI pass U10), for owner review.
+  'home.member.firstNoFine': 'Your first contribution: no late fine until {date}',
   'home.member.upToDate': 'You’re up to date',
   'home.member.nothingMore': 'Nothing more to pay this cycle.',
   'home.member.noneOpen': 'No contribution is open right now.',
@@ -353,6 +355,8 @@ export const en = {
   'obligation.contribution': 'Contribution',
   'obligation.fine': 'Late fine',
   'obligation.due': 'Due {date}',
+  // Draft wording (UI pass U10), for owner review.
+  'obligation.firstNoFine': 'first contribution, no late fine until {date}',
   'obligation.balance': 'Still to pay {amount}',
   'obligation.status.open': 'Open',
   'obligation.status.paid': 'Paid',

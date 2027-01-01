@@ -129,6 +129,14 @@ class ObligationSerializer(serializers.Serializer[Any]):
     paid_minor = serializers.IntegerField()
     balance_minor = serializers.IntegerField()
     status = serializers.ChoiceField(choices=ObligationStatus.choices)
+    first_contribution = serializers.BooleanField(
+        help_text="The member's first contribution, for the cycle they joined in: no late fine "
+        "and not late until no_fine_until."
+    )
+    no_fine_until = serializers.DateField(
+        allow_null=True,
+        help_text="Last day without a late fine; set for a first contribution only.",
+    )
 
 
 class ObligationListSerializer(serializers.Serializer[Any]):

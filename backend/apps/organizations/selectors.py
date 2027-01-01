@@ -2,6 +2,10 @@
 
 import uuid
 from dataclasses import dataclass
+from datetime import date
+from zoneinfo import ZoneInfo
+
+from django.conf import settings
 
 from apps.organizations.models import Membership, MembershipStatus
 from apps.organizations.roles import OFFICIALS, Role
@@ -104,6 +108,18 @@ def active_member_ids() -> list[uuid.UUID]:
     return list(
         Membership.objects.filter(status=MembershipStatus.ACTIVE).values_list("id", flat=True)
     )
+
+
+def active_member_join_dates() -> dict[uuid.UUID, date | None]:
+    """Every active membership of the current chama with the Nairobi date it joined (None when
+    the date is unknown)."""
+    zone = ZoneInfo(settings.BUSINESS_TIME_ZONE)
+    return {
+        member_id: joined.astimezone(zone).date() if joined is not None else None
+        for member_id, joined in Membership.objects.filter(
+            status=MembershipStatus.ACTIVE
+        ).values_list("id", "joined_at")
+    }
 
 
 @dataclass(frozen=True)

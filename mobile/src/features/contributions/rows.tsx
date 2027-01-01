@@ -51,7 +51,12 @@ export function LineItem({
 export function ObligationRow({ item }: { item: Obligation }) {
   const open = item.status === 'open';
   const title = t(`obligation.${item.kind}`);
-  const detail = t('obligation.due', { date: formatDate(item.due_date) });
+  const due = t('obligation.due', { date: formatDate(item.due_date) });
+  // A member's first contribution carries no late fine until the server's date (D-UI-12).
+  const detail =
+    open && item.first_contribution && item.no_fine_until !== null
+      ? `${due} · ${t('obligation.firstNoFine', { date: formatDate(item.no_fine_until) })}`
+      : due;
   const status = t(`obligation.status.${item.status}`);
   const amount = open ? formatKes(item.balance_minor) : formatKes(item.amount_minor);
   return (

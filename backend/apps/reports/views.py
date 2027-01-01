@@ -58,6 +58,11 @@ class HomeMemberSerializer(serializers.Serializer[Any]):
     cycle_status = serializers.ChoiceField(choices=CYCLE_STATUSES, allow_null=True)
     cycle_due_date = serializers.DateField(allow_null=True)
     cycle_balance_minor = serializers.IntegerField(allow_null=True)
+    cycle_no_fine_until = serializers.DateField(
+        allow_null=True,
+        help_text="Set when this cycle's contribution is the member's first (the cycle they "
+        "joined in): the last day without a late fine.",
+    )
     active_loan_balance_minor = serializers.IntegerField(allow_null=True)
 
 
@@ -92,6 +97,7 @@ def _member_section(member_id: uuid.UUID) -> dict[str, Any]:
         "cycle_status": cycle.status,
         "cycle_due_date": cycle.due_date,
         "cycle_balance_minor": cycle.balance_minor,
+        "cycle_no_fine_until": cycle.no_fine_until,
         "active_loan_balance_minor": owed,
     }
 
