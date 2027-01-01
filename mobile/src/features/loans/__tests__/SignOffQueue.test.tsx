@@ -154,7 +154,8 @@ function deps(
     eligibility: () =>
       ok({
         max_minor: 4_500_000,
-        own_cover_minor: 1_500_000,
+        free_savings_minor: 1_500_000,
+        own_cover_minor: 0,
         needs_guarantee_minor: 0,
         quote: null,
         reasons: [],
