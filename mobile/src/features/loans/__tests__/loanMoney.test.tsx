@@ -20,7 +20,7 @@ const eligibility: Eligibility = {
   limit_minor: 4_500_000,
   free_savings_minor: 1_000_050,
   available_to_lend_minor: 18_240_000,
-  own_cover_minor: 1_500_050,
+  own_cover_minor: 0, // the server's value when no amount is asked for
   needs_guarantee_minor: 0,
   quote: null,
   reasons: [],
@@ -146,7 +146,7 @@ describe('loan money display', () => {
     expect(within(card).getByText('KES 45,000')).toBeTruthy();
     expect(
       within(card).getByText(
-        '3 × your savings of KES 15,000.50, less active loans and pledges. Above KES 15,000.50 needs guarantors.',
+        '3 × your savings of KES 15,000.50, less active loans and pledges. Above KES 10,000.50 needs guarantors.',
       ),
     ).toBeTruthy();
     const active = await screen.findByTestId('my-loan-L1');

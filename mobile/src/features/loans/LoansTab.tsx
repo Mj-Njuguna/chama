@@ -239,13 +239,15 @@ function MemberLoans({
  * when they cannot borrow, why (each server reason with an icon) and the rule behind it.
  */
 function EligibilityCard({ e }: { e: Eligibility }) {
+  // Asked without an amount, the server's own_cover_minor is 0. Its free savings figure is what
+  // the member's own savings can cover; above it, a loan needs guarantors.
   const explain = t('loans.eligible.explain', {
     multiplier: multiplierText(e),
     savings: formatKes(e.savings_minor),
-    own: formatKes(e.own_cover_minor),
+    own: formatKes(e.free_savings_minor),
   });
   if (canBorrow(e)) {
-    const own = Math.min(e.own_cover_minor, e.max_minor);
+    const own = Math.min(e.free_savings_minor, e.max_minor);
     return (
       <MoneyHero label={t('loans.eligible.title')} value={formatKes(e.max_minor)} testID="eligibility">
         {/* Flex weights only scale the drawing; the figures in the text are the server's. */}
